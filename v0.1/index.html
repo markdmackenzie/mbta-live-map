@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boston rapid transit, live (v0.1 prototype)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efede8,#111316);--panel:light-dark(#ffffffee,#1b1e23ee);--ink:light-dark(#16181b,#eef0f2);--mute:light-dark(#5d636b,#9aa1aa);--line:light-dark(#d8d5cf,#2b2f36);--stop:light-dark(#ffffff,#eef0f2);--stopRing:light-dark(#16181b,#111316);--label:light-dark(#2a2d31,#c9ced5);--halo:light-dark(#efede8,#111316)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.drag{cursor:grabbing}
+header{position:fixed;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;pointer-events:none}
+header>*{pointer-events:auto}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);box-shadow:0 4px 18px #0002}
+.title{padding:10px 14px}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
+#status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px}
+#dot{width:8px;height:8px;border-radius:50%;background:#8a8f96;flex:none}
+#dot.ok{background:#22b35e;animation:pulse 2s infinite}#dot.err{background:#e0452c}
+@keyframes pulse{50%{opacity:.35}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px}
+.chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:6px 12px 6px 8px;min-height:36px;cursor:pointer}
+.chip i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.chip b{font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
+.chip[aria-pressed=false]{opacity:.4}.chip[aria-pressed=false] i{background:transparent;border:2px solid var(--c)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3a8bfd;outline-offset:2px}
+#zoom{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;overflow:hidden}
+#zoom button,#keyBtn{width:44px;height:44px;border:0;background:transparent;color:var(--ink);font:600 20px/1 "Inter Tight",system-ui,sans-serif;cursor:pointer}
+#zoom button+button{border-top:1px solid var(--line)}
+#keyBtn{font-size:13px;width:auto;padding:0 14px;height:40px}
+#card{position:fixed;left:12px;bottom:12px;width:min(340px,calc(100% - 80px));padding:14px 16px;display:none}
+#card.on{display:block}
+#card h2{margin:0 0 2px;font-size:18px;line-height:1.2;display:flex;align-items:center;gap:8px}
+#card h2 i{width:14px;height:14px;border-radius:50%;flex:none}
+#card p{margin:4px 0;font-size:14px}
+#card .m{color:var(--mute);font-size:13px}
+#card .x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;background:transparent;color:var(--mute);font-size:20px;cursor:pointer}
+.cars{display:flex;gap:3px;margin:8px 0 4px}
+.cars span{flex:1;height:8px;border-radius:3px;background:var(--line)}
+#keyPanel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 24px));padding:18px;display:none}
+#keyPanel.on{display:block}
+#keyPanel h2{margin:0 0 6px;font-size:18px}
+#keyPanel p{margin:0 0 10px;font-size:14px;color:var(--mute)}
+#keyPanel input{width:100%;font:16px "Inter Tight",system-ui,sans-serif;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#keyPanel .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#keyPanel button{font:600 15px "Inter Tight",system-ui,sans-serif;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
+#keyPanel button.pri{background:#3a8bfd;border-color:#3a8bfd;color:#fff}
+a{color:#3a8bfd}
+#msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;font-size:15px;text-align:center;max-width:calc(100% - 24px)}
+@media(max-width:600px){h1{font-size:17px}.chip{font-size:13px;padding:5px 10px 5px 7px}}
+@media(prefers-reduced-motion:reduce){#dot.ok{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="map" aria-label="Map of MBTA rapid transit lines with live train positions"></canvas>
+<header>
+  <div class="box title"><h1>Boston rapid transit, live <small style="font-weight:400;font-size:13px">v0.1 prototype</small></h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
+  <div class="box chips" id="chips"></div>
+  <button class="box" id="keyBtn" type="button">API key</button>
+</header>
+<div class="box" id="zoom"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button><button id="zfit" type="button" aria-label="Show whole system" style="font-size:15px">⤢</button></div>
+<div class="box" id="card" role="dialog" aria-live="polite"></div>
+<div class="box" id="msg">Loading lines and stations from the MBTA…</div>
+<div class="box" id="keyPanel" role="dialog" aria-label="MBTA API key">
+  <h2>MBTA API key (optional)</h2>
+  <p>Without a key the MBTA allows 20 requests a minute, so trains refresh every 10 seconds. With a free key the map refreshes every 3 seconds. Get one at <a href="https://api-v3.mbta.com/register" target="_blank" rel="noopener">api-v3.mbta.com/register</a>. It is kept only in this browser.</p>
+  <input id="keyInput" type="text" autocomplete="off" spellcheck="false" placeholder="Paste your key">
+  <div class="row"><button type="button" id="keyClear">Clear</button><button type="button" id="keyCancel">Cancel</button><button type="button" class="pri" id="keySave">Save</button></div>
+</div>
+<script>
+{
+const API='https://api-v3.mbta.com';
+const FAM=[
+  {id:'Red',name:'Red',c:'#DA291C',routes:['Red']},
+  {id:'Mattapan',name:'Mattapan',c:'#DA291C',routes:['Mattapan']},
+  {id:'Orange',name:'Orange',c:'#ED8B00',routes:['Orange']},
+  {id:'Blue',name:'Blue',c:'#003DA5',routes:['Blue']},
+  {id:'Green',name:'Green',c:'#00843D',routes:['Green-B','Green-C','Green-D','Green-E']},
+  {id:'Silver',name:'Silver',c:'#7C878E',routes:['741','742','743','751','749','746']}
+];
+const famOf={};FAM.forEach(f=>f.routes.forEach(r=>famOf[r]=f));
+const ALL=FAM.flatMap(f=>f.routes).join(',');
+const ROUTE_NAME={'Green-B':'Green Line B','Green-C':'Green Line C','Green-D':'Green Line D','Green-E':'Green Line E',Red:'Red Line',Orange:'Orange Line',Blue:'Blue Line',Mattapan:'Mattapan Trolley','741':'Silver Line SL1','742':'Silver Line SL2','743':'Silver Line SL3','751':'Silver Line SL4','749':'Silver Line SL5','746':'Silver Line SLW'};
+const BADGE={'Green-B':'B','Green-C':'C','Green-D':'D','Green-E':'E','741':'1','742':'2','743':'3','751':'4','749':'5','746':'W'};
+const LAT0=42.35,LON0=-71.08,KX=Math.cos(LAT0*Math.PI/180)*111320,KY=110540;
+const proj=(lat,lon)=>[(lon-LON0)*KX,(lat-LAT0)*KY];
+
+const $=id=>document.getElementById(id);
+const cv=$('map'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+const cam={x:0,y:0,s:0.05};
+let patterns=[],stations=[],stopName={},routeDirs={};
+const vehicles=new Map();
+const shown=new Set(FAM.map(f=>f.id));
+let selected=null,lastPoll=0,pollMs=10000,timer=null,errCount=0;
+let key='';try{key=localStorage.getItem('mbtaKey')||''}catch(e){}
+try{const h=JSON.parse(localStorage.getItem('mbtaHidden')||'[]');h.forEach(id=>shown.delete(id))}catch(e){}
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function decode(str){let i=0,la=0,lo=0;const o=[];while(i<str.length){let b,s=0,r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);la+=r&1?~(r>>1):r>>1;s=0;r=0;do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32);lo+=r&1?~(r>>1):r>>1;o.push(proj(la/1e5,lo/1e5))}return o}
+
+function url(path){return API+path+(key?(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key):'')}
+async function get(path){const r=await fetch(url(path));if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+
+// geometry
+function makePattern(route,dir,pts){
+  const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const[x,y]of pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+  return {route,dir,pts,cum,len:cum[cum.length-1],bb:[x0,y0,x1,y1],fam:famOf[route]};
+}
+function nearest(p,x,y){
+  let best=1e18,bs=0;const P=p.pts;
+  for(let i=1;i<P.length;i++){
+    const ax=P[i-1][0],ay=P[i-1][1],dx=P[i][0]-ax,dy=P[i][1]-ay,l2=dx*dx+dy*dy;
+    let t=l2?((x-ax)*dx+(y-ay)*dy)/l2:0;t=t<0?0:t>1?1:t;
+    const qx=ax+t*dx-x,qy=ay+t*dy-y,d=qx*qx+qy*qy;
+    if(d<best){best=d;bs=p.cum[i-1]+t*(p.cum[i]-p.cum[i-1])}
+  }
+  return {d:Math.sqrt(best),s:bs};
+}
+function at(p,s){
+  const C=p.cum;s=Math.max(0,Math.min(p.len,s));
+  let lo=1,hi=C.length-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<s)lo=m+1;else hi=m}
+  const a=p.pts[lo-1],b=p.pts[lo],seg=C[lo]-C[lo-1]||1,t=(s-C[lo-1])/seg;
+  return {x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,ang:Math.atan2(b[1]-a[1],b[0]-a[0])};
+}
+function snap(route,dir,x,y,prevPat){
+  let cands=patterns.filter(p=>p.route===route&&p.dir===dir);
+  if(!cands.length)cands=patterns.filter(p=>p.route===route);
+  let best=null;
+  for(const p of cands){const r=nearest(p,x,y);if(!best||r.d<best.d)best={pat:p,...r}}
+  if(prevPat&&best&&prevPat!==best.pat&&cands.includes(prevPat)){const r=nearest(prevPat,x,y);if(r.d<best.d+20)best={pat:prevPat,...r}}
+  const lim=famOf[route]?.id==='Silver'?250:400;
+  return best&&best.d<lim?best:null;
+}
+
+// vehicle state
+function curPos(v,now){
+  const a=v.anim;const t=a.dur?Math.min(1,(now-a.t0)/a.dur):1;
+  if(a.pat){const s=a.s0+(a.s1-a.s0)*t;const q=at(a.pat,s);return {x:q.x,y:q.y,ang:q.ang,s,pat:a.pat}}
+  return {x:a.x0+(a.x1-a.x0)*t,y:a.y0+(a.y1-a.y0)*t,ang:a.ang,pat:null};
+}
+function ingest(list,now){
+  const seen=new Set();
+  for(const d of list){
+    const A=d.attributes,route=d.relationships.route?.data?.id;if(!famOf[route]||A.latitude==null)continue;
+    seen.add(d.id);
+    const [x,y]=proj(A.latitude,A.longitude);
+    const old=vehicles.get(d.id);
+    const sn=snap(route,A.direction_id,x,y,old?.anim?.pat);
+    const geoAng=(90-(A.bearing||0))*Math.PI/180;
+    const info={id:d.id,route,dir:A.direction_id,label:A.label,status:A.current_status,stop:d.relationships.stop?.data?.id,updated:A.updated_at,cars:A.carriages||[],occ:A.occupancy_status};
+    if(!old){
+      const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,ang:geoAng,t0:now,dur:0};
+      vehicles.set(d.id,{...info,anim,born:now,gone:0});continue;
+    }
+    const c=curPos(old,now);let anim;
+    if(sn&&c.pat===sn.pat&&Math.abs(sn.s-c.s)<4000)anim={pat:sn.pat,s0:c.s,s1:sn.s,t0:now,dur:pollMs};
+    else{
+      const tx=sn?at(sn.pat,sn.s):{x,y,ang:geoAng};
+      const far=Math.hypot(tx.x-c.x,tx.y-c.y)>2500;
+      if(sn&&far)anim={pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0};
+      else if(sn)anim={pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0,blendFrom:{x:c.x,y:c.y},blendDur:Math.min(pollMs,4000)};
+      else anim={x0:far?x:c.x,y0:far?y:c.y,x1:x,y1:y,ang:geoAng,t0:now,dur:far?0:pollMs};
+    }
+    Object.assign(old,info,{anim,gone:0});
+  }
+  for(const [id,v] of vehicles)if(!seen.has(id)&&!v.gone)v.gone=now;
+}
+
+// loading
+async function loadStatic(){
+  const [rp,ro]=await Promise.all([
+    get('/route_patterns?filter[route]='+ALL+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude'),
+    get('/routes?filter[id]='+ALL+'&fields[route]=direction_destinations')
+  ]);
+  ro.data.forEach(r=>routeDirs[r.id]=r.attributes.direction_destinations);
+  const inc={};(rp.included||[]).forEach(o=>inc[o.type+':'+o.id]=o);
+  const st={};
+  for(const o of rp.included||[])if(o.type==='stop')stopName[o.id]=o.attributes.name;
+  for(const p of rp.data){
+    const route=p.relationships.route.data.id,fam=famOf[route],A=p.attributes;
+    if(!fam)continue;
+    const ok=fam.id==='Silver'?A.typicality===1:A.canonical;
+    if(!ok)continue;
+    const trip=inc['trip:'+p.relationships.representative_trip.data.id];if(!trip)continue;
+    const sh=inc['shape:'+trip.relationships.shape?.data?.id];if(!sh)continue;
+    patterns.push(makePattern(route,A.direction_id,decode(sh.attributes.polyline)));
+    for(const s of trip.relationships.stops?.data||[]){
+      const so=inc['stop:'+s.id];if(!so)continue;
+      const pid=so.relationships?.parent_station?.data?.id||so.id;
+      const e=st[pid]||(st[pid]={name:so.attributes.name,x:0,y:0,n:0,fams:new Set()});
+      const [x,y]=proj(so.attributes.latitude,so.attributes.longitude);e.x+=x;e.y+=y;e.n++;e.fams.add(fam.id);
+    }
+  }
+  stations=Object.values(st).map(e=>{const f=[...e.fams];return {name:e.name,x:e.x/e.n,y:e.y/e.n,fams:f,bus:f.every(k=>k==='Silver'),xfer:new Set(f.map(k=>k==='Mattapan'?'Red':k)).size>1}});
+  stations.sort((a,b)=>(b.xfer-a.xfer)||(a.bus-b.bus));
+}
+async function poll(){
+  clearTimeout(timer);
+  if(document.hidden){timer=setTimeout(poll,2000);return}
+  try{
+    const j=await get('/vehicles?filter[route]='+ALL+'&include=stop&fields[vehicle]=latitude,longitude,bearing,current_status,direction_id,label,updated_at,carriages,occupancy_status&fields[stop]=name');
+    (j.included||[]).forEach(s=>stopName[s.id]=s.attributes.name);
+    lastPoll=performance.now();ingest(j.data,lastPoll);errCount=0;$('dot').className='ok';
+    $('msg').style.display=j.data.length?'none':'block';
+    if(!j.data.length)$('msg').textContent='No trains are reporting right now. Service runs from about 5 AM to 1 AM.';
+    renderChips();
+  }catch(e){
+    errCount++;$('dot').className='err';
+    $('statusText').textContent=e.message==='rate'?'MBTA rate limit reached, slowing down':'Connection problem, retrying';
+  }
+  timer=setTimeout(poll,errCount?Math.min(60000,pollMs*2**errCount):pollMs);
+}
+function setKey(k){key=k.trim();try{key?localStorage.setItem('mbtaKey',key):localStorage.removeItem('mbtaKey')}catch(e){}pollMs=key?3000:10000;errCount=0;poll()}
+
+// camera
+function resize(){DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
+function fit(){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const p of patterns)if(shown.has(p.fam.id)){x0=Math.min(x0,p.bb[0]);y0=Math.min(y0,p.bb[1]);x1=Math.max(x1,p.bb[2]);y1=Math.max(y1,p.bb[3])}
+  if(x0>x1)return;
+  const top=W<700?150:90,pad=30;
+  cam.s=Math.min((W-pad*2)/(x1-x0),(H-top-pad-60)/(y1-y0));
+  cam.x=(x0+x1)/2;cam.y=(y0+y1)/2+((top-60)/2)/cam.s;
+}
+const sx=x=>W/2+(x-cam.x)*cam.s,sy=y=>H/2-(y-cam.y)*cam.s;
+const wx=X=>(X-W/2)/cam.s+cam.x,wy=Y=>cam.y-(Y-H/2)/cam.s;
+function zoomAt(f,X,Y){const ax=wx(X),ay=wy(Y);cam.s=Math.max(0.008,Math.min(2,cam.s*f));cam.x=ax-(X-W/2)/cam.s;cam.y=ay+(Y-H/2)/cam.s}
+
+// drawing
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color};
+let colors={};
+function readColors(){colors={bg:css('--bg'),stop:css('--stop'),ring:css('--stopRing'),label:css('--label'),halo:css('--halo'),mute:css('--mute')}}
+function draw(now){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle=colors.bg;ctx.fillRect(0,0,W,H);
+  const z=cam.s,lw=Math.max(3,Math.min(9,z*45));
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const p of patterns){
+    if(!shown.has(p.fam.id))continue;
+    const silver=p.fam.id==='Silver';
+    ctx.strokeStyle=p.fam.c;ctx.lineWidth=silver?lw*.55:p.route==='Mattapan'?lw*.7:lw;
+    ctx.setLineDash(silver?[lw*1.2,lw*.9]:[]);
+    ctx.beginPath();p.pts.forEach(([x,y],i)=>i?ctx.lineTo(sx(x),sy(y)):ctx.moveTo(sx(x),sy(y)));ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const sr=Math.max(2.2,lw*.42),boxes=[];
+  ctx.font='600 12px "Inter Tight",system-ui,sans-serif';ctx.textBaseline='middle';
+  for(const s of stations){
+    if(!s.fams.some(f=>shown.has(f)))continue;
+    if(s.bus&&z<0.12)continue;
+    const X=sx(s.x),Y=sy(s.y);if(X<-50||Y<-50||X>W+50||Y>H+50)continue;
+    const r=s.xfer?sr*1.5:s.bus?sr*.7:sr;
+    ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.fillStyle=colors.stop;ctx.fill();ctx.lineWidth=s.xfer?2:1.2;ctx.strokeStyle=colors.ring;ctx.stroke();
+    if(z>(s.xfer?0.045:s.bus?0.2:0.09)){
+      const w=ctx.measureText(s.name).width,bx=X+r+5,b=[bx,Y-8,bx+w,Y+8];
+      if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
+      boxes.push(b);ctx.lineWidth=3;ctx.strokeStyle=colors.halo;ctx.strokeText(s.name,bx,Y);ctx.fillStyle=colors.label;ctx.fillText(s.name,bx,Y);
+    }
+  }
+  const vr=Math.max(5,Math.min(10,z*60));
+  ctx.textAlign='center';ctx.font='700 '+Math.round(vr*1.1)+'px "Inter Tight",system-ui,sans-serif';
+  for(const v of vehicles.values()){
+    const fam=famOf[v.route];if(!shown.has(fam.id))continue;
+    let alpha=1;
+    if(v.gone){alpha=1-(now-v.gone)/1500;if(alpha<=0){vehicles.delete(v.id);if(selected===v.id)select(null);continue}}
+    alpha*=Math.min(1,(now-v.born)/600);
+    const p=curPos(v,now);let X=sx(p.x),Y=sy(p.y);
+    const a=v.anim;if(a.blendFrom){const t=Math.min(1,(now-a.t0)/a.blendDur);if(t<1){X=sx(a.blendFrom.x+(p.x-a.blendFrom.x)*t);Y=sy(a.blendFrom.y+(p.y-a.blendFrom.y)*t)}}
+    const ang=-p.ang,off=lw*.5+vr*.55;X+=Math.cos(ang+Math.PI/2)*off;Y+=Math.sin(ang+Math.PI/2)*off;
+    v.sx=X;v.sy=Y;
+    if(X<-20||Y<-20||X>W+20||Y>H+20)continue;
+    ctx.globalAlpha=Math.max(0,alpha);
+    ctx.save();ctx.translate(X,Y);ctx.rotate(ang);
+    ctx.beginPath();ctx.moveTo(vr*1.75,0);ctx.lineTo(vr*.55,-vr*.8);ctx.lineTo(vr*.55,vr*.8);ctx.closePath();ctx.fillStyle=fam.c;ctx.fill();
+    ctx.restore();
+    ctx.beginPath();ctx.arc(X,Y,vr,0,7);ctx.fillStyle=fam.c;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();
+    if(selected===v.id){ctx.beginPath();ctx.arc(X,Y,vr+5,0,7);ctx.lineWidth=2.5;ctx.strokeStyle=fam.c;ctx.stroke()}
+    if(BADGE[v.route]&&vr>=7){ctx.fillStyle='#fff';ctx.fillText(BADGE[v.route],X,Y+.5)}
+    ctx.globalAlpha=1;
+  }
+  ctx.textAlign='start';
+}
+
+// UI
+function renderChips(){
+  const n={};for(const v of vehicles.values())if(!v.gone){const f=famOf[v.route].id;n[f]=(n[f]||0)+1}
+  $('chips').innerHTML=FAM.map(f=>`<button class="chip" type="button" data-f="${f.id}" aria-pressed="${shown.has(f.id)}" style="--c:${f.c}"><i></i>${f.name} <b>${n[f.id]||0}</b></button>`).join('');
+}
+function ago(iso){const s=Math.max(0,Math.round((Date.now()-Date.parse(iso))/1000));return s<60?s+' s ago':Math.round(s/60)+' min ago'}
+const STAT={INCOMING_AT:'Arriving at',STOPPED_AT:'Stopped at',IN_TRANSIT_TO:'On the way to'};
+const OCC={MANY_SEATS_AVAILABLE:['Not crowded',.25],FEW_SEATS_AVAILABLE:['Some crowding',.6],STANDING_ROOM_ONLY:['Standing room only',.8],CRUSHED_STANDING_ROOM_ONLY:['Very crowded',.95],FULL:['Full',1]};
+function select(id){selected=id;renderCard()}
+function renderCard(){
+  const c=$('card'),v=selected&&vehicles.get(selected);
+  if(!v){c.className='box';return}
+  const fam=famOf[v.route],dest=routeDirs[v.route]?.[v.dir];
+  const occ=v.cars.length?v.cars.map(k=>OCC[k.occupancy_status]):[OCC[v.occ]].filter(Boolean);
+  const worst=occ.filter(Boolean).sort((a,b)=>b[1]-a[1])[0];
+  c.innerHTML=`<button class="x" type="button" aria-label="Close">×</button>
+  <h2><i style="background:${fam.c}"></i>${esc(ROUTE_NAME[v.route]||v.route)}</h2>
+  <p class="m">${v.cars.length>1?'Cars '+esc(v.cars.map(k=>k.label).join(', ')):'Vehicle '+esc(v.label)}${dest?' · toward '+esc(dest):''}</p>
+  <p>${esc(STAT[v.status]||'Near')} <b>${esc(stopName[v.stop]||'next stop')}</b></p>
+  ${occ.some(Boolean)?`<div class="cars">${occ.map(o=>`<span style="background:${o?`color-mix(in srgb,${fam.c} ${Math.round(o[1]*100)}%,transparent)`:''}"></span>`).join('')}</div><p class="m">${esc(worst?worst[0]:'')}</p>`:''}
+  <p class="m">Position reported ${esc(ago(v.updated))}</p>`;
+  c.className='box on';
+}
+function tickStatus(){
+  if(errCount||!lastPoll)return;
+  const n=[...vehicles.values()].filter(v=>!v.gone&&shown.has(famOf[v.route].id)).length;
+  $('statusText').textContent=`${n} vehicles live · updated ${Math.round((performance.now()-lastPoll)/1000)} s ago`;
+  if(selected)renderCard();
+}
+
+// input
+const ptrs=new Map();let pinch=0,moved=false;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}cv.classList.add('drag')});
+cv.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(Math.abs(dx)+Math.abs(dy)>3)moved=true;
+  if(ptrs.size===1){cam.x-=dx/cam.s;cam.y+=dy/cam.s}
+  p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)zoomAt(d/pinch,(a.x+b.x)/2,(a.y+b.y)/2);pinch=d}
+});
+const up=e=>{
+  if(ptrs.size===1&&!moved){
+    let best=null,bd=22;
+    for(const v of vehicles.values()){if(v.gone||!shown.has(famOf[v.route].id)||v.sx==null)continue;const d=Math.hypot(v.sx-e.clientX,v.sy-e.clientY);if(d<bd){bd=d;best=v.id}}
+    select(best);
+  }
+  ptrs.delete(e.pointerId);pinch=0;if(!ptrs.size)cv.classList.remove('drag');
+};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)),e.clientX,e.clientY)},{passive:false});
+cv.addEventListener('dblclick',e=>zoomAt(2,e.clientX,e.clientY));
+$('zin').onclick=()=>zoomAt(1.6,W/2,H/2);$('zout').onclick=()=>zoomAt(1/1.6,W/2,H/2);$('zfit').onclick=fit;
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);try{localStorage.setItem('mbtaHidden',JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))))}catch(e){}renderChips()});
+$('card').addEventListener('click',e=>{if(e.target.closest('.x'))select(null)});
+$('keyBtn').onclick=()=>{$('keyInput').value=key;$('keyPanel').classList.add('on');$('keyInput').focus()};
+const closeKey=()=>$('keyPanel').classList.remove('on');
+$('keyCancel').onclick=closeKey;$('keySave').onclick=()=>{setKey($('keyInput').value);closeKey()};$('keyClear').onclick=()=>{setKey('');closeKey()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeKey();select(null)}});
+addEventListener('resize',resize);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readColors);
+new MutationObserver(readColors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style']});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+
+function frame(t){draw(t);requestAnimationFrame(frame)}
+(async()=>{
+  resize();readColors();renderChips();pollMs=key?3000:10000;
+  try{await loadStatic()}catch(e){$('msg').textContent='Could not load the MBTA map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';$('statusText').textContent='Offline';return}
+  $('msg').textContent='Finding trains…';fit();requestAnimationFrame(frame);poll();setInterval(tickStatus,1000);
+})();
+}
+</script>
+</body>
+</html>
