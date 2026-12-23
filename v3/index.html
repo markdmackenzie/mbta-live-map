@@ -483,7 +483,7 @@ function resize(){DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.w
 
 // side-view car sprites (MBTA): leaning with speed lines when moving, doors open and lights on when stopped
 function carSVG(color,stopped){
-  const D='#23272B',G='#9EA3A9',LIT='#FFE19A',win=stopped?LIT:D;
+  const D='#23272B',G='#9EA3A9',LIT='#FFE19A',win=D; // only the open doorways are lit when stopped
   let b=`<path d="M8 4H180L196 20V46Q196 50 192 50H8Q4 50 4 46V8Q4 4 8 4Z" fill="${color}"/><path d="M14 4H180L184 8V34H14Z" fill="#C8CBCF"/><path d="M14 4H180L184 8V9H14Z" fill="#A9ADB2"/>`;
   for(const [x,w] of [[22,24],[90,20],[154,24]])b+=`<rect x="${x}" y="13" width="${w}" height="14" rx="2" fill="${win}"/>`;
   b+='<path d="M187 10L194 18V28H187Z" fill="#1d1f22" opacity=".85"/><rect x="187" y="37" width="7" height="6" rx="1.5" fill="#FFF4C2"/>';
@@ -498,7 +498,42 @@ const STEP_Z=[11.5,12.25,13,13.75,14.5,15.25,16];       // zoom where each next 
 const STEP_LEN=[8,10,12,14,18,24,40,56];               // marker length in px per step
 const STEP_H=[4,5,6,7,8,9.5,40*62/192,56*62/192];      // marker height in px per step (never taller than the next step)
 const stepFor=z=>{let i=0;while(i<STEP_Z.length&&z>=STEP_Z[i])i++;return i};
+function busSVG(stopped){ // articulated Silver Line bus, same language as the subway car
+  const SL='#7C878E',D='#23272B',G='#9EA3A9',LIT='#FFE19A',J='#3E4348';
+  let b=`<path d="M10 4H182Q196 4 196 18V46Q196 50 192 50H8Q4 50 4 46V10Q4 4 10 4Z" fill="${SL}"/><path d="M10 4H182Q190 4 192 10V34H6V10Q6 4 10 4Z" fill="#D3D6D9"/><rect x="28" y="0" width="40" height="5" rx="2" fill="#A9ADB2"/><rect x="128" y="0" width="30" height="5" rx="2" fill="#A9ADB2"/>`;
+  for(const [x,w] of [[14,30],[72,28],[122,24]])b+=`<rect x="${x}" y="11" width="${w}" height="16" rx="2" fill="${D}"/>`;
+  b+=`<path d="M174 8H184Q193 8 193 17V31H174Z" fill="#1d1f22" opacity=".9"/><rect x="186" y="38" width="7" height="6" rx="1.5" fill="#FFF4C2"/><rect x="104" y="5" width="12" height="44" fill="${J}"/><rect x="107" y="5" width="2" height="44" fill="#5A6066"/><rect x="111" y="5" width="2" height="44" fill="#5A6066"/>`;
+  for(const d of [50,150])b+=stopped?`<rect x="${d-3}" y="9" width="4" height="41" fill="${G}"/><rect x="${d+15}" y="9" width="4" height="41" fill="${G}"/><rect x="${d+1}" y="9" width="14" height="41" fill="${LIT}"/>`
+    :`<rect x="${d}" y="9" width="16" height="41" fill="${G}"/><rect x="${d+3}" y="13" width="10" height="14" rx="1.5" fill="${D}"/>`;
+  if(!stopped)b=`<g transform="translate(7 0) skewX(-8)">${b}</g><g stroke="#8A8F96" stroke-width="4" stroke-linecap="round"><path d="M-14 17H-2M-16 27H-2M-12 37H-2"/></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 0 236 62" width="236" height="62"><path d="M68 50a8 8 0 0 0 16 0zM124 50a8 8 0 0 0 16 0zM166 50a8 8 0 0 0 16 0z" fill="#1d1f22"/>${b}</svg>`;
+}
+function busMarker(fam,l,st){ // same 8 steps as the trains, about 10% shorter, with the articulation joint from step 3
+  const L=Math.round(STEP_LEN[l]*.9),h=l<6?STEP_H[l]:L*62/192,SL=fam.c,DK=fam.dark,LIT='#FFE19A',J='#3E4348',GRAY='#9EA3A9';
+  const Dp=(L,h,fill,stroke,sw)=>{const r=h/2;return `<path d="M${-L/2} ${-r}H${L/2-r}A${r} ${r} 0 0 1 ${L/2-r} ${r}H${-L/2}Z" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="${sw}"`:''}/>`};
+  let g;
+  if(l<=1)g=st?Dp(L,h,LIT,DK,1.5):Dp(L,h,DK);
+  else if(l<=3){
+    g=Dp(L,h,st?LIT:SL,st?DK:null,1.3);
+    if(!st&&l===3)g+=`<rect x="${-L/2+L*.1}" y="${-h*.22}" width="${L*.62}" height="${h*.32}" fill="#D3D6D9"/>`;
+    g+=`<rect x="${-L/2+L*.47}" y="${-h/2}" width="${Math.max(1,L*.07)}" height="${h}" fill="${J}"/><circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="${st?'#C99A00':'#FFF4C2'}"/>`;
+    if(!st)g=`<g transform="skewX(-12)">${g}</g>`;
+  }else if(l<=5){
+    const r=h*.4;
+    g=`<path d="M${-L/2} ${-h/2}H${L/2-r}Q${L/2} ${-h/2} ${L/2} ${-h/2+r}V${h/2}H${-L/2}Z" fill="${SL}"/><rect x="${-L/2+L*.04}" y="${-h/2+h*.12}" width="${L*.88}" height="${h*.45}" fill="#D3D6D9"/>`;
+    for(const [x,w] of [[.08,.3],[.56,.26]])g+=`<rect x="${-L/2+L*x}" y="${-h/2+h*.2}" width="${L*w}" height="${h*.3}" fill="#23272B"/>`;
+    g+=`<rect x="${L/2-L*.1}" y="${-h/2+h*.12}" width="${L*.08}" height="${h*.42}" fill="#1d1f22"/><rect x="${-L/2+L*.47}" y="${-h/2}" width="${L*.06}" height="${h}" fill="${J}"/>`;
+    if(st)for(const x of [.38,.82])g+=`<rect x="${-L/2+L*x}" y="${-h/2+h*.15}" width="${L*.07}" height="${h*.85}" fill="${LIT}" stroke="${GRAY}" stroke-width="${Math.max(.5,h*.05)}"/>`;
+    g+=`<circle cx="${L/2-h*.15}" cy="${h*.25}" r="${Math.max(.6,h*.09)}" fill="#FFF4C2"/>`;
+    if(!st)g=`<g transform="skewX(-9)">${g}</g>`;
+  }else{
+    const k=L/192,inner=busSVG(st).replace(/^<svg[^>]*>|<\/svg>$/g,'');
+    g=`<g transform="scale(${k}) translate(-100 -31)">${inner}</g>`;
+  }
+  return {g,L,h};
+}
 function markerSVG(fam,l,st){
+  if(fam.id==='Silver'){const m=busMarker(fam,l,st);return wrapMarker(m.g,m.L,m.h)}
   const L=STEP_LEN[l],h=STEP_H[l],C=fam.c,DK=fam.dark,LIT='#FFE19A',DARK='#23272B',SIL='#C8CBCF',GRAY='#9EA3A9';
   const D=(L,h,fill,stroke,sw)=>{const r=h/2;return `<path d="M${-L/2} ${-r}H${L/2-r}A${r} ${r} 0 0 1 ${L/2-r} ${r}H${-L/2}Z" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="${sw}"`:''}/>`};
   let g;
@@ -509,15 +544,18 @@ function markerSVG(fam,l,st){
     g+=`<circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="${st?'#C99A00':'#FFF4C2'}"/>`;
     if(!st)g=`<g transform="skewX(-12)">${g}</g>`;
   }else if(l<=5){
-    g=`<path d="M${-L/2} ${-h/2}H${L/2-h*.35}L${L/2} ${-h/2+h*.35}V${h/2}H${-L/2}Z" fill="${C}"/><rect x="${-L/2+L*.08}" y="${-h/2+h*.2}" width="${L*.78}" height="${h*.32}" rx="${h*.08}" fill="${st?LIT:SIL}"/>`;
+    g=`<path d="M${-L/2} ${-h/2}H${L/2-h*.35}L${L/2} ${-h/2+h*.35}V${h/2}H${-L/2}Z" fill="${C}"/><rect x="${-L/2+L*.08}" y="${-h/2+h*.2}" width="${L*.78}" height="${h*.32}" rx="${h*.08}" fill="${SIL}"/>`;
+    for(let i=0;i<4;i++)g+=`<rect x="${-L/2+L*.12+i*L*.19}" y="${-h/2+h*.24}" width="${L*.11}" height="${h*.24}" fill="${DARK}"/>`;
     if(st)for(const i of [0,1])g+=`<rect x="${-L/2+L*.3+i*L*.3}" y="${-h/2+h*.2}" width="${L*.1}" height="${h*.8}" fill="${LIT}" stroke="${GRAY}" stroke-width="${Math.max(.6,h*.06)}"/>`;
-    else for(let i=0;i<4;i++)g+=`<rect x="${-L/2+L*.12+i*L*.19}" y="${-h/2+h*.24}" width="${L*.11}" height="${h*.24}" fill="${DARK}"/>`;
     g+=`<circle cx="${L/2-h*.18}" cy="${h*.22}" r="${Math.max(.6,h*.09)}" fill="#FFF4C2"/>`;
     if(!st)g=`<g transform="skewX(-9)">${g}</g>`;
   }else{
     const k=L/192,inner=carSVG(C,st).replace(/^<svg[^>]*>|<\/svg>$/g,'');
     g=`<g transform="scale(${k}) translate(-100 -31)">${inner}</g>`;
   }
+  return wrapMarker(g,L,h);
+}
+function wrapMarker(g,L,h){
   const pad=2.5,hw=L*.62+pad,hh=h/2+pad;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-hw} ${-hh} ${2*hw} ${2*hh}" width="${2*hw}" height="${2*hh}"><defs><filter id="o" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#o)">${g}</g></svg>`;
   return {svg,w:2*hw,h:2*hh,vis:h};
@@ -604,7 +642,7 @@ function draw(now){
     if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(p.wang)*o;Y+=Math.cos(p.wang)*o}
     if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     ctx.globalAlpha=Math.max(0,alpha);
-    if(S.cars&&fam.id!=='Silver'&&drawCar(fam,v.stopped,X,Y,p.wang,lw,z)){ctx.globalAlpha=1;continue}
+    if(S.cars&&drawCar(fam,v.stopped,X,Y,p.wang,fam.id==='Silver'?lw*.6:lw,z)){ctx.globalAlpha=1;continue}
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
     ctx.save();ctx.translate(X,Y);ctx.rotate(p.wang);
     ctx.beginPath();ctx.moveTo(-h,-a);ctx.lineTo(h,-a);ctx.lineTo(h-hl*sc,a+w*sc);ctx.lineTo(h-hl*sc,a);ctx.lineTo(-h,a);ctx.closePath();
