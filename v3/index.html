@@ -641,13 +641,16 @@ function draw(now){
     const p=curPos(v,now);let X=tx([p.wx,p.wy]),Y=ty([p.wx,p.wy]);
     if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(p.wang)*o;Y+=Math.cos(p.wang)*o}
     if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
+    // doors only open when the marker is actually standing still; while it glides to a new position it shows as moving
+    const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
+    const atStop=v.stopped&&!gliding;
     ctx.globalAlpha=Math.max(0,alpha);
-    if(S.cars&&drawCar(fam,v.stopped,X,Y,p.wang,fam.id==='Silver'?lw*.6:lw,z)){ctx.globalAlpha=1;continue}
+    if(S.cars&&drawCar(fam,atStop,X,Y,p.wang,fam.id==='Silver'?lw*.6:lw,z)){ctx.globalAlpha=1;continue}
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
     ctx.save();ctx.translate(X,Y);ctx.rotate(p.wang);
     ctx.beginPath();ctx.moveTo(-h,-a);ctx.lineTo(h,-a);ctx.lineTo(h-hl*sc,a+w*sc);ctx.lineTo(h-hl*sc,a);ctx.lineTo(-h,a);ctx.closePath();
     ctx.lineJoin='miter';
-    if(v.stopped){ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=fam.dark;ctx.stroke()}
+    if(atStop){ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=fam.dark;ctx.stroke()}
     else{ctx.fillStyle=fam.dark;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#fff';ctx.stroke()}
     ctx.restore();ctx.globalAlpha=1;
   }
