@@ -492,24 +492,52 @@ function carSVG(color,stopped){
   if(!stopped)b=`<g transform="translate(7 0) skewX(-8)">${b}</g><g stroke="#8A8F96" stroke-width="4" stroke-linecap="round"><path d="M-14 17H-2M-16 27H-2M-12 37H-2"/></g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 0 236 62" width="236" height="62"><path d="M28 50a8 8 0 0 0 16 0zM156 50a8 8 0 0 0 16 0z" fill="#1d1f22"/>${b}</svg>`;
 }
-const SPR_W=236,SPR_H=62,SPR_BODY=192,sprites=new Map();
-function sprite(fam,stopped,w){ // rasterised once per colour, state and size, so it stays crisp on every screen
-  const px=Math.max(8,Math.round(w*DPR/4)*4),k=fam.c+(stopped?1:0)+'|'+px;
-  let e=sprites.get(k);if(e)return e.cv;
-  if(sprites.size>120)sprites.clear();
-  e={cv:null};sprites.set(k,e);
+// Silhouette marker system: 8 steps by zoom. Steps 1-2 a flat-back, round-nose shape; 3-4 the same shape with a
+// headlight (and window band); 5-6 a simplified car; 7-8 the full car. Moving = dark/leaning, stopped = lit.
+const STEP_Z=[11.5,12.25,13,13.75,14.5,15.25,16];       // zoom where each next step begins
+const STEP_LEN=[8,10,12,14,18,24,40,56];               // marker length in px per step
+const STEP_H=[4,5,6,7,8,9.5,40*62/192,56*62/192];      // marker height in px per step (never taller than the next step)
+const stepFor=z=>{let i=0;while(i<STEP_Z.length&&z>=STEP_Z[i])i++;return i};
+function markerSVG(fam,l,st){
+  const L=STEP_LEN[l],h=STEP_H[l],C=fam.c,DK=fam.dark,LIT='#FFE19A',DARK='#23272B',SIL='#C8CBCF',GRAY='#9EA3A9';
+  const D=(L,h,fill,stroke,sw)=>{const r=h/2;return `<path d="M${-L/2} ${-r}H${L/2-r}A${r} ${r} 0 0 1 ${L/2-r} ${r}H${-L/2}Z" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="${sw}"`:''}/>`};
+  let g;
+  if(l<=1)g=st?D(L,h,LIT,DK,1.5):D(L,h,DK);
+  else if(l<=3){
+    g=D(L,h,st?LIT:C,st?DK:null,1.3);
+    if(!st&&l===3)g+=`<rect x="${-L/2+L*.12}" y="${-h*.2}" width="${L*.6}" height="${h*.32}" fill="${SIL}"/>`;
+    g+=`<circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="${st?'#C99A00':'#FFF4C2'}"/>`;
+    if(!st)g=`<g transform="skewX(-12)">${g}</g>`;
+  }else if(l<=5){
+    g=`<path d="M${-L/2} ${-h/2}H${L/2-h*.35}L${L/2} ${-h/2+h*.35}V${h/2}H${-L/2}Z" fill="${C}"/><rect x="${-L/2+L*.08}" y="${-h/2+h*.2}" width="${L*.78}" height="${h*.32}" rx="${h*.08}" fill="${st?LIT:SIL}"/>`;
+    if(st)for(const i of [0,1])g+=`<rect x="${-L/2+L*.3+i*L*.3}" y="${-h/2+h*.2}" width="${L*.1}" height="${h*.8}" fill="${LIT}" stroke="${GRAY}" stroke-width="${Math.max(.6,h*.06)}"/>`;
+    else for(let i=0;i<4;i++)g+=`<rect x="${-L/2+L*.12+i*L*.19}" y="${-h/2+h*.24}" width="${L*.11}" height="${h*.24}" fill="${DARK}"/>`;
+    g+=`<circle cx="${L/2-h*.18}" cy="${h*.22}" r="${Math.max(.6,h*.09)}" fill="#FFF4C2"/>`;
+    if(!st)g=`<g transform="skewX(-9)">${g}</g>`;
+  }else{
+    const k=L/192,inner=carSVG(C,st).replace(/^<svg[^>]*>|<\/svg>$/g,'');
+    g=`<g transform="scale(${k}) translate(-100 -31)">${inner}</g>`;
+  }
+  const pad=2.5,hw=L*.62+pad,hh=h/2+pad;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-hw} ${-hh} ${2*hw} ${2*hh}" width="${2*hw}" height="${2*hh}"><defs><filter id="o" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#o)">${g}</g></svg>`;
+  return {svg,w:2*hw,h:2*hh,vis:h};
+}
+const sprites=new Map();
+function sprite(fam,l,st){ // rasterised once per colour, step and state at the screen's pixel density
+  const k=fam.c+'|'+l+'|'+(st?1:0)+'|'+DPR;
+  let e=sprites.get(k);if(e)return e.cv?e:null;
+  const m=markerSVG(fam,l,st);e={cv:null,w:m.w,h:m.h,vis:m.vis};sprites.set(k,e);
   const img=new Image();
-  img.onload=()=>{const c=document.createElement('canvas');c.width=px;c.height=Math.round(px*SPR_H/SPR_W);c.getContext('2d').drawImage(img,0,0,c.width,c.height);e.cv=c};
-  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(carSVG(fam.c,stopped));
+  img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(m.w*DPR);c.height=Math.round(m.h*DPR);c.getContext('2d').drawImage(img,0,0,c.width,c.height);e.cv=c};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(m.svg);
   return null;
 }
-// draws the car beside the track on the right-hand side of travel, always upright, nose pointing the way it is going
-function drawCar(fam,stopped,X,Y,ang,lw){
-  const body=Math.max(30,Math.min(66,lw*7.5)),w=body*SPR_W/SPR_BODY,h=w*SPR_H/SPR_W;
-  const cv=sprite(fam,stopped,w);if(!cv)return false;
-  const d=lw/2+1+h*.47,left=Math.cos(ang)<0;
+// beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
+function drawCar(fam,stopped,X,Y,ang,lw,z){
+  const l=stepFor(z),e=sprite(fam,l,stopped);if(!e)return false;
+  const d=lw/2+e.vis/2+1.5+l*.25,left=Math.cos(ang)<0;
   ctx.save();ctx.translate(X-Math.sin(ang)*d,Y+Math.cos(ang)*d);ctx.rotate(left?ang+Math.PI:ang);if(left)ctx.scale(-1,1);
-  ctx.drawImage(cv,-w/2,-h/2,w,h);ctx.restore();return true;
+  ctx.drawImage(e.cv,-e.w/2,-e.h/2,e.w,e.h);ctx.restore();return true;
 }
 
 // drawing
@@ -576,7 +604,7 @@ function draw(now){
     if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(p.wang)*o;Y+=Math.cos(p.wang)*o}
     if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     ctx.globalAlpha=Math.max(0,alpha);
-    if(S.cars&&fam.id!=='Silver'&&drawCar(fam,v.stopped,X,Y,p.wang,lw)){ctx.globalAlpha=1;continue}
+    if(S.cars&&fam.id!=='Silver'&&drawCar(fam,v.stopped,X,Y,p.wang,lw,z)){ctx.globalAlpha=1;continue}
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
     ctx.save();ctx.translate(X,Y);ctx.rotate(p.wang);
     ctx.beginPath();ctx.moveTo(-h,-a);ctx.lineTo(h,-a);ctx.lineTo(h-hl*sc,a+w*sc);ctx.lineTo(h-hl*sc,a);ctx.lineTo(-h,a);ctx.closePath();
