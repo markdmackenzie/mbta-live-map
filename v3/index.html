@@ -212,7 +212,13 @@ const MBTA={
       const old=vehicles.get(d.id);
       const sn=this.snap(route,A.direction_id,x,y,old?.anim?.pat);
       const wang=((A.bearing||0)-90)*Math.PI/180;
-      const info={id:d.id,route,stopped:A.current_status==='STOPPED_AT'};
+      // The feed's STOPPED_AT often lags behind a departing train, so doors open only when the
+      // train is reported stopped, is within a platform length of one of its stations, and its
+      // reported position hasn't moved since the last update.
+      let moved=false;
+      if(old){const e=old.anim,q=e.pat?at(e.pat,e.s1):{x:e.x1,y:e.y1};moved=Math.hypot(x-q.x,y-q.y)>15}
+      const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<150);
+      const info={id:d.id,route,stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
       if(!old){
         const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
         vehicles.set(d.id,{...info,anim,born:now,gone:0});continue;
