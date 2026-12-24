@@ -231,7 +231,15 @@ const MBTA={
       const [x,y]=proj(A.latitude,A.longitude);
       const old=vehicles.get(d.id);
       const sn=this.snap(route,A.direction_id,x,y,old?.anim?.pat);
-      if(!sn)continue; // too far from its route (garage or yard run, detour): not drawn; one already on screen fades out
+      // Guard against momentary bad GPS. A reading is suspect if it is off the route, or farther from the last good one
+      // than 300 m plus 35 m/s. A vehicle already on screen stays put until that repeats: a jump is accepted on the 2nd
+      // reading in a row, and an off-route vehicle fades out on the 3rd.
+      const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>300+.035*(now-old.fix.t);
+      if(old&&!old.gone&&(!sn||jump)){
+        old.bad=(old.bad||0)+1;
+        if(old.bad<(sn?2:3)){seen.add(d.id);continue}
+      }
+      if(!sn)continue; // too far from its route (garage or yard run, detour): not drawn
       seen.add(d.id);
       const wang=((A.bearing||0)-90)*Math.PI/180;
       // The feed's STOPPED_AT often lags behind a departing train, so doors open only when the
@@ -240,7 +248,7 @@ const MBTA={
       let moved=false;
       if(old){const e=old.anim,q=e.pat?at(e.pat,e.s1):{x:e.x1,y:e.y1};moved=Math.hypot(x-q.x,y-q.y)>15}
       const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<150);
-      const info={id:d.id,route,stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
+      const info={id:d.id,route,bad:0,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
       if(!old){
         const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
         vehicles.set(d.id,{...info,anim,born:now,gone:0});continue;
@@ -467,7 +475,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=33; // shown on the status line while builds are being checked
+const BUILD=34; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
