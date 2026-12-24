@@ -62,6 +62,10 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 `tapMap` → `selectCar`: draws that trip's shape (origin to destination), dims other lines and stations, shows only cars of the same route (Red: same branch, by stop overlap), and opens the `#trip` bottom sheet with stops ahead and predicted times (Boston time), refreshed every 10 s. Added trips with no `/trips` record fall back to the route's usual path. The map does not move on tap. Close button, Escape or a tap on empty map exits.
 
+### Line view (tap a line)
+
+`lineAt` → `selectLine`: highlights every service of the tapped line's family that shares the track at that spot (Green B/C/D/E and Red Ashmont/Braintree count separately) and shows only their cars, at full strength, with no panel. Tap empty map or Escape to exit; tapping a car switches to the trip view. Cars win over lines when both are under the finger.
+
 ### On-screen UI (Marco wants only this)
 
 - **Title panel** (top-left): "MBTA subway map" + one status line: "N vehicles live · updated N s ago · Build N". Fixed width `min(350px, 100vw − 24px)`; numbers sit in fixed right-aligned slots (count 3 digits; 0–59 s, 1–99 min, then "99+ min") so digits never shift. Messages (loading, connection problem, rate limit, offline) may widen/wrap the panel (`setNote()`).

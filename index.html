@@ -499,7 +499,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=49; // shown on the status line while builds are being checked
+const BUILD=50; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -716,6 +716,10 @@ function draw(now){
     ctx.stroke();
   }
   ctx.globalAlpha=1;
+  if(focus?.pats){ // a tapped line: every service through that spot, end to end
+    const f=famOf[focus.route];ctx.strokeStyle=f.id==='Silver'?'#4A6580':f.c;ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;
+    for(const p of focus.pats){ctx.beginPath();p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke()}
+  }
   if(focus?.pat){ // the chosen trip, origin to destination; the part already travelled is muted
     const f=famOf[focus.route],col=f.id==='Silver'?'#4A6580':f.c,P=focus.pat,v=vehicles.get(focus.vid);
     if(v&&!v.gone){const c=curPos(v,now);focus.at=nearest(P,c.x,c.y).s}
@@ -752,7 +756,8 @@ function draw(now){
     let alpha=Math.min(1,(now-v.born)/600);
     if(v.gone){alpha*=1-(now-v.gone)/1500;if(alpha<=0){vehicles.delete(v.id);continue}}
     const chosen=focus&&v.id===focus.vid;
-    if(focus&&!chosen){if(!alongside(v))continue;alpha*=.5} // only cars on the same service, faded
+    if(focus?.pats){if(!onLine(v))continue}
+    else if(focus&&!chosen){if(!alongside(v))continue;alpha*=.5} // only cars on the same service, faded
     const p=curPos(v,now);let X=tx([p.wx,p.wy]),Y=ty([p.wx,p.wy]);
     // heading follows the track like a real car on two trucks: the line between a point half a car-length
     // behind and half a car-length ahead, so a bend turns the car gradually instead of snapping at the corner
@@ -899,6 +904,43 @@ function renderTrip(){
   end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>'+(f.loading?'Loading stops&hellip;':'No stop information for this trip.')+'</li>';
   $('tripNote').textContent=f.failed?'Can\u2019t reach the MBTA; retrying.':'';
 }
+// Tapping a line: the nearest line under the finger, then every service of that colour sharing the track at that spot.
+// Green branches count separately, and so do the Red Line's Ashmont and Braintree services.
+function lineAt({x,y}){
+  let best=null,bd=14; // px
+  for(const p of patterns){
+    if(!shown.has(p.fam.id))continue;
+    let X0=tx(p.w[0]),Y0=ty(p.w[0]);
+    for(let i=1;i<p.w.length;i++){
+      const X=tx(p.w[i]),Y=ty(p.w[i]),dx=X-X0,dy=Y-Y0,l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,((x-X0)*dx+(y-Y0)*dy)/l2)):0;
+      const d=Math.hypot(X0+t*dx-x,Y0+t*dy-y);
+      if(d<bd){bd=d;best=p}
+      X0=X;Y0=Y;
+    }
+  }
+  return best;
+}
+const redBranch=ids=>{const n=ids.map(i=>stopInfo[i]?.name);return n.includes('Braintree')?'Braintree':n.includes('Ashmont')?'Ashmont':null};
+function onLine(v){
+  if(!focus.routes.has(v.route))return false;
+  if(v.route!=='Red'||focus.branches.size>1)return true;
+  const t=tripCache.get(v.trip);
+  if(t){const b=redBranch(t.stopIds);return !b||focus.branches.has(b)}
+  if(t===undefined&&v.trip)return false; // trip not looked up yet
+  const c=curPos(v,performance.now());return focus.pats.some(p=>nearest(p,c.x,c.y).d<80);
+}
+function selectLine(hit,pt){
+  const ll=map.containerPointToLatLng(pt),[x,y]=proj(ll.lat,ll.lng),q=at(hit,nearest(hit,x,y).s);
+  const pats=patterns.filter(p=>p.fam===hit.fam&&nearest(p,q.x,q.y).d<60);
+  closeTrip();
+  const f=focus={route:hit.route,pats,routes:new Set(pats.map(p=>p.route)),
+    branches:new Set(pats.filter(p=>p.route==='Red').map(p=>redBranch(p.stopIds))),
+    pids:pidsOf(pats.flatMap(p=>p.stopIds))};
+  if(f.routes.has('Red')){ // which branch each Red Line car belongs to comes from its trip
+    const look=()=>fetchTrips([...vehicles.values()].filter(v=>v.route==='Red').map(v=>v.trip)).catch(()=>{});
+    look();f.timer=setInterval(()=>{if(!document.hidden)look()},10000);
+  }
+}
 function carAt({x,y}){
   let best=null,bd=24; // finger-sized target; the nearest car wins
   for(const v of vehicles.values()){if(!v.hit||v.gone)continue;const d=Math.hypot(v.hit[0]-x,v.hit[1]-y);if(d<bd){bd=d;best=v}}
@@ -906,11 +948,13 @@ function carAt({x,y}){
 }
 // mouse: a pointing hand over a car. Checked every frame too, since cars move under a resting mouse.
 let mouseAt=null;
-function hoverCursor(){const c=map.getContainer(),want=mouseAt&&carAt(mouseAt)?'pointer':'';if(c.style.cursor!==want)c.style.cursor=want}
+function hoverCursor(){const c=map.getContainer(),want=mouseAt&&(carAt(mouseAt)||lineAt(mouseAt))?'pointer':'';if(c.style.cursor!==want)c.style.cursor=want}
 function tapMap(e){
   if(S!==MBTA)return;
   const best=carAt(e.containerPoint);
-  if(!best)closeTrip();else if(best.id!==focus?.vid)selectCar(best);
+  if(best){if(best.id!==focus?.vid)selectCar(best);return}
+  const line=lineAt(e.containerPoint);
+  if(line)selectLine(line,e.containerPoint);else closeTrip();
 }
 
 // UI
