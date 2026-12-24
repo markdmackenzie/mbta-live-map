@@ -68,7 +68,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 ### Bus layer (step 1)
 
-Subway / Bus / Both switch (bottom-left, remembered in `mbtaLayer`; default Subway). Silver Line shows in all three. Buses (`ingestBuses`, `drawBus`) live in `vehicles` with `bus:true`, poll every 10 s only while the layer is on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the normal trip view. Next: tapping bus lines (needs a route picker where streets are shared). Commuter rail is out of scope for now.
+Subway / Bus / Both switch (bottom-left, remembered in `mbtaLayer`; default Subway). Silver Line shows in all three: as part of the subway in Subway and Both, and as ordinary buses (no lines or stations) in Bus view (`lookOf`). Buses (`ingestBuses`, `drawBus`) live in `vehicles` with `bus:true`, poll every 10 s only while the layer is on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the normal trip view. Next: tapping bus lines (needs a route picker where streets are shared). Commuter rail is out of scope for now.
 
 ### On-screen UI (Marco wants only this)
 

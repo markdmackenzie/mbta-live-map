@@ -504,7 +504,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=51; // shown on the status line while builds are being checked
+const BUILD=52; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -726,7 +726,7 @@ function draw(now){
     for(const p of focus.pats){ctx.beginPath();p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke()}
   }
   if(focus?.pat){ // the chosen trip, origin to destination; the part already travelled is muted
-    const f=famOf[focus.route],col=f.id==='Silver'?'#4A6580':f.c,P=focus.pat,v=vehicles.get(focus.vid);
+    const f=lookOf(focus.route),col=f.id==='Silver'?'#4A6580':f.c,P=focus.pat,v=vehicles.get(focus.vid);
     if(v&&!v.gone){const c=curPos(v,now);focus.at=nearest(P,c.x,c.y).s}
     const s0=focus.at||0,q=at(P,s0),split=P.cum.findIndex(d=>d>s0),k=split<0?P.w.length:split;
     ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;
@@ -734,7 +734,7 @@ function draw(now){
     stroke([...P.w.slice(0,k),[q.wx,q.wy]],muted(col)); // behind the car
     stroke([[q.wx,q.wy],...P.w.slice(k)],col);          // ahead
   }
-  if(focus?.pat&&famOf[focus.route]===BUS&&z>=13)for(const id of focus.stopIds){const w=stopInfo[id]?.w;if(!w)continue;
+  if(focus?.pat&&lookOf(focus.route)===BUS&&z>=13)for(const id of focus.stopIds){const w=stopInfo[id]?.w;if(!w)continue;
     ctx.beginPath();ctx.arc(tx(w),ty(w),2.6,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle=BUS.dark;ctx.stroke()}
   // stops
   const sr=Math.max(1.8,lw*.38);
@@ -756,10 +756,10 @@ function draw(now){
   drawLabels(z,G,bundled); // names first, so trains run over them
   // cars: half arrows on the right-hand side of travel
   const {L:Ln,w,hl}=G;
-  const rank=v=>focus&&v.id===focus.vid?2:v.bus?0:1,cars=[...vehicles.values()].sort((a,b)=>rank(a)-rank(b)); // chosen car on top
+  const rank=v=>focus&&v.id===focus.vid?2:lookOf(v.route)===BUS?0:1,cars=[...vehicles.values()].sort((a,b)=>rank(a)-rank(b)); // chosen car on top
   for(const v of cars){
     v.hit=null;
-    const fam=famOf[v.route];if(!fam||!shown.has(fam.id))continue;
+    const fam=lookOf(v.route);if(!fam||!shown.has(fam.id))continue;
     let alpha=Math.min(1,(now-v.born)/600);
     if(v.gone){alpha*=1-(now-v.gone)/1500;if(alpha<=0){vehicles.delete(v.id);continue}}
     const chosen=focus&&v.id===focus.vid;
@@ -777,7 +777,7 @@ function draw(now){
     const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
     const atStop=v.stopped&&!gliding;
     ctx.globalAlpha=Math.max(0,alpha);
-    if(v.bus){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
+    if(fam===BUS){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
     if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z,chosen))){ctx.globalAlpha=1;continue}
     v.hit=[X,Y];
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
@@ -892,7 +892,7 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 function renderTrip(){
   const f=focus;if(!f)return;
   const v=vehicles.get(f.vid),ids=f.stopIds,nm=id=>stopInfo[id]?.name||'';
-  const fam=famOf[f.route];$('trip').hidden=false;$('trip').style.setProperty('--c',fam.id==='Silver'?'#4A6580':fam.c);
+  const fam=lookOf(f.route);$('trip').hidden=false;$('trip').style.setProperty('--c',fam.id==='Silver'?'#4A6580':fam.c);
   $('tripTitle').textContent=lineName(f.route)+' to '+(f.headsign||nm(ids[ids.length-1]));
   $('tripFrom').textContent=ids.length?'From '+nm(ids[0]):'';
   const list=$('tripStops'),end=$('tripEnd'),keep=list.scrollTop;
@@ -971,7 +971,9 @@ function tapMap(e){
 const BUS={id:'Bus',name:'Bus',c:'#C99700',lc:'#C99700',dark:'#6B5100',routes:[]};
 const busNames={}; // route id -> the number riders know
 let layer='subway',busTimer=null,busBusy=false;
-const busName=r=>busNames[r]||(r.startsWith('Shuttle')?'Shuttle':r);
+// In the Bus view the Silver Line is just more buses; in Subway and Both it looks like part of the subway
+const lookOf=r=>layer==='bus'&&famOf[r]?.id==='Silver'?BUS:famOf[r];
+const busName=r=>busNames[r]||SL[r]||(r.startsWith('Shuttle')?'Shuttle':r);
 function ingestBuses(list,now){
   const seen=new Set();
   for(const d of list){
@@ -1003,7 +1005,7 @@ async function pollBuses(){
 function setLayer(mode){
   layer=['bus','both'].includes(mode)?mode:'subway';store.set('mbtaLayer',layer==='subway'?null:layer);
   closeTrip();
-  shown=new Set(layer==='bus'?['Silver']:FAM.map(f=>f.id));
+  shown=new Set(layer==='bus'?[]:FAM.map(f=>f.id));
   if(layer!=='subway')shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===layer));
   clearInterval(busTimer);if(layer!=='subway'){busTimer=setInterval(pollBuses,10000);pollBuses()}
@@ -1022,7 +1024,7 @@ function drawBus(v,X,Y,ang,z,ring){
   }else{
     const t=busName(v.route),fs=z<15.5?9:11;ctx.font=`600 ${fs}px "Inter Tight",system-ui,sans-serif`;
     const w=Math.max(fs*1.8,ctx.measureText(t).width+7),h=fs+5;
-    ctx.save();ctx.rotate(ang);const n=Math.abs(Math.cos(ang))*w/2+Math.abs(Math.sin(ang))*h/2; // nose just past the tag, towards travel
+    ctx.save();ctx.rotate(ang);const n=Math.min(w/2/(Math.abs(Math.cos(ang))||1e-6),h/2/(Math.abs(Math.sin(ang))||1e-6))-1; // nose sits on the tag's edge, towards travel
     ctx.beginPath();ctx.moveTo(n+6,0);ctx.lineTo(n+1,-4);ctx.lineTo(n+1,4);ctx.closePath();ctx.fillStyle=BUS.dark;ctx.fill();ctx.restore();
     if(ring){ctx.beginPath();ctx.arc(0,0,w/2+10,0,7);ctx.lineWidth=1.5;ctx.stroke()}
     ctx.beginPath();if(ctx.roundRect)ctx.roundRect(-w/2,-h/2,w,h,3);else ctx.rect(-w/2,-h/2,w,h);ctx.lineWidth=1.2;ctx.fill();ctx.stroke();
@@ -1041,7 +1043,7 @@ function renderChips(){
 function setNote(t){document.querySelector('header .title').classList.add('note');$('statusText').textContent=t}
 function tickStatus(){
   if(errCount||!lastPoll||!S)return;
-  const n=[...vehicles.values()].filter(v=>!v.gone&&famOf[v.route]&&shown.has(famOf[v.route].id)).length;
+  const n=[...vehicles.values()].filter(v=>!v.gone&&shown.has(lookOf(v.route)?.id)).length;
   const sec=Math.round((performance.now()-lastPoll)/1000);
   const [v,u]=sec<60?[sec,'s']:sec<6000?[Math.floor(sec/60),'min']:['99+','min']; // up to 99 min, then 99+
   document.querySelector('header .title').classList.remove('note');
