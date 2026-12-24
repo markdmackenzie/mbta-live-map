@@ -44,7 +44,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 13</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 14</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="box chips" id="chips"></div>
 </header>
@@ -664,7 +664,7 @@ function draw(now){
 // other dots; trains may pass under a name (names draw on top with a white halo). Subway names always show.
 const LABEL_DIRS=[0,Math.PI,-Math.PI/4,Math.PI/4,-3*Math.PI/4,3*Math.PI/4,-Math.PI/2,Math.PI/2]; // E, W, NE, SE, NW, SW, N, S
 function drawLabels(z,G,bundled){
-  const fs=z<12?10:z<13?11:12; // a touch smaller when zoomed out so every name fits
+  const fs=z<12?8:z<13?9:10; // a touch smaller when zoomed out so every name fits
   ctx.font=`300 ${fs+.5}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
   const vis=stations.filter(s=>s.fams.some(f=>shown.has(f))&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
