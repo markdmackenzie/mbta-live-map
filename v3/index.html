@@ -24,7 +24,10 @@ header>*{pointer-events:auto}
 .title{padding:9px 14px}
 h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
 #status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px}
-#build{font-size:11px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
+#build{white-space:nowrap}
+#sys,.filt{display:none} /* Boston only for now: system switch and filters hidden */
+.leaflet-bar a.leaflet-disabled{opacity:.35}
+.reset svg{display:block;margin:7px auto}
 #dot{width:8px;height:8px;border-radius:50%;background:#8a8f96;flex:none}
 #dot.ok{background:#22b35e}#dot.err{background:#e0452c}
 .seg{display:flex;padding:4px;gap:4px}
@@ -51,7 +54,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 27</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span><span id="build"></span></div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
@@ -155,7 +158,7 @@ function finishStatic(){
 /* ================= MBTA ================= */
 const MBTA_API='https://api-v3.mbta.com';
 const MBTA={
-  id:'mbta',name:'MBTA',cars:true,title:'Boston rapid transit, live',lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',hiddenStore:'mbtaHidden2',
+  id:'mbta',name:'MBTA',cars:true,title:'MBTA subway map',lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',hiddenStore:'mbtaHidden2',
   credit:'Train data: MBTA',loading:'Loading lines and stations from the MBTA…',
   noTrains:'No trains are reporting right now. Service runs from about 5 AM to 1 AM.',
   keyTitle:'MBTA API key (optional)',
@@ -451,6 +454,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
+const BUILD=28; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -478,6 +482,8 @@ function initMap(){
   const b=L.latLngBounds(frameBox.sw,frameBox.ne);
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,maxBounds:b.pad(.05),maxBoundsViscosity:1,attributionControl:true});
   L.control.zoom({position:'bottomright'}).addTo(map);
+  // lift Leaflet's controls above the drawing canvas so the buttons are never covered by the map overlay
+  const cc=map._controlContainer;document.body.appendChild(cc);cc.style.cssText='position:fixed;inset:0;z-index:900;pointer-events:none';
   const T='&middot; '+S.credit;
   // basemap choices (temporary picker): Esri tiles stop at 16 and are enlarged to 17; CARTO serves sharp high-resolution tiles
   const OSM='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
@@ -497,6 +503,14 @@ function initMap(){
   }else BASES[LOOK.base]?.addTo(map); // other basemaps remain available from the address bar, e.g. ?base=esri
   map.fitBounds(b,{padding:[8,8]});
   map.setMinZoom(map.getZoom());
+  const home={c:map.getCenter(),z:map.getZoom()};
+  const Reset=L.Control.extend({options:{position:'bottomright'},onAdd(){
+    const bar=L.DomUtil.create('div','leaflet-bar reset'),a=L.DomUtil.create('a','',bar);
+    a.href='#';a.title='Reset view';a.setAttribute('role','button');a.setAttribute('aria-label','Reset view');
+    a.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#16181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4"/><path d="M2.5 2.5v3.5H6"/></svg>';
+    L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);map.setView(home.c,home.z)});
+    return bar}});
+  new Reset().addTo(map);
   window.transitMap=map;
 }
 function resize(){DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
@@ -742,7 +756,7 @@ function renderChips(){
 function tickStatus(){
   if(errCount||!lastPoll||!S)return;
   const n=[...vehicles.values()].filter(v=>!v.gone&&famOf[v.route]&&shown.has(famOf[v.route].id)).length;
-  $('statusText').textContent=`${n} ${S.offsets?'trains (estimated)':'vehicles live'} · updated ${Math.round((performance.now()-lastPoll)/1000)} s ago`;
+  $('statusText').textContent=`${n} ${S.offsets?'trains (estimated)':'vehicles live'} · updated ${Math.round((performance.now()-lastPoll)/1000)} s ago · Build ${BUILD}`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);store.set(S.hiddenStore,JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))));renderChips();tickStatus()});
 const setFilt=open=>{if(open)$('chips').style.top=($('filtBtn').getBoundingClientRect().bottom+6)+'px';$('chips').hidden=!open;$('filtBtn').setAttribute('aria-expanded',open)};
@@ -780,7 +794,7 @@ async function activate(id){
 function frame(t){draw(t);requestAnimationFrame(frame)}
 resize();requestAnimationFrame(frame);setInterval(tickStatus,1000);
 const first=location.hash.slice(1);
-activate(SYSTEMS[first]?first:SYSTEMS[store.get('transitSystem')]?store.get('transitSystem'):'mbta');
+activate('mbta'); // Bay Area parked for now; the switch is hidden
 }
 </script>
 </body>
