@@ -25,6 +25,7 @@ header>*{pointer-events:auto}
 h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
 #status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #statusText{overflow:hidden;text-overflow:ellipsis}
+.title.note{width:auto;min-width:min(350px,calc(100vw - 24px));max-width:calc(100vw - 24px)} .title.note #status{white-space:normal} /* a message grows the panel so it shows in full */
 .fx{display:inline-block;text-align:right} .n3{width:2.1em} /* numbers right-aligned in fixed slots so digits never shift */
 .fu{display:inline-block;width:1.7em} /* 's' or 'min' in a fixed slot */
 .leaflet-top.leaflet-left .leaflet-control{margin-left:12px}
@@ -462,7 +463,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=30; // shown on the status line while builds are being checked
+const BUILD=31; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -479,7 +480,7 @@ async function poll(){
   }catch(e){
     if(g!==gen)return;
     errCount++;$('dot').className='err';
-    $('statusText').textContent=e.message==='rate'?S.name+' rate limit reached, slowing down':'Connection problem, retrying';
+    setNote(e.message==='rate'?S.name+' rate limit reached, slowing down':'Connection problem, retrying');
   }
   timer=setTimeout(poll,errCount?Math.min(60000,pollMs*2**errCount):pollMs);
 }
@@ -758,11 +759,13 @@ function renderChips(){
   const n={};for(const v of vehicles.values())if(!v.gone&&famOf[v.route]){const f=famOf[v.route].id;n[f]=(n[f]||0)+1}
   $('chips').innerHTML=FAM.map(f=>`<button class="chip" type="button" data-f="${f.id}" aria-pressed="${shown.has(f.id)}" style="--c:${f.c}"><i></i>${f.name} <b>${n[f.id]||0}</b></button>`).join('');
 }
+function setNote(t){document.querySelector('header .title').classList.add('note');$('statusText').textContent=t}
 function tickStatus(){
   if(errCount||!lastPoll||!S)return;
   const n=[...vehicles.values()].filter(v=>!v.gone&&famOf[v.route]&&shown.has(famOf[v.route].id)).length;
   const sec=Math.round((performance.now()-lastPoll)/1000);
   const [v,u]=sec<60?[sec,'s']:sec<6000?[Math.floor(sec/60),'min']:['99+','min']; // up to 99 min, then 99+
+  document.querySelector('header .title').classList.remove('note');
   $('statusText').innerHTML=`<span class="fx n3">${Math.min(n,999)}</span> ${S.offsets?'trains (est.)':'vehicles live'} · updated <span class="fx n3">${v}</span> <span class="fu">${u}</span>ago · Build ${BUILD}`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);store.set(S.hiddenStore,JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))));renderChips();tickStatus()});
@@ -790,10 +793,10 @@ async function activate(id){
   if(map){map.remove();map=null}
   document.title=S.title;$('h1').textContent=S.title;
   $('sys').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===id));
-  $('dot').className='';$('statusText').textContent='Loading map…';$('msg').style.display='block';$('msg').textContent=S.loading;
+  $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
   renderChips();
   if(!window.L){$('msg').textContent='Could not load the map library. Check your connection and reload.';return}
-  try{await S.load(g)}catch(e){if(g!==gen)return;$('msg').textContent='Could not load the '+S.name+' map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';$('statusText').textContent='Offline';return}
+  try{await S.load(g)}catch(e){if(g!==gen)return;$('msg').textContent='Could not load the '+S.name+' map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   initMap();$('msg').textContent='Finding trains…';poll();
 }
