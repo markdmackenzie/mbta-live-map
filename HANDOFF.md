@@ -1,0 +1,84 @@
+# MBTA subway map — handoff
+
+Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line) with animated train markers. Portfolio project by Mark MacKenzie (Marco).
+
+- **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
+- **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
+- **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
+- **Latest build at handoff:** Build 31
+
+## Repo layout
+
+| File | Purpose |
+|---|---|
+| `index.html` | The entire current app: one self-contained HTML file (HTML, CSS, JS) |
+| `v0.1/index.html` | Original prototype (archive) |
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Original subway-car icon (red car on white). Not the MBTA logo; don't use the MBTA "T" (trademark) |
+| `HANDOFF.md` | This file |
+
+Marco wants nothing else in the repo: no extra version folders.
+
+## Working agreement (Marco's preferences)
+
+- **Build number:** `const BUILD` in `index.html` shows on the status line ("… · Build 31"). Bump it on **every** publish and tell Marco the number so he can confirm on his phone. Temporary; he'll ask to remove it later.
+- He tests every build on **iPhone Safari** (also Windows/Chrome) and reports precise discrepancies, often with screenshots. Keep changes targeted to what he asked.
+- Direct, technically concrete explanations. **No Macromedia Director/Lingo analogies.**
+- Give him the live URL with each publish.
+- Commit messages describe the change; end with the session attribution lines your environment provides.
+
+## Architecture (`index.html`)
+
+Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything else is drawn on a full-screen `<canvas id="ov">` overlay every animation frame in `draw()`: lines, station dots, station names, train markers.
+
+- **System adapters:** `MBTA` and `BART` objects (`load`, `fetchLive`, `ingest`) plug into a shared engine; `activate(id)` tears down and loads a system. **The Bay Area (BART) map is parked:** the switch is hidden (`#sys`) and `activate('mbta')` is forced at startup. BART code still works but is untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it.
+- **MBTA data:** V3 API, no key, polls `/vehicles` every 10 s (Marco decided 10 s is enough; no key needed). Route shapes and stops from `/route_patterns` at load.
+- **Projection:** local metres around `LAT0/LON0` for snapping, web mercator for drawing.
+- **Station dots** are snapped onto their lines (`snapStations()`); where two lines cross within 200 m, the dot sits on the crossing.
+- **Doors open only when** the feed says STOPPED_AT, the train is within 150 m of one of its stations, its position hasn't moved >15 m since the last poll, and its marker isn't still gliding.
+- **Car heading** uses points half a car-length behind/ahead on the track, so cars turn smoothly through bends. Cars sit on the right-hand side of travel, are mirrored (not rotated past vertical) so they stay upright.
+- **Shadows:** each marker has a pre-blurred shadow image drawn offset straight down in screen space (consistent light source; canvas `shadowOffset` rotated with the car on iOS Safari).
+- **Labels:** drawn before cars (trains pass over names). Positions tried right beside the dot (E, W, diagonals, N, S); never overlap other names/dots; may cross a line to stay close.
+
+### Marker system ("Silhouette", 8 zoom steps)
+
+`STEP_Z` (zoom thresholds), `STEP_LEN`, `STEP_H`, scaled by `CAR_SCALE = 0.75`. Steps 1–2: flat-back, round-nose shape; 3–4: + headlight (step 4 window band); 5–6: simplified car; 7–8: full car (`carSVG`). Moving = leaning with speed lines; stopped = level, open doorways lit yellow (windows stay dark). Silver Line uses an articulated bus (`busSVG`, `busMarker`), ~10% shorter, accordion joint from step 3. Line colours: Red `#DA291C`, Orange `#ED8B00`, Blue `#003DA5`, Green `#00843D`, Silver `#7C878E`.
+
+### Current look (settled with Marco)
+
+| Setting | Value | Where |
+|---|---|---|
+| Line colour (tint toward white) | 0.3 | `LOOK.tint` |
+| Line width factor | 0.3 | `LOOK.lw` |
+| Car shadow | 2.0 | `LOOK.shadow` |
+| Basemap | CARTO Voyager, no labels; Voyager labels layer added from zoom `NAMES_Z + 3` (15.5) | `initMap()` |
+| Map strength | 45% (grayscale + contrast filter on tiles) | `LOOK.map` |
+| Station names appear | zoom ≥ 12.5 (`NAMES_Z`), Inter Tight 300, `#6B6B6B`, 8.5/9.5 px | `drawLabels()` |
+| Outlined station markers | zoom ≥ 14 (`DETAIL_Z`); below that, plain white dots inside the line (min 1.4 px radius) | `draw()` |
+| Max zoom | 17 | `initMap()` |
+
+`LOOK` values can be overridden from the address bar for experiments: `?tint=.5&lw=.7&shadow=1&base=esri&map=.6` (`base`: `voyager` default, `esri`, `osm`, `positron`, `positronNL`, `voyagerNL`).
+
+### On-screen UI (Marco wants only this)
+
+- **Title panel** (top-left): "MBTA subway map" + one status line: "N vehicles live · updated N s ago · Build N". Fixed width `min(350px, 100vw − 24px)`; numbers sit in fixed right-aligned slots (count 3 digits; 0–59 s, 1–99 min, then "99+ min") so digits never shift. Messages (loading, connection problem, rate limit, offline) may widen/wrap the panel (`setNote()`).
+- **Zoom + / −** and **reset** (clockwise arrow, tip at ~1:30) top-left, left-aligned under the panel, no shadow. Leaflet dims +/− at the zoom limits. Leaflet's control container is moved to `<body>` above the canvas (the canvas used to cover it).
+- **Credits:** 7 px bottom-right, required OpenStreetMap + CARTO attribution and "Train data: MBTA".
+- Hidden for now: Boston/Bay Area switch (`#sys`), Filters button (`.filt`). Bottom legend/settings panel removed.
+- Map fills the screen (no frame mask); panning limited to ~2 miles around the system.
+
+## Keys
+
+- **CARTO basemaps key** `CARTO_KEY` in `initMap()`. Public in the page by design (client-side tile URLs). Marco accepted exposure; could restrict to `markdmackenzie.github.io` in CARTO's Basemaps dashboard or swap in a new key later (one line). Free tier 5M requests/month.
+- **MBTA:** no key. **BART:** BART's public key `MW9S-E7SL-26DU-VV8V`.
+
+## Testing approach
+
+The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has been headless Chromium (Playwright) with mocked API responses (a simplified downtown Boston: North Station–South Station, Park, Gov Center, State, etc.) and a locally served Leaflet (`npm pack leaflet@1.9.4`). Fonts and tiles are blocked in that setup, so text widths render in a wider fallback font. Marco's iPhone is the real test.
+
+## Known caveats / possible next items
+
+- In very dense downtown areas when zoomed out, a few station names may be omitted rather than overlap.
+- Government Center's name may cross the Blue Line to stay next to its dot.
+- Cars on near-north–south track flip left/right when their heading crosses vertical (softening not yet done; mention only if it comes up).
+- Zoomed all the way out on a phone, the minimum zoom may start at marker step 2 or 3.
+- UI cleanup is ongoing; Marco leads it. Don't add features or UI he hasn't asked for.
