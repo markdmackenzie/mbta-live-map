@@ -91,7 +91,7 @@ a{color:#3a8bfd}
   <ol id="tripStops"></ol><ol id="tripEnd"></ol><div id="tripNote"></div>
 </section>
 <div class="box seg" id="layer" role="group" aria-label="What to show">
-  <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="both">Both</button>
+  <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button>
 </div>
 <div class="box" id="msg">Loading…</div>
 
@@ -204,13 +204,50 @@ const MBTA={
     {id:'Orange',name:'Orange',c:'#ED8B00',routes:['Orange']},
     {id:'Blue',name:'Blue',c:'#003DA5',routes:['Blue']},
     {id:'Green',name:'Green',c:'#00843D',routes:['Green-B','Green-C','Green-D','Green-E']},
-    {id:'Silver',name:'Silver',c:'#7C878E',routes:['741','742','743','751','749','746']}
+    {id:'Silver',name:'Silver',c:'#7C878E',routes:['741','742','743','751','749','746']},
+    {id:'Rail',name:'Commuter Rail',c:'#80276C',routes:[]} // routes come from the MBTA when the layer is first turned on
   ],
   pollMs:()=>key?3000:10000,
   url(path){return MBTA_API+path+(key?(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key):'')},
   async get(path){const r=await fetch(this.url(path));if(key&&(r.status===400||r.status===403)){key='';pollMs=this.pollMs();return this.get(path)} // key rejected
     if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},
-  all(){return FAM.flatMap(f=>f.routes).join(',')},
+  all(){return FAM.filter(f=>f.id!=='Rail'||shown.has('Rail')).flatMap(f=>f.routes).join(',')},
+  async loadRail(){
+    const fam=FAM.find(f=>f.id==='Rail');if(fam.routes.length)return;
+    const rr=await this.get('/routes?filter[type]=2&fields[route]=long_name');
+    const ids=rr.data.map(o=>o.id);rr.data.forEach(o=>railNames[o.id]=o.attributes.long_name);
+    const rp=await this.get('/route_patterns?filter[route]='+ids.join(',')+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
+    if(fam.routes.length)return;
+    const inc={};(rp.included||[]).forEach(o=>inc[o.type+':'+o.id]=o);
+    ids.forEach(r=>famOf[r]=fam);
+    const st={},pats=[],rank=p=>p.attributes.canonical?0:p.attributes.typicality;
+    for(const p of rp.data.filter(p=>p.attributes.canonical||p.attributes.typicality<=3).sort((a,b)=>rank(a)-rank(b))){
+      const route=p.relationships.route.data.id,dir=p.attributes.direction_id;
+      const trip=inc['trip:'+p.relationships.representative_trip.data.id];if(!trip)continue;
+      const sh=inc['shape:'+trip.relationships.shape?.data?.id];if(!sh)continue;
+      const stopIds=(trip.relationships.stops?.data||[]).map(x=>x.id);
+      for(const id of stopIds){
+        const so=inc['stop:'+id];if(!so)continue;
+        const pid=so.relationships?.parent_station?.data?.id||id;
+        stopInfo[id]={pid,name:so.attributes.name};
+        (railStops[route]||=new Set()).add(pid);
+        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0});
+        e.la+=so.attributes.latitude;e.lo+=so.attributes.longitude;e.n++;
+      }
+      // many patterns repeat the same track: keep one only if it adds track for its route and direction
+      const pts=simplify(decode(sh.attributes.polyline).map(([a,b])=>proj(a,b)),8);
+      const kept=pats.filter(k=>k.route===route&&k.dir===dir),has=(x,y)=>kept.some(k=>nearest(k,x,y).d<150);
+      if(kept.length&&pts.every((q,i)=>has(q[0],q[1])&&(!i||has((q[0]+pts[i-1][0])/2,(q[1]+pts[i-1][1])/2))))continue;
+      pats.push(Object.assign(makePattern(route,dir,pts.map(([x,y])=>unproj(x,y))),{stopIds}));
+    }
+    const sts=Object.entries(st).map(([pid,e])=>{
+      const la=e.la/e.n,lo=e.lo/e.n,[x,y]=proj(la,lo);
+      // a station shared with the subway keeps the subway's dot and name while the subway is showing
+      return {name:e.name,ids:[pid],x,y,w:merc(la,lo),fams:['Rail'],bus:false,xfer:false,shared:stations.some(o=>o.ids.includes(pid))};
+    });
+    fam.routes=ids;
+    patterns=[...pats,...patterns];stations=[...stations,...sts];finishStatic(); // rail first, so it draws underneath
+  },
   async load(){
     const rp=await this.get('/route_patterns?filter[route]='+this.all()+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
     const inc={};(rp.included||[]).forEach(o=>inc[o.type+':'+o.id]=o);
@@ -260,7 +297,8 @@ const MBTA={
       // 35 m/s, or newly off the route. A vehicle already on screen stays put until that repeats. Buses can detour, so
       // one that stays off route is drawn where it reports. Trains can't, so theirs fades out on the 3rd reading.
       const bus=famOf[route].id==='Silver';
-      const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>300+.035*(now-old.fix.t);
+      const rail=famOf[route].id==='Rail';
+      const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>(rail?600+.045*(now-old.fix.t):300+.035*(now-old.fix.t));
       if(old&&!old.gone&&(jump||(!sn&&!(bus&&old.off)))){
         old.badSince=old.badSince||now;
         if(now-old.badSince<(!sn&&!bus?19000:8000)){seen.add(d.id);continue}
@@ -275,7 +313,7 @@ const MBTA={
       let ref=old?.ref||{x,y},movedAt=old?.movedAt||0;
       if(Math.hypot(x-ref.x,y-ref.y)>15){ref={x,y};movedAt=now}
       moved=movedAt>0&&now-movedAt<9000;
-      const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<150);
+      const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<(rail?250:150));
       const info={id:d.id,route,dir:A.direction_id,trip:d.relationships.trip?.data?.id,stop:d.relationships.stop?.data?.id,ref,movedAt,badSince:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
       if(!old){
         const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
@@ -504,7 +542,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=52; // shown on the status line while builds are being checked
+const BUILD=53; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -523,7 +561,7 @@ async function poll(){
     errCount++;$('dot').className='err';
     setNote(e.message==='rate'?S.name+' rate limit reached, slowing down':'Connection problem, retrying');
   }
-  timer=setTimeout(poll,errCount?Math.min(60000,pollMs*2**errCount):pollMs);
+  clearTimeout(timer);timer=setTimeout(poll,errCount?Math.min(60000,pollMs*2**errCount):pollMs);
 }
 function setKey(k){key=k.trim();store.set(S.keyStore,key||null);pollMs=S.pollMs();errCount=0;poll()}
 
@@ -714,7 +752,7 @@ function draw(now){
   if(focus)ctx.globalAlpha=.18; // trip view: everything else steps back
   for(const p of patterns){
     if(!shown.has(p.fam.id))continue;
-    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'?lw*.7:p.route==='Mattapan'?lw*.75:lw;
+    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'||p.fam.id==='Rail'?lw*.7:p.route==='Mattapan'?lw*.75:lw;
     ctx.beginPath();
     if(bundled)for(let i=1;i<p.stops.length;i++)offsetPath(p,p.stopV[i-1],p.stopV[i],p.off[i]*lw);
     else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));
@@ -739,7 +777,7 @@ function draw(now){
   // stops
   const sr=Math.max(1.8,lw*.38);
   for(const s of stations){
-    if(!s.fams.some(f=>shown.has(f)))continue;
+    if(!stationOn(s))continue;
     if(s.bus&&z<13)continue;
     const X=tx(s.w),Y=ty(s.w);s.sx=X;s.sy=Y;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
     ctx.globalAlpha=onTrip(s)?1:.2;
@@ -797,7 +835,7 @@ const NAMES_Z=12.5,DETAIL_Z=14; // station names appear from NAMES_Z; outlined s
 function drawLabels(z,G,bundled){
   const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
   ctx.font=`300 ${fs+.5}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
-  const vis=stations.filter(s=>onTrip(s)&&s.fams.some(f=>shown.has(f))&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
+  const vis=stations.filter(s=>onTrip(s)&&stationOn(s)&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
   const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
   for(const s of vis){
@@ -831,6 +869,7 @@ const stopInfo={},tripCache=new Map(); // platform id -> {pid,name}; trip id -> 
 let focus=null;
 const pidsOf=ids=>new Set(ids.map(i=>stopInfo[i]?.pid||i));
 const onTrip=s=>!focus||s.ids?.some(i=>focus.pids.has(i));
+const stationOn=s=>s.fams.some(f=>shown.has(f))&&!(s.shared&&shown.has('Red'));
 function alongside(v){
   if(v.route!==focus.route)return false;
   if(v.route!=='Red')return true;
@@ -887,7 +926,7 @@ async function refreshTrip(f){
   f.loading=false;if(f===focus)renderTrip();
 }
 const SL={741:'SL1',742:'SL2',743:'SL3',751:'SL4',749:'SL5',746:'Waterfront'};
-const lineName=r=>famOf[r]===BUS?(r.startsWith('Shuttle')?'Shuttle bus':'Bus '+busName(r)):SL[r]?'Silver Line '+SL[r]:r.startsWith('Green-')?'Green Line '+r.slice(6):r==='Mattapan'?'Mattapan Line':r+' Line';
+const lineName=r=>railNames[r]?railNames[r]:famOf[r]===BUS?(r.startsWith('Shuttle')?'Shuttle bus':'Bus '+busName(r)):SL[r]?'Silver Line '+SL[r]:r.startsWith('Green-')?'Green Line '+r.slice(6):r==='Mattapan'?'Mattapan Line':r+' Line';
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function renderTrip(){
   const f=focus;if(!f)return;
@@ -943,7 +982,7 @@ function selectLine(hit,pt){
   closeTrip();
   const f=focus={route:hit.route,pats,routes:new Set(pats.map(p=>p.route)),
     branches:new Set(pats.filter(p=>p.route==='Red').map(p=>redBranch(p.stopIds))),
-    pids:pidsOf(pats.flatMap(p=>p.stopIds))};
+    pids:pidsOf(pats.flatMap(p=>[...p.stopIds,...(railStops[p.route]||[])]))};
   if(f.routes.has('Red')){ // which branch each Red Line car belongs to comes from its trip
     const look=()=>fetchTrips([...vehicles.values()].filter(v=>v.route==='Red').map(v=>v.trip)).catch(()=>{});
     look();f.timer=setInterval(()=>{if(!document.hidden)look()},10000);
@@ -970,9 +1009,11 @@ function tapMap(e){
 // loaded up front: buses move between reported positions, and a tapped bus gets its trip's shape like a train.
 const BUS={id:'Bus',name:'Bus',c:'#C99700',lc:'#C99700',dark:'#6B5100',routes:[]};
 const busNames={}; // route id -> the number riders know
-let layer='subway',busTimer=null,busBusy=false;
-// In the Bus view the Silver Line is just more buses; in Subway and Both it looks like part of the subway
-const lookOf=r=>layer==='bus'&&famOf[r]?.id==='Silver'?BUS:famOf[r];
+const railNames={},railStops={}; // commuter rail route id -> name, and the stations it serves
+const on={subway:true,bus:false,rail:false}; // three independent layers
+let busTimer=null,busBusy=false;
+// With the subway off, the Silver Line is just more buses; with it on, it looks like part of the subway
+const lookOf=r=>!on.subway&&on.bus&&famOf[r]?.id==='Silver'?BUS:famOf[r];
 const busName=r=>busNames[r]||SL[r]||(r.startsWith('Shuttle')?'Shuttle':r);
 function ingestBuses(list,now){
   const seen=new Set();
@@ -993,22 +1034,29 @@ function ingestBuses(list,now){
   for(const v of vehicles.values())if(v.bus&&!seen.has(v.id)&&!v.gone)v.gone=now;
 }
 async function pollBuses(){
-  if(layer==='subway'||busBusy||document.hidden||!map)return;
+  if(!on.bus||busBusy||document.hidden||!map)return;
   busBusy=true;
   try{
     if(!Object.keys(busNames).length){const r=await MBTA.get('/routes?filter[type]=3&fields[route]=short_name');for(const o of r.data)busNames[o.id]=o.attributes.short_name||o.id}
     const r=await MBTA.get('/vehicles?filter[route_type]=3&filter[revenue]=REVENUE&fields[vehicle]=latitude,longitude,bearing,direction_id');
-    if(layer!=='subway')ingestBuses(r.data,performance.now());
+    if(on.bus)ingestBuses(r.data,performance.now());
   }catch(e){} // the status line already reports connection trouble; try again next time
   busBusy=false;
 }
-function setLayer(mode){
-  layer=['bus','both'].includes(mode)?mode:'subway';store.set('mbtaLayer',layer==='subway'?null:layer);
+function applyLayers(){
   closeTrip();
-  shown=new Set(layer==='bus'?[]:FAM.map(f=>f.id));
-  if(layer!=='subway')shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
-  $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===layer));
-  clearInterval(busTimer);if(layer!=='subway'){busTimer=setInterval(pollBuses,10000);pollBuses()}
+  shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>id!=='Rail'):[]);
+  if(on.bus)shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
+  if(on.rail)shown.add('Rail');else for(const v of vehicles.values())if(famOf[v.route]?.id==='Rail')vehicles.delete(v.id);
+  $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
+  clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,10000);pollBuses()}
+  if(on.rail)MBTA.loadRail().then(()=>{if(on.rail)poll()}).catch(()=>setNote('Couldn\u2019t load commuter rail; turn it off and on to retry'));
+  tickStatus();
+}
+function toggleLayer(k){on[k]=!on[k];store.set('mbtaLayers',JSON.stringify(Object.keys(on).filter(x=>on[x])));applyLayers()}
+function restoreLayers(){
+  try{const a=JSON.parse(store.get('mbtaLayers'));if(Array.isArray(a))for(const k in on)on[k]=a.includes(k)}catch(e){}
+  applyLayers();
 }
 // a dot with a nose when zoomed out; a tag with the route number once close enough to read it
 function drawBus(v,X,Y,ang,z,ring){
@@ -1059,7 +1107,7 @@ $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 $('tripClose').onclick=closeTrip;
-$('layer').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&map)setLayer(b.dataset.l)});
+$('layer').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&map)toggleLayer(b.dataset.l)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollBuses()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTrip()});
 // Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Fetch a fresh copy,
@@ -1095,7 +1143,7 @@ async function activate(id){
   try{await S.load(g)}catch(e){if(g!==gen)return;$('msg').textContent='Could not load the '+S.name+' map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   initMap();$('msg').textContent='Finding trains…';poll();
-  if(S===MBTA)setLayer(store.get('mbtaLayer'));
+  if(S===MBTA)restoreLayers();
 }
 
 function frame(t){draw(t);requestAnimationFrame(frame)}
