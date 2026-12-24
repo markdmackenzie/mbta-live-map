@@ -497,7 +497,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=43; // shown on the status line while builds are being checked
+const BUILD=44; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -523,7 +523,7 @@ function setKey(k){key=k.trim();store.set(S.keyStore,key||null);pollMs=S.pollMs(
 // map
 function initMap(){
   const b=L.latLngBounds(frameBox.sw,frameBox.ne);
-  map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,maxBounds:b.pad(.05),maxBoundsViscosity:1,attributionControl:true});
+  map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,minZoom:1,worldCopyJump:true,attributionControl:true});
   const icon=(d,box='0 0 24 24')=>`<svg width="24" height="24" viewBox="${box}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   L.control.zoom({position:'topleft',zoomInText:icon('M5 12H19M12 5V19'),zoomOutText:icon('M5 12H19')}).addTo(map);map.attributionControl.setPrefix(false);
   // lift Leaflet's controls above the drawing canvas so the buttons are never covered by the map overlay
@@ -546,7 +546,6 @@ function initMap(){
     map.on('zoomend',sync);sync();
   }else BASES[LOOK.base]?.addTo(map); // other basemaps remain available from the address bar, e.g. ?base=esri
   map.fitBounds(b,{padding:[8,8]});
-  map.setMinZoom(map.getZoom());
   const home={c:map.getCenter(),z:map.getZoom()};
   const Reset=L.Control.extend({options:{position:'topleft'},onAdd(){
     const bar=L.DomUtil.create('div','leaflet-bar reset'),a=L.DomUtil.create('a','',bar);
@@ -556,8 +555,6 @@ function initMap(){
     return bar}});
   new Reset().addTo(map);
   map.on('click',tapMap);
-  // With the trip panel open, allow panning and zooming further so the whole line can sit above the panel
-  map.tripRoom=on=>{map.setMinZoom(home.z-(on?1:0));map.setMaxBounds(b.pad(on?3:.05))};
   window.transitMap=map;
 }
 function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px')}
@@ -839,12 +836,12 @@ function setPath(v){
   Object.assign(focus,{trip:v.trip,stopIds:base.stopIds,pat,pids:pidsOf(base.stopIds),headsign:t?.headsign,preds:new Map()});
 }
 function selectCar(v){
-  if(focus)clearInterval(focus.timer);else map.tripRoom(true); // switching cars leaves the view where it is
+  if(focus)clearInterval(focus.timer);
   const f=focus={vid:v.id,route:v.route,loading:true};setPath(v);renderTrip();
   f.timer=setInterval(()=>{if(!document.hidden)refreshTrip(f)},10000);
   refreshTrip(f);
 }
-function closeTrip(){if(!focus)return;clearInterval(focus.timer);focus=null;$('trip').hidden=true;map.tripRoom(false)}
+function closeTrip(){if(!focus)return;clearInterval(focus.timer);focus=null;$('trip').hidden=true}
 async function refreshTrip(f){
   const v=vehicles.get(f.vid);if(f!==focus)return;
   if(!v||v.gone){renderTrip();return}

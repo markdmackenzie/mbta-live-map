@@ -60,7 +60,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 ### Trip view (tap a car)
 
-`tapMap` → `selectCar`: draws that trip's shape (origin to destination), dims other lines and stations, shows only cars of the same route (Red: same branch, by stop overlap), and opens the `#trip` bottom sheet with stops ahead and predicted times (Boston time), refreshed every 10 s. Added trips with no `/trips` record fall back to the route's usual path. The map does not move on tap; while the panel is open, pan limits and min zoom are loosened (`map.tripRoom`) so the line can be placed above it. Close button, Escape or a tap on empty map exits.
+`tapMap` → `selectCar`: draws that trip's shape (origin to destination), dims other lines and stations, shows only cars of the same route (Red: same branch, by stop overlap), and opens the `#trip` bottom sheet with stops ahead and predicted times (Boston time), refreshed every 10 s. Added trips with no `/trips` record fall back to the route's usual path. The map does not move on tap. Close button, Escape or a tap on empty map exits.
 
 ### On-screen UI (Marco wants only this)
 
@@ -68,7 +68,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 - **Zoom + / −** and **reset** (clockwise arrow, tip at ~1:30) top-left, left-aligned under the panel, no shadow. Leaflet dims +/− at the zoom limits. Leaflet's control container is moved to `<body>` above the canvas (the canvas used to cover it).
 - **Credits:** 7 px bottom-right, required OpenStreetMap + CARTO attribution and "Train data: MBTA".
 - Hidden for now: Boston/Bay Area switch (`#sys`), Filters button (`.filt`). Bottom legend/settings panel removed.
-- Map fills the screen (no frame mask); panning limited to ~2 miles around the system.
+- Map fills the screen (no frame mask); panning and zoom-out are unlimited (min zoom 1); the reset button returns to the system view.
 
 ## Keys
 
