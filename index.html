@@ -499,7 +499,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=46; // shown on the status line while builds are being checked
+const BUILD=47; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -696,6 +696,8 @@ function segIndex(p,s){const C=p.stopS;let lo=1,hi=C.length-1;while(lo<hi){const
 // how strongly lines draw relative to cars: tint (1 = full colour, lower = mixed toward white), line width factor,
 // and an optional soft shadow under cars. Overridable from the address bar: ?tint=.55&lw=.72&shadow=1
 const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2),base:q.get('base')||'voyager',map:n('map',.45)}})();
+// same colour with most of its saturation removed, and a little paler
+const muted=hex=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255],g=.3*c[0]+.59*c[1]+.11*c[2];return 'rgb('+c.map(v=>Math.round(255-(255-(g+(v-g)*.3))*.6)).join(',')+')'};
 const tintOf=(hex,t=LOOK.tint)=>{const n=parseInt(hex.slice(1),16);return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(255-(255-v)*t)).join(',')+')'};
 function glyph(z){const lw=Math.max(2.5,Math.min(8,(z-10)*1.5));return {lw,L:Math.max(18,lw*5.5),t:0,w:Math.max(5,lw*1.3),hl:Math.max(8,lw*2.2)}}
 function draw(now){
@@ -714,9 +716,14 @@ function draw(now){
     ctx.stroke();
   }
   ctx.globalAlpha=1;
-  if(focus?.pat){ // the chosen trip, origin to destination
-    const f=famOf[focus.route];ctx.strokeStyle=f.id==='Silver'?'#4A6580':f.c;ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;
-    ctx.beginPath();focus.pat.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke();
+  if(focus?.pat){ // the chosen trip, origin to destination; the part already travelled is muted
+    const f=famOf[focus.route],col=f.id==='Silver'?'#4A6580':f.c,P=focus.pat,v=vehicles.get(focus.vid);
+    if(v&&!v.gone){const c=curPos(v,now);focus.at=nearest(P,c.x,c.y).s}
+    const s0=focus.at||0,q=at(P,s0),split=P.cum.findIndex(d=>d>s0),k=split<0?P.w.length:split;
+    ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;
+    const stroke=(pts,c)=>{ctx.strokeStyle=c;ctx.beginPath();pts.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke()};
+    stroke([...P.w.slice(0,k),[q.wx,q.wy]],muted(col)); // behind the car
+    stroke([[q.wx,q.wy],...P.w.slice(k)],col);          // ahead
   }
   // stops
   const sr=Math.max(1.8,lw*.38);
