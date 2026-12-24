@@ -474,7 +474,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=37; // shown on the status line while builds are being checked
+const BUILD=38; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -679,7 +679,7 @@ function draw(now){
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const p of patterns){
     if(!shown.has(p.fam.id))continue;
-    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'?lw*.8:p.route==='Mattapan'?lw*.75:lw;
+    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'?lw*.7:p.route==='Mattapan'?lw*.75:lw;
     ctx.beginPath();
     if(bundled)for(let i=1;i<p.stops.length;i++)offsetPath(p,p.stopV[i-1],p.stopV[i],p.off[i]*lw);
     else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));
@@ -809,7 +809,7 @@ async function activate(id){
   if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
   LAT0=S.lat0;LON0=S.lon0;KX=Math.cos(LAT0*Math.PI/180)*111320;
   FAM=S.fam;famOf={};
-  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.85):tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
+  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
   shown=new Set(FAM.map(f=>f.id));try{JSON.parse(store.get(S.hiddenStore)||'[]').forEach(x=>shown.delete(x))}catch(e){}
   key=store.get(S.keyStore)||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
