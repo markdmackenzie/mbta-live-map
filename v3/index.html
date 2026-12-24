@@ -49,7 +49,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 17</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 18</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
@@ -477,8 +477,8 @@ function initMap(){
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,maxBounds:b.pad(.05),maxBoundsViscosity:1,attributionControl:true});
   L.control.zoom({position:'bottomright'}).addTo(map);
   const T='&middot; '+S.credit;
-  // light gray Esri basemap at 45%
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,bounds:b,attribution:'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors '+T}).addTo(map);
+  // light gray Esri basemap at 45%; its tiles stop at zoom 16, so they are enlarged up to the map's max of 17
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:16,bounds:b,attribution:'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors '+T}).addTo(map);
   map.fitBounds(b,{padding:[8,8]});
   map.setMinZoom(map.getZoom());
   window.transitMap=map;
