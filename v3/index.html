@@ -132,7 +132,32 @@ function curPos(v,now){
   return r;
 }
 // shared finishing: label-avoidance segments and the 2-mile frame
+// Put each station dot on its line. Platform coordinates can sit beside the track, so the dot moves to the
+// nearest point on the station's own lines; where two different lines cross nearby, it sits on the crossing.
+function snapStations(){
+  for(const st of stations){
+    const pats=patterns.filter(p=>st.fams.includes(p.fam.id));if(!pats.length)continue;
+    let best=null;
+    const near=p=>{const out=[];for(let i=1;i<p.pts.length;i++){const a=p.pts[i-1],b=p.pts[i];if(Math.min(a[0],b[0])-300<st.x&&Math.max(a[0],b[0])+300>st.x&&Math.min(a[1],b[1])-300<st.y&&Math.max(a[1],b[1])+300>st.y)out.push([a,b])}return out};
+    if(new Set(pats.map(p=>p.fam.id)).size>1){
+      const segs=pats.map(p=>({f:p.fam.id,s:near(p)}));
+      for(let i=0;i<segs.length;i++)for(let j=i+1;j<segs.length;j++){
+        if(segs[i].f===segs[j].f)continue;
+        for(const [a,b] of segs[i].s)for(const [c,d] of segs[j].s){
+          const r=[b[0]-a[0],b[1]-a[1]],q=[d[0]-c[0],d[1]-c[1]],den=r[0]*q[1]-r[1]*q[0];if(Math.abs(den)<1e-9)continue;
+          const t=((c[0]-a[0])*q[1]-(c[1]-a[1])*q[0])/den,u=((c[0]-a[0])*r[1]-(c[1]-a[1])*r[0])/den;
+          if(t<0||t>1||u<0||u>1)continue;
+          const x=a[0]+t*r[0],y=a[1]+t*r[1],dd=Math.hypot(x-st.x,y-st.y);
+          if(dd<200&&(!best||dd<best.d))best={x,y,d:dd};
+        }
+      }
+    }
+    if(!best)for(const p of pats){const r=nearest(p,st.x,st.y);if(!best||r.d<best.d){const q=at(p,r.s);best={x:q.x,y:q.y,d:r.d}}}
+    if(best&&best.d<300){st.x=best.x;st.y=best.y;st.w=mercM(best.x,best.y)}
+  }
+}
 function finishStatic(){
+  snapStations();
   for(const s of stations){
     s.segs=[];
     for(const p of patterns)for(let i=1;i<p.pts.length;i++){
@@ -672,7 +697,7 @@ function draw(now){
 const LABEL_DIRS=[0,Math.PI,-Math.PI/4,Math.PI/4,-3*Math.PI/4,3*Math.PI/4,-Math.PI/2,Math.PI/2]; // E, W, NE, SE, NW, SW, N, S
 function drawLabels(z,G,bundled){
   const fs=z<12?10:z<13?11:12; // a touch smaller when zoomed out so every name fits
-  ctx.font=`600 ${fs}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
+  ctx.font=`400 ${fs+.5}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
   const vis=stations.filter(s=>s.fams.some(f=>shown.has(f))&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
   const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
@@ -696,8 +721,8 @@ function drawLabels(z,G,bundled){
     // only in the densest cluster when zoomed out can that leave a station unnamed
     if(!best||(best.n&&s.bus))continue;
     boxes.push([...best.b,null]);
-    ctx.lineWidth=3.5;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=s.bus?'#8C8C8C':'#666666';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=s.bus?'#999999':'#707070';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
