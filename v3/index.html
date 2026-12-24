@@ -49,7 +49,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 18</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 19</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
@@ -579,6 +579,7 @@ function drawCar(fam,stopped,X,Y,ang,lw,z){
   const l=stepFor(z),e=sprite(fam,l,stopped);if(!e)return false;
   const d=lw/2+e.vis/2+1.5+l*.25,left=Math.cos(ang)<0;
   ctx.save();ctx.translate(X-Math.sin(ang)*d,Y+Math.cos(ang)*d);ctx.rotate(left?ang+Math.PI:ang);if(left)ctx.scale(-1,1);
+  if(LOOK.shadow){ctx.shadowColor='rgba(0,0,0,.3)';ctx.shadowBlur=2.5*DPR*LOOK.shadow;ctx.shadowOffsetY=DPR*LOOK.shadow}
   ctx.drawImage(e.cv,-e.w/2,-e.h/2,e.w,e.h);ctx.restore();return true;
 }
 
@@ -608,11 +609,15 @@ function offsetPath(p,a,b,o){
   }
 }
 function segIndex(p,s){const C=p.stopS;let lo=1,hi=C.length-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<s)lo=m+1;else hi=m}return lo}
+// how strongly lines draw relative to cars: tint (1 = full colour, lower = mixed toward white), line width factor,
+// and an optional soft shadow under cars. Overridable from the address bar: ?tint=.55&lw=.72&shadow=1
+const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',1),lw:n('lw',1),shadow:n('shadow',0)}})();
+const tintOf=hex=>{const n=parseInt(hex.slice(1),16),t=LOOK.tint;return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(255-(255-v)*t)).join(',')+')'};
 function glyph(z){const lw=Math.max(2.5,Math.min(8,(z-10)*1.5));return {lw,L:Math.max(18,lw*5.5),t:0,w:Math.max(5,lw*1.3),hl:Math.max(8,lw*2.2)}}
 function draw(now){
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
   if(!map||!frameBox)return;
-  const z=camera(),G=glyph(z),{lw}=G,bundled=!!S.offsets;
+  const z=camera(),G=glyph(z);G.lw*=LOOK.lw;const {lw}=G,bundled=!!S.offsets;
   // soft mask outside the 2-mile frame
   const fx0=tx(frameBox.w0),fy0=ty(frameBox.w0),fx1=tx(frameBox.w1),fy1=ty(frameBox.w1);
   ctx.fillStyle='#f4f4f2';ctx.beginPath();ctx.rect(-10,-10,W+20,H+20);ctx.rect(fx0,fy0,fx1-fx0,fy1-fy0);ctx.fill('evenodd');
@@ -621,7 +626,7 @@ function draw(now){
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const p of patterns){
     if(!shown.has(p.fam.id))continue;
-    ctx.strokeStyle=p.fam.c;ctx.lineWidth=p.fam.id==='Silver'?lw*.6:p.route==='Mattapan'?lw*.75:lw;
+    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'?lw*.6:p.route==='Mattapan'?lw*.75:lw;
     ctx.beginPath();
     if(bundled)for(let i=1;i<p.stops.length;i++)offsetPath(p,p.stopV[i-1],p.stopV[i],p.off[i]*lw);
     else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));
@@ -735,7 +740,7 @@ async function activate(id){
   if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
   LAT0=S.lat0;LON0=S.lon0;KX=Math.cos(LAT0*Math.PI/180)*111320;
   FAM=S.fam;famOf={};
-  FAM.forEach(f=>{if(S.offsets)f.routes=[];const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
+  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
   shown=new Set(FAM.map(f=>f.id));try{JSON.parse(store.get(S.hiddenStore)||'[]').forEach(x=>shown.delete(x))}catch(e){}
   key=store.get(S.keyStore)||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
