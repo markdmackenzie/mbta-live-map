@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 55
+- **Latest build at handoff:** Build 56
 
 ## Repo layout
 
@@ -75,7 +75,7 @@ Three independent toggles, bottom-left: Subway, Bus, Commuter Rail. Default is S
 
 ### Stop board and bus search (Build 55)
 
-- With a line isolated (line view or trip view), tapping a station/stop name or dot opens `openBoard`: next 5 per direction from `/predictions`, topped up from `/schedules` (marked "sched", only later than the last live time). It reuses the `#trip` sheet; × returns to what was underneath.
+- With a line isolated (line view or trip view), tapping a station/stop name or dot opens `openBoard`: next 5 per direction from `/predictions`, topped up from `/schedules` (marked "sched", only later than the last live time). It reuses the `#trip` sheet; × returns to what was underneath. If the sheet would cover the tapped stop, the map slides up to keep it visible (`showStop`).
 - Magnifier button under Reset (`openFind`): search bus routes by number or terminal name; choosing one runs `isolateRoute`, which turns Bus on if needed, fits the map and shows both directions with stops (`loadBusRoute`). Stop names from zoom 15.
 
 ## Previewing without publishing
