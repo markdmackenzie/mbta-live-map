@@ -212,14 +212,14 @@ const MBTA={
     merged.sort((a,b)=>(b.xfer-a.xfer)||(a.bus-b.bus));
     patterns=pats;stations=merged;finishStatic();
   },
-  async fetchLive(){return (await this.get('/vehicles?filter[route]='+this.all()+'&fields[vehicle]=latitude,longitude,bearing,current_status,direction_id')).data},
+  async fetchLive(){return (await this.get('/vehicles?filter[route]='+this.all()+'&filter[revenue]=REVENUE'+'&fields[vehicle]=latitude,longitude,bearing,current_status,direction_id')).data},
   snap(route,dir,x,y,prevPat){
     let cands=patterns.filter(p=>p.route===route&&p.dir===dir);
     if(!cands.length)cands=patterns.filter(p=>p.route===route);
     let best=null;
     for(const p of cands){const r=nearest(p,x,y);if(!best||r.d<best.d)best={pat:p,...r}}
     if(prevPat&&best&&prevPat!==best.pat&&cands.includes(prevPat)){const r=nearest(prevPat,x,y);if(r.d<best.d+20)best={pat:prevPat,...r}}
-    const lim=famOf[route]?.id==='Silver'?250:400;
+    const lim=famOf[route]?.id==='Silver'?80:400; // farther than this, a bus is drawn where it reports
     return best&&best.d<lim?best:null;
   },
   ingest(list,now){
@@ -229,15 +229,16 @@ const MBTA={
       const [x,y]=proj(A.latitude,A.longitude);
       const old=vehicles.get(d.id);
       const sn=this.snap(route,A.direction_id,x,y,old?.anim?.pat);
-      // Guard against momentary bad GPS. A reading is suspect if it is off the route, or farther from the last good one
-      // than 300 m plus 35 m/s. A vehicle already on screen stays put until that repeats: a jump is accepted on the 2nd
-      // reading in a row, and an off-route vehicle fades out on the 3rd.
+      // Guard against momentary bad GPS. A reading is suspect if it is farther from the last good one than 300 m plus
+      // 35 m/s, or newly off the route. A vehicle already on screen stays put until that repeats. Buses can detour, so
+      // one that stays off route is drawn where it reports. Trains can't, so theirs fades out on the 3rd reading.
+      const bus=famOf[route].id==='Silver';
       const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>300+.035*(now-old.fix.t);
-      if(old&&!old.gone&&(!sn||jump)){
+      if(old&&!old.gone&&(jump||(!sn&&!(bus&&old.off)))){
         old.bad=(old.bad||0)+1;
-        if(old.bad<(sn?2:3)){seen.add(d.id);continue}
+        if(old.bad<(!sn&&!bus?3:2)){seen.add(d.id);continue}
       }
-      if(!sn)continue; // too far from its route (garage or yard run, detour): not drawn
+      if(!sn&&!bus)continue; // a train off its track (bad GPS or a yard move): not drawn
       seen.add(d.id);
       const wang=((A.bearing||0)-90)*Math.PI/180;
       // The feed's STOPPED_AT often lags behind a departing train, so doors open only when the
@@ -246,7 +247,7 @@ const MBTA={
       let moved=false;
       if(old){const e=old.anim,q=e.pat?at(e.pat,e.s1):{x:e.x1,y:e.y1};moved=Math.hypot(x-q.x,y-q.y)>15}
       const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<150);
-      const info={id:d.id,route,bad:0,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
+      const info={id:d.id,route,bad:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
       if(!old){
         const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
         vehicles.set(d.id,{...info,anim,born:now,gone:0});continue;
@@ -473,7 +474,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=36; // shown on the status line while builds are being checked
+const BUILD=37; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -668,7 +669,7 @@ function segIndex(p,s){const C=p.stopS;let lo=1,hi=C.length-1;while(lo<hi){const
 // how strongly lines draw relative to cars: tint (1 = full colour, lower = mixed toward white), line width factor,
 // and an optional soft shadow under cars. Overridable from the address bar: ?tint=.55&lw=.72&shadow=1
 const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2),base:q.get('base')||'voyager',map:n('map',.45)}})();
-const tintOf=hex=>{const n=parseInt(hex.slice(1),16),t=LOOK.tint;return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(255-(255-v)*t)).join(',')+')'};
+const tintOf=(hex,t=LOOK.tint)=>{const n=parseInt(hex.slice(1),16);return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(255-(255-v)*t)).join(',')+')'};
 function glyph(z){const lw=Math.max(2.5,Math.min(8,(z-10)*1.5));return {lw,L:Math.max(18,lw*5.5),t:0,w:Math.max(5,lw*1.3),hl:Math.max(8,lw*2.2)}}
 function draw(now){
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
@@ -678,7 +679,7 @@ function draw(now){
   ctx.lineCap='round';ctx.lineJoin='round';
   for(const p of patterns){
     if(!shown.has(p.fam.id))continue;
-    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'?lw*.6:p.route==='Mattapan'?lw*.75:lw;
+    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'?lw*.8:p.route==='Mattapan'?lw*.75:lw;
     ctx.beginPath();
     if(bundled)for(let i=1;i<p.stops.length;i++)offsetPath(p,p.stopV[i-1],p.stopV[i],p.off[i]*lw);
     else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));
@@ -808,7 +809,7 @@ async function activate(id){
   if(location.hash!=='#'+id)history.replaceState(null,'','#'+id);
   LAT0=S.lat0;LON0=S.lon0;KX=Math.cos(LAT0*Math.PI/180)*111320;
   FAM=S.fam;famOf={};
-  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
+  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.85):tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
   shown=new Set(FAM.map(f=>f.id));try{JSON.parse(store.get(S.hiddenStore)||'[]').forEach(x=>shown.delete(x))}catch(e){}
   key=store.get(S.keyStore)||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
