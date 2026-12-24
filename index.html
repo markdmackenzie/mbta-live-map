@@ -168,7 +168,7 @@ function finishStatic(){
 /* ================= MBTA ================= */
 const MBTA_API='https://api-v3.mbta.com';
 const MBTA={
-  id:'mbta',name:'MBTA',cars:true,title:'MBTA subway map',lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',hiddenStore:'mbtaHidden2',
+  id:'mbta',name:'MBTA',cars:true,title:'MBTA subway map',lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',builtInKey:'79472ca8b4cb4831a0da32d5b361642f',hiddenStore:'mbtaHidden2',
   credit:'Train data: MBTA',loading:'Loading lines and stations from the MBTA…',
   noTrains:'No trains are reporting right now. Service runs from about 5 AM to 1 AM.',
   keyTitle:'MBTA API key (optional)',
@@ -183,7 +183,8 @@ const MBTA={
   ],
   pollMs:()=>key?3000:10000,
   url(path){return MBTA_API+path+(key?(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key):'')},
-  async get(path){const r=await fetch(this.url(path));if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},
+  async get(path){const r=await fetch(this.url(path));if(key&&(r.status===400||r.status===403)){key='';pollMs=this.pollMs();return this.get(path)} // key rejected
+    if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},
   all(){return FAM.flatMap(f=>f.routes).join(',')},
   async load(){
     const rp=await this.get('/route_patterns?filter[route]='+this.all()+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
@@ -235,9 +236,9 @@ const MBTA={
       const bus=famOf[route].id==='Silver';
       const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>300+.035*(now-old.fix.t);
       if(old&&!old.gone&&(jump||(!sn&&!(bus&&old.off)))){
-        old.bad=(old.bad||0)+1;
-        if(old.bad<(!sn&&!bus?3:2)){seen.add(d.id);continue}
-      }
+        old.badSince=old.badSince||now;
+        if(now-old.badSince<(!sn&&!bus?19000:8000)){seen.add(d.id);continue}
+      }else if(old)old.badSince=0;
       if(!sn&&!bus)continue; // a train off its track (bad GPS or a yard move): not drawn
       seen.add(d.id);
       const wang=((A.bearing||0)-90)*Math.PI/180;
@@ -245,15 +246,18 @@ const MBTA={
       // train is reported stopped, is within a platform length of one of its stations, and its
       // reported position hasn't moved since the last update.
       let moved=false;
-      if(old){const e=old.anim,q=e.pat?at(e.pat,e.s1):{x:e.x1,y:e.y1};moved=Math.hypot(x-q.x,y-q.y)>15}
+      let ref=old?.ref||{x,y},movedAt=old?.movedAt||0;
+      if(Math.hypot(x-ref.x,y-ref.y)>15){ref={x,y};movedAt=now}
+      moved=movedAt>0&&now-movedAt<9000;
       const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<150);
-      const info={id:d.id,route,bad:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
+      const info={id:d.id,route,ref,movedAt,badSince:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
       if(!old){
         const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
-        vehicles.set(d.id,{...info,anim,born:now,gone:0});continue;
+        vehicles.set(d.id,{...info,anim,born:now,changed:now,gone:0});continue;
       }
       const c=curPos(old,now);let anim;
-      if(sn&&c.pat===sn.pat&&Math.abs(sn.s-c.s)<4000)anim={pat:sn.pat,s0:c.s,s1:sn.s,t0:now,dur:pollMs};
+      if(sn&&old.anim.pat===sn.pat&&Math.abs(sn.s-old.anim.s1)<1)anim=old.anim;
+      else if(sn&&c.pat===sn.pat&&Math.abs(sn.s-c.s)<4000){anim={pat:sn.pat,s0:c.s,s1:sn.s,t0:now,dur:Math.min(Math.max(now-(old.changed||0),pollMs),10000)};old.changed=now}
       else{
         const tx=sn?at(sn.pat,sn.s):{x,y};
         const far=Math.hypot(tx.x-c.x,tx.y-c.y)>2500;
@@ -474,7 +478,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=38; // shown on the status line while builds are being checked
+const BUILD=39; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -811,7 +815,7 @@ async function activate(id){
   FAM=S.fam;famOf={};
   FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
   shown=new Set(FAM.map(f=>f.id));try{JSON.parse(store.get(S.hiddenStore)||'[]').forEach(x=>shown.delete(x))}catch(e){}
-  key=store.get(S.keyStore)||'';pollMs=S.pollMs();
+  key=S.builtInKey||store.get(S.keyStore)||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
   if(map){map.remove();map=null}
   document.title=S.title;$('h1').textContent=S.title;

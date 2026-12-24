@@ -31,7 +31,7 @@ Marco wants nothing else in the repo: no extra version folders.
 Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything else is drawn on a full-screen `<canvas id="ov">` overlay every animation frame in `draw()`: lines, station dots, station names, train markers.
 
 - **System adapters:** `MBTA` and `BART` objects (`load`, `fetchLive`, `ingest`) plug into a shared engine; `activate(id)` tears down and loads a system. **The Bay Area (BART) map is parked:** the switch is hidden (`#sys`) and `activate('mbta')` is forced at startup. BART code still works but is untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it.
-- **MBTA data:** V3 API, no key, polls `/vehicles` every 10 s (Marco decided 10 s is enough; no key needed). Route shapes and stops from `/route_patterns` at load.
+- **MBTA data:** V3 API with a built-in key, polls `/vehicles` (revenue only) every 3 s; falls back to keyless 10 s if the key is rejected. Silver Line buses off route are drawn where they report; the app reloads itself when a newer `BUILD` is published. Route shapes and stops from `/route_patterns` at load.
 - **Projection:** local metres around `LAT0/LON0` for snapping, web mercator for drawing.
 - **Station dots** are snapped onto their lines (`snapStations()`); where two lines cross within 200 m, the dot sits on the crossing.
 - **Doors open only when** the feed says STOPPED_AT, the train is within 150 m of one of its stations, its position hasn't moved >15 m since the last poll, and its marker isn't still gliding.
@@ -69,7 +69,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 ## Keys
 
 - **CARTO basemaps key** `CARTO_KEY` in `initMap()`. Public in the page by design (client-side tile URLs). Marco accepted exposure; could restrict to `markdmackenzie.github.io` in CARTO's Basemaps dashboard or swap in a new key later (one line). Free tier 5M requests/month.
-- **MBTA:** no key. **BART:** BART's public key `MW9S-E7SL-26DU-VV8V`.
+- **MBTA:** `builtInKey` in the `MBTA` object (public in the page, shared rate limit). **BART:** BART's public key `MW9S-E7SL-26DU-VV8V`.
 
 ## Testing approach
 
