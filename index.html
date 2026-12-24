@@ -228,10 +228,11 @@ const MBTA={
     const seen=new Set();
     for(const d of list){
       const A=d.attributes,route=d.relationships.route?.data?.id;if(!famOf[route]||A.latitude==null)continue;
-      seen.add(d.id);
       const [x,y]=proj(A.latitude,A.longitude);
       const old=vehicles.get(d.id);
       const sn=this.snap(route,A.direction_id,x,y,old?.anim?.pat);
+      if(!sn)continue; // too far from its route (garage or yard run, detour): not drawn; one already on screen fades out
+      seen.add(d.id);
       const wang=((A.bearing||0)-90)*Math.PI/180;
       // The feed's STOPPED_AT often lags behind a departing train, so doors open only when the
       // train is reported stopped, is within a platform length of one of its stations, and its
@@ -466,7 +467,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=32; // shown on the status line while builds are being checked
+const BUILD=33; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
