@@ -66,11 +66,16 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 `lineAt` → `selectLine`: highlights every service of the tapped line's family that shares the track at that spot (Green B/C/D/E and Red Ashmont/Braintree count separately) and shows only their cars, at full strength, with no panel. Tap empty map or Escape to exit; tapping a car switches to the trip view. Cars win over lines when both are under the finger.
 
+### Bus layer (step 1)
+
+Subway / Bus / Both switch (bottom-left, remembered in `mbtaLayer`; default Subway). Silver Line shows in all three. Buses (`ingestBuses`, `drawBus`) live in `vehicles` with `bus:true`, poll every 10 s only while the layer is on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the normal trip view. Next: tapping bus lines (needs a route picker where streets are shared). Commuter rail is out of scope for now.
+
 ### On-screen UI (Marco wants only this)
 
 - **Title panel** (top-left): "MBTA subway map" + one status line: "N vehicles live · updated N s ago · Build N". Fixed width `min(350px, 100vw − 24px)`; numbers sit in fixed right-aligned slots (count 3 digits; 0–59 s, 1–99 min, then "99+ min") so digits never shift. Messages (loading, connection problem, rate limit, offline) may widen/wrap the panel (`setNote()`).
 - **Zoom + / −** and **reset** (clockwise arrow, tip at ~1:30) top-left, left-aligned under the panel, no shadow. Leaflet dims +/− at the zoom limits. Leaflet's control container is moved to `<body>` above the canvas (the canvas used to cover it).
 - **Credits:** 7 px bottom-right, required OpenStreetMap + CARTO attribution and "Train data: MBTA".
+- **Layer switch:** Subway / Bus / Both, bottom-left.
 - Hidden for now: Boston/Bay Area switch (`#sys`), Filters button (`.filt`). Bottom legend/settings panel removed.
 - Map fills the screen (no frame mask); panning and zoom-out are unlimited (min zoom 1); the reset button returns to the system view.
 
