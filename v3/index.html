@@ -635,7 +635,7 @@ function draw(now){
     if(!s.fams.some(f=>shown.has(f)))continue;
     if(s.bus&&z<13)continue;
     const X=tx(s.w),Y=ty(s.w);s.sx=X;s.sy=Y;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
-    const r=bundled&&s.n>1?(s.n-1)*lw/2+lw*.5+2:s.xfer?sr*1.45:sr;
+    const r=bundled&&s.n>1?(s.n-1)*lw/2+lw*.5+2:s.xfer?sr*1.45:sr;s.r=r;
     ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=s.xfer?1.6:1;ctx.strokeStyle='#2a2d31';ctx.stroke();
   }
   // cars: half arrows on the right-hand side of travel
@@ -662,38 +662,36 @@ function draw(now){
   }
   drawLabels(z,G,bundled);
 }
-// labels sit outside the strip that cars use on either side of every nearby track
+// Station names sit right next to their dot. They keep clear of the lines themselves, other names and
+// other dots; trains may pass under a name (names draw on top with a white halo). Subway names always show.
+const LABEL_DIRS=[0,Math.PI,-Math.PI/4,Math.PI/4,-3*Math.PI/4,3*Math.PI/4,-Math.PI/2,Math.PI/2]; // E, W, NE, SE, NW, SW, N, S
 function drawLabels(z,G,bundled){
-  const boxes=[];
   ctx.font='600 12px "Inter Tight",system-ui,sans-serif';ctx.textBaseline='alphabetic';
-  const cx=W/2,cy=H/2;
-  for(const s of stations){
-    if(!s.fams.some(f=>shown.has(f))||s.sx==null)continue;
+  const vis=stations.filter(s=>s.fams.some(f=>shown.has(f))&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
+  const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
+  const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
+  for(const s of vis){
     if(z<(s.xfer?12:s.bus?14.5:13))continue;
-    const X=s.sx,Y=s.sy;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
-    const clear=G.lw/2+G.w+4+(bundled?(s.n-1)*G.lw/2:0);
-    const tw=ctx.measureText(s.name).width,th=12;
+    const X=s.sx,Y=s.sy,tw=ctx.measureText(s.name).width,th=12;
+    const lineClear=(bundled?s.n*G.lw/2:G.lw/2)+2,r0=Math.max(s.r||3,lineClear)+3;
     const segs=s.segs.filter(g=>shown.has(g[2])).map(([a,b])=>[tx(a),ty(a),tx(b),ty(b)]);
-    const out=Math.atan2(Y-cy,X-cx);
-    const dirs=[0,1,2,3,4,5,6,7].map(k=>k*Math.PI/4).sort((a,b)=>Math.cos(b-out)-Math.cos(a-out));
-    let placed=null;
-    for(const d of dirs){
-      const ux=Math.cos(d),uy=Math.sin(d);
-      for(const r of bundled?[clear+3,clear+12,clear+24,clear+38]:[clear+3,clear+12]){
-        const ax=X+ux*r,ay=Y+uy*r;
-        const bx=ux>.38?ax:ux<-.38?ax-tw:ax-tw/2,by=uy>.38?ay:uy<-.38?ay-th:ay-th/2;
-        const b=[bx-2,by-2,bx+tw+2,by+th+2];
-        if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
-        const e=[b[0]-clear,b[1]-clear,b[2]+clear,b[3]+clear];
-        if(segs.some(g=>segRect(g[0],g[1],g[2],g[3],e[0],e[1],e[2],e[3])))continue;
-        placed={bx,by,b};break;
-      }
-      if(placed)break;
+    let best=null;
+    search:for(const r of [r0,r0+6,r0+13])for(const d of LABEL_DIRS){
+      const ux=Math.cos(d),uy=Math.sin(d),ax=X+ux*r,ay=Y+uy*r;
+      const bx=ux>.38?ax:ux<-.38?ax-tw:ax-tw/2,by=uy>.38?ay:uy<-.38?ay-th:ay-th/2;
+      const b=[bx-1,by-1,bx+tw+1,by+th+1];
+      if(hit(b,s))continue;
+      const e=[b[0]-lineClear+G.lw/2,b[1]-lineClear+G.lw/2,b[2]+lineClear-G.lw/2,b[3]+lineClear-G.lw/2];
+      const n=segs.reduce((k,g)=>k+segRect(g[0],g[1],g[2],g[3],e[0],e[1],e[2],e[3]),0);
+      if(!best||n<best.n)best={bx,by,b,n};
+      if(!n)break search;
     }
-    if(!placed)continue;
-    boxes.push(placed.b);
-    ctx.lineWidth=3.5;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineJoin='round';ctx.strokeText(s.name,placed.bx,placed.by+th-2);
-    ctx.fillStyle=s.bus?'#5d636b':'#22252a';ctx.fillText(s.name,placed.bx,placed.by+th-2);
+    // nothing fully clear: subway names still show in the least-crowded spot next to the dot
+    if(!best){if(s.bus)continue;const tw2=tw;best={bx:X+r0,by:Y-th/2,b:[X+r0-1,Y-th/2-1,X+r0+tw2+1,Y+th/2+1],n:9}}
+    else if(best.n&&s.bus)continue;
+    boxes.push([...best.b,null]);
+    ctx.lineWidth=3.5;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=s.bus?'#5d636b':'#22252a';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
