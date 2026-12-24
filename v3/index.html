@@ -22,6 +22,11 @@ header>*{pointer-events:auto}
 .title{padding:9px 14px}
 h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
 #status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px}
+#tune{position:fixed;left:12px;bottom:12px;z-index:1000;padding:8px 14px;display:grid;gap:2px;font-size:13px;color:var(--mute)}
+#tune label{display:grid;grid-template-columns:92px 1fr 40px;align-items:center;gap:8px;min-height:40px}
+#tune select{grid-column:2/4;font:14px "Inter Tight",system-ui,sans-serif;min-height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);padding:0 8px}
+#tune input{width:min(170px,40vw);accent-color:#555}
+#tune output{font-variant-numeric:tabular-nums;color:var(--ink);text-align:right}
 #build{font-size:11px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
 #dot{width:8px;height:8px;border-radius:50%;background:#8a8f96;flex:none}
 #dot.ok{background:#22b35e}#dot.err{background:#e0452c}
@@ -49,10 +54,14 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 23</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 24</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
+<div class="box" id="tune" aria-label="Basemap settings (temporary)">
+  <label>Basemap <select id="tBase"><option value="esri">Esri light gray</option><option value="osm">OpenStreetMap</option><option value="positron">CARTO Positron</option><option value="positronNL">CARTO Positron, no labels</option></select></label>
+  <label>Map strength <input type="range" id="tMap" min="0.05" max="1" step="0.01"><output id="vMap"></output></label>
+</div>
 <div class="box" id="msg">Loading…</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -477,8 +486,17 @@ function initMap(){
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,maxBounds:b.pad(.05),maxBoundsViscosity:1,attributionControl:true});
   L.control.zoom({position:'bottomright'}).addTo(map);
   const T='&middot; '+S.credit;
-  // light gray Esri basemap at 45%; its tiles stop at zoom 16, so they are enlarged up to the map's max of 17
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:16,bounds:b,attribution:'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors '+T}).addTo(map);
+  // basemap choices (temporary picker): Esri tiles stop at 16 and are enlarged to 17; CARTO serves sharp high-resolution tiles
+  const OSM='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  const BASES={
+    esri:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:17,maxNativeZoom:16,bounds:b,attribution:'Basemap &copy; Esri, HERE, Garmin, '+OSM+' '+T}),
+    osm:L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,bounds:b,attribution:OSM+' '+T}),
+    positron:L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:17,subdomains:'abcd',bounds:b,attribution:OSM+' &copy; <a href="https://carto.com/attributions">CARTO</a> '+T}),
+    positronNL:L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',{maxZoom:17,subdomains:'abcd',bounds:b,attribution:OSM+' &copy; <a href="https://carto.com/attributions">CARTO</a> '+T})
+  };
+  let cur=null;
+  window.setBase=k=>{if(!BASES[k])k='esri';if(cur)map.removeLayer(cur);cur=BASES[k].addTo(map);cur.bringToBack();LOOK.base=k};
+  setBase(LOOK.base);
   map.fitBounds(b,{padding:[8,8]});
   map.setMinZoom(map.getZoom());
   window.transitMap=map;
@@ -616,7 +634,7 @@ function offsetPath(p,a,b,o){
 function segIndex(p,s){const C=p.stopS;let lo=1,hi=C.length-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<s)lo=m+1;else hi=m}return lo}
 // how strongly lines draw relative to cars: tint (1 = full colour, lower = mixed toward white), line width factor,
 // and an optional soft shadow under cars. Overridable from the address bar: ?tint=.55&lw=.72&shadow=1
-const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2)}})();
+const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2),base:q.get('base')||'esri',map:n('map',.45)}})();
 const tintOf=hex=>{const n=parseInt(hex.slice(1),16),t=LOOK.tint;return 'rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(255-(255-v)*t)).join(',')+')'};
 function glyph(z){const lw=Math.max(2.5,Math.min(8,(z-10)*1.5));return {lw,L:Math.max(18,lw*5.5),t:0,w:Math.max(5,lw*1.3),hl:Math.max(8,lw*2.2)}}
 function draw(now){
@@ -733,6 +751,14 @@ const setFilt=open=>{if(open)$('chips').style.top=($('filtBtn').getBoundingClien
 $('filtBtn').addEventListener('click',e=>{e.stopPropagation();setFilt($('chips').hidden)});
 document.addEventListener('click',e=>{if(!e.composedPath().some(n=>n.classList?.contains('filt')))setFilt(false)}); // path survives the chips re-rendering
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setFilt(false)});
+// temporary basemap picker; the address bar keeps the current choice so it survives reloads
+{
+  const sync=()=>history.replaceState(null,'','?base='+LOOK.base+'&map='+LOOK.map.toFixed(2)+location.hash);
+  const setMap=v=>{LOOK.map=v;document.documentElement.style.setProperty('--map',v);$('tMap').value=v;$('vMap').textContent=v.toFixed(2)};
+  setMap(LOOK.map);$('tBase').value=LOOK.base;
+  $('tMap').addEventListener('input',e=>{setMap(+e.target.value);sync()});
+  $('tBase').addEventListener('change',e=>{if(window.setBase)setBase(e.target.value);LOOK.base=e.target.value;sync()});
+}
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S&&b.dataset.s!==S.id)activate(b.dataset.s)});
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
