@@ -35,9 +35,7 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 #sys,.filt{display:none} /* Boston only for now: system switch and filters hidden */
 .leaflet-bar a.leaflet-disabled{opacity:.35}
 .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px} /* zoom and reset buttons */
-.leaflet-control-zoom a,.leaflet-touch .leaflet-control-zoom a{font-size:29px}
-.leaflet-bar.reset a{display:flex;align-items:center;justify-content:center}
-.reset svg{display:block}
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{display:flex;align-items:center;justify-content:center;color:#3f444b}
 #dot{width:8px;height:8px;border-radius:50%;background:#8a8f96;flex:none}
 #dot.ok{background:#22b35e}#dot.err{background:#e0452c}
 .seg{display:flex;padding:4px;gap:4px}
@@ -475,7 +473,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=35; // shown on the status line while builds are being checked
+const BUILD=36; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -502,7 +500,8 @@ function setKey(k){key=k.trim();store.set(S.keyStore,key||null);pollMs=S.pollMs(
 function initMap(){
   const b=L.latLngBounds(frameBox.sw,frameBox.ne);
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,maxBounds:b.pad(.05),maxBoundsViscosity:1,attributionControl:true});
-  L.control.zoom({position:'topleft'}).addTo(map);map.attributionControl.setPrefix(false);
+  const icon=(d,box='0 0 24 24')=>`<svg width="24" height="24" viewBox="${box}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  L.control.zoom({position:'topleft',zoomInText:icon('M5 12H19M12 5V19'),zoomOutText:icon('M5 12H19')}).addTo(map);map.attributionControl.setPrefix(false);
   // lift Leaflet's controls above the drawing canvas so the buttons are never covered by the map overlay
   const cc=map._controlContainer;document.body.appendChild(cc);cc.style.cssText='position:fixed;inset:0;z-index:900;pointer-events:none';
   const T='&middot; '+S.credit;
@@ -528,7 +527,7 @@ function initMap(){
   const Reset=L.Control.extend({options:{position:'topleft'},onAdd(){
     const bar=L.DomUtil.create('div','leaflet-bar reset'),a=L.DomUtil.create('a','',bar);
     a.href='#';a.title='Reset view';a.setAttribute('role','button');a.setAttribute('aria-label','Reset view');
-    a.innerHTML='<svg width="22" height="22" viewBox="0 -0.77 16 16" fill="none" stroke="#16181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 7.01A5.0 5.0 0 1 1 10.65 4.06L11.54 4.76"/><path d="M7.82 4.59L11.54 4.76L10.59 1.17"/></svg>'; // clockwise, 30° gap, arrowhead at 1:30
+    a.innerHTML=icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'); // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
     L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);map.setView(home.c,home.z)});
     return bar}});
   new Reset().addTo(map);
