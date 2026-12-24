@@ -49,7 +49,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 22</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 23</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
@@ -561,9 +561,11 @@ function markerSVG(fam,l,st){
   return wrapMarker(g,L,h);
 }
 function wrapMarker(g,L,h){
-  const pad=2.5,hw=L*.62+pad,hh=h/2+pad;
+  const blur=1.25*LOOK.shadow,pad=2.5+3*blur,hw=L*.62+pad,hh=h/2+pad;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-hw} ${-hh} ${2*hw} ${2*hh}" width="${2*hw}" height="${2*hh}"><defs><filter id="o" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#o)">${g}</g></svg>`;
-  return {svg,w:2*hw,h:2*hh,vis:h};
+  // shadow: the marker's silhouette, blurred and faint; drawn offset straight down on screen so the light always comes from above
+  const shadow=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-hw} ${-hh} ${2*hw} ${2*hh}" width="${2*hw}" height="${2*hh}"><defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceAlpha" stdDeviation="${blur||.01}"/><feComponentTransfer><feFuncA type="linear" slope=".35"/></feComponentTransfer></filter></defs><g filter="url(#s)">${g}</g></svg>`;
+  return {svg,shadow,w:2*hw,h:2*hh,vis:h};
 }
 const sprites=new Map();
 function sprite(fam,l,st){ // rasterised once per colour, step and state at the screen's pixel density
@@ -573,15 +575,17 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
   const img=new Image();
   img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(m.w*DPR);c.height=Math.round(m.h*DPR);c.getContext('2d').drawImage(img,0,0,c.width,c.height);e.cv=c};
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(m.svg);
+  if(LOOK.shadow){const si=new Image();si.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(m.w*DPR);c.height=Math.round(m.h*DPR);c.getContext('2d').drawImage(si,0,0,c.width,c.height);e.sh=c};si.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(m.shadow)}
   return null;
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
 function drawCar(fam,stopped,X,Y,ang,lw,z){
   const l=stepFor(z),e=sprite(fam,l,stopped);if(!e)return false;
   const d=lw/2+e.vis/2+1.5+l*.25,left=Math.cos(ang)<0;
-  ctx.save();ctx.translate(X-Math.sin(ang)*d,Y+Math.cos(ang)*d);ctx.rotate(left?ang+Math.PI:ang);if(left)ctx.scale(-1,1);
-  if(LOOK.shadow){ctx.shadowColor='rgba(0,0,0,.3)';ctx.shadowBlur=2.5*DPR*LOOK.shadow;ctx.shadowOffsetY=DPR*LOOK.shadow}
-  ctx.drawImage(e.cv,-e.w/2,-e.h/2,e.w,e.h);ctx.restore();return true;
+  const px=X-Math.sin(ang)*d,py=Y+Math.cos(ang)*d,rot=left?ang+Math.PI:ang;
+  const put=(cv,oy)=>{ctx.save();ctx.translate(px,py+oy);ctx.rotate(rot);if(left)ctx.scale(-1,1);ctx.drawImage(cv,-e.w/2,-e.h/2,e.w,e.h);ctx.restore()};
+  if(LOOK.shadow&&e.sh)put(e.sh,LOOK.shadow); // same direction for every car, whichever way it faces
+  put(e.cv,0);return true;
 }
 
 // drawing
