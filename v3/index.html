@@ -697,7 +697,7 @@ function drawLabels(z,G,bundled){
     if(!best||(best.n&&s.bus))continue;
     boxes.push([...best.b,null]);
     ctx.lineWidth=3.5;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=s.bus?'#5d636b':'#22252a';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=s.bus?'#8C8C8C':'#666666';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
