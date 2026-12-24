@@ -497,7 +497,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=44; // shown on the status line while builds are being checked
+const BUILD=45; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -555,6 +555,7 @@ function initMap(){
     return bar}});
   new Reset().addTo(map);
   map.on('click',tapMap);
+  map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
   window.transitMap=map;
 }
 function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px')}
@@ -765,6 +766,7 @@ function draw(now){
     else{ctx.fillStyle=fam.dark;ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#fff';ctx.stroke()}
     ctx.restore();ctx.globalAlpha=1;
   }
+  hoverCursor();
 }
 // Station names sit right next to their dot. They keep clear of the lines themselves, other names and
 // other dots; trains may pass under a name (names draw on top with a white halo). Subway names always show.
@@ -888,10 +890,17 @@ function renderTrip(){
   end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>'+(f.loading?'Loading stops&hellip;':'No stop information for this trip.')+'</li>';
   $('tripNote').textContent=f.failed?'Can\u2019t reach the MBTA; retrying.':'';
 }
+function carAt({x,y}){
+  let best=null,bd=24; // finger-sized target; the nearest car wins
+  for(const v of vehicles.values()){if(!v.hit||v.gone)continue;const d=Math.hypot(v.hit[0]-x,v.hit[1]-y);if(d<bd){bd=d;best=v}}
+  return best;
+}
+// mouse: a pointing hand over a car. Checked every frame too, since cars move under a resting mouse.
+let mouseAt=null;
+function hoverCursor(){const c=map.getContainer(),want=mouseAt&&carAt(mouseAt)?'pointer':'';if(c.style.cursor!==want)c.style.cursor=want}
 function tapMap(e){
   if(S!==MBTA)return;
-  const {x,y}=e.containerPoint;let best=null,bd=24; // finger-sized target; the nearest car wins
-  for(const v of vehicles.values()){if(!v.hit||v.gone)continue;const d=Math.hypot(v.hit[0]-x,v.hit[1]-y);if(d<bd){bd=d;best=v}}
+  const best=carAt(e.containerPoint);
   if(!best)closeTrip();else if(best.id!==focus?.vid)selectCar(best);
 }
 
