@@ -645,15 +645,20 @@ function draw(now){
     let alpha=Math.min(1,(now-v.born)/600);
     if(v.gone){alpha*=1-(now-v.gone)/1500;if(alpha<=0){vehicles.delete(v.id);continue}}
     const p=curPos(v,now);let X=tx([p.wx,p.wy]),Y=ty([p.wx,p.wy]);
-    if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(p.wang)*o;Y+=Math.cos(p.wang)*o}
+    // heading follows the track like a real car on two trucks: the line between a point half a car-length
+    // behind and half a car-length ahead, so a bend turns the car gradually instead of snapping at the corner
+    let ang=p.wang;
+    if(p.pat){const ppm=K*256/(40075017*Math.cos(LAT0*Math.PI/180)),half=Math.max(12,(S.cars?STEP_LEN[stepFor(z)]:Ln)*.45/ppm);
+      const a=at(p.pat,p.s-half),b=at(p.pat,p.s+half);if(a.wx!==b.wx||a.wy!==b.wy)ang=Math.atan2(b.wy-a.wy,b.wx-a.wx)}
+    if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(ang)*o;Y+=Math.cos(ang)*o}
     if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     // doors only open when the marker is actually standing still; while it glides to a new position it shows as moving
     const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
     const atStop=v.stopped&&!gliding;
     ctx.globalAlpha=Math.max(0,alpha);
-    if(S.cars&&drawCar(fam,atStop,X,Y,p.wang,fam.id==='Silver'?lw*.6:lw,z)){ctx.globalAlpha=1;continue}
+    if(S.cars&&drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z)){ctx.globalAlpha=1;continue}
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
-    ctx.save();ctx.translate(X,Y);ctx.rotate(p.wang);
+    ctx.save();ctx.translate(X,Y);ctx.rotate(ang);
     ctx.beginPath();ctx.moveTo(-h,-a);ctx.lineTo(h,-a);ctx.lineTo(h-hl*sc,a+w*sc);ctx.lineTo(h-hl*sc,a);ctx.lineTo(-h,a);ctx.closePath();
     ctx.lineJoin='miter';
     if(atStop){ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=fam.dark;ctx.stroke()}
