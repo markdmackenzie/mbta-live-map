@@ -478,7 +478,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=39; // shown on the status line while builds are being checked
+const BUILD=40; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -573,9 +573,9 @@ function busMarker(fam,l,st){ // same 8 steps as the trains, about 10% shorter, 
   const L=Math.round(STEP_LEN[l]*.9),h=l<6?STEP_H[l]:L*62/192,SL=fam.c,DK=fam.dark,LIT='#FFE19A',J='#3E4348',GRAY='#9EA3A9';
   const Dp=(L,h,fill,stroke,sw)=>{const r=h/2;return `<path d="M${-L/2} ${-r}H${L/2-r}A${r} ${r} 0 0 1 ${L/2-r} ${r}H${-L/2}Z" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="${sw}"`:''}/>`};
   let g;
-  if(l<=1)g=st?Dp(L,h,LIT,DK,1.5):Dp(L,h,DK);
+  if(l<=1)g=Dp(L,h,st?LIT:DK,DK,1.5);
   else if(l<=3){
-    g=Dp(L,h,st?LIT:SL,st?DK:null,1.3);
+    g=Dp(L,h,st?LIT:SL,DK,1.3);
     if(!st&&l===3)g+=`<rect x="${-L/2+L*.1}" y="${-h*.22}" width="${L*.62}" height="${h*.32}" fill="#D3D6D9"/>`;
     g+=`<rect x="${-L/2+L*.47}" y="${-h/2}" width="${Math.max(1,L*.07)}" height="${h}" fill="${J}"/><circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="${st?'#C99A00':'#FFF4C2'}"/>`;
     if(!st)g=`<g transform="skewX(-12)">${g}</g>`;
@@ -598,9 +598,9 @@ function markerSVG(fam,l,st){
   const L=STEP_LEN[l],h=STEP_H[l],C=fam.c,DK=fam.dark,LIT='#FFE19A',DARK='#23272B',SIL='#C8CBCF',GRAY='#9EA3A9';
   const D=(L,h,fill,stroke,sw)=>{const r=h/2;return `<path d="M${-L/2} ${-r}H${L/2-r}A${r} ${r} 0 0 1 ${L/2-r} ${r}H${-L/2}Z" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="${sw}"`:''}/>`};
   let g;
-  if(l<=1)g=st?D(L,h,LIT,DK,1.5):D(L,h,DK);
+  if(l<=1)g=D(L,h,st?LIT:DK,DK,1.5); // same dark outline moving or stopped, so both look the same size
   else if(l<=3){
-    g=D(L,h,st?LIT:C,st?DK:null,1.3);
+    g=D(L,h,st?LIT:C,DK,1.3);
     if(!st&&l===3)g+=`<rect x="${-L/2+L*.12}" y="${-h*.2}" width="${L*.6}" height="${h*.32}" fill="${SIL}"/>`;
     g+=`<circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="${st?'#C99A00':'#FFF4C2'}"/>`;
     if(!st)g=`<g transform="skewX(-12)">${g}</g>`;
