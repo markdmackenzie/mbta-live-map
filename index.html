@@ -29,12 +29,15 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .fx{display:inline-block;text-align:right} .n3{width:2.1em} /* numbers right-aligned in fixed slots so digits never shift */
 .fu{display:inline-block;width:1.7em} /* 's' or 'min' in a fixed slot */
 .leaflet-top.leaflet-left .leaflet-control{margin-left:12px}
-.leaflet-touch .leaflet-bar,.leaflet-bar{box-shadow:none;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.leaflet-touch .leaflet-bar,.leaflet-bar{box-shadow:none;border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-bar a{background:var(--panel)}
 #build{white-space:nowrap}
 #sys,.filt{display:none} /* Boston only for now: system switch and filters hidden */
 .leaflet-bar a.leaflet-disabled{opacity:.35}
-.reset svg{display:block;margin:7px auto}
+.leaflet-bar a,.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px} /* zoom and reset buttons */
+.leaflet-control-zoom a,.leaflet-touch .leaflet-control-zoom a{font-size:29px}
+.leaflet-bar.reset a{display:flex;align-items:center;justify-content:center}
+.reset svg{display:block}
 #dot{width:8px;height:8px;border-radius:50%;background:#8a8f96;flex:none}
 #dot.ok{background:#22b35e}#dot.err{background:#e0452c}
 .seg{display:flex;padding:4px;gap:4px}
@@ -463,7 +466,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=31; // shown on the status line while builds are being checked
+const BUILD=32; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -516,7 +519,7 @@ function initMap(){
   const Reset=L.Control.extend({options:{position:'topleft'},onAdd(){
     const bar=L.DomUtil.create('div','leaflet-bar reset'),a=L.DomUtil.create('a','',bar);
     a.href='#';a.title='Reset view';a.setAttribute('role','button');a.setAttribute('aria-label','Reset view');
-    a.innerHTML='<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#16181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 7.01A5.0 5.0 0 1 1 10.65 4.06L11.54 4.76"/><path d="M7.82 4.59L11.54 4.76L10.59 1.17"/></svg>'; // clockwise, 30° gap, arrowhead at 1:30
+    a.innerHTML='<svg width="22" height="22" viewBox="0 -0.77 16 16" fill="none" stroke="#16181b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 7.01A5.0 5.0 0 1 1 10.65 4.06L11.54 4.76"/><path d="M7.82 4.59L11.54 4.76L10.59 1.17"/></svg>'; // clockwise, 30° gap, arrowhead at 1:30
     L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);map.setView(home.c,home.z)});
     return bar}});
   new Reset().addTo(map);
