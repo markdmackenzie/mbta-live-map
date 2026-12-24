@@ -497,7 +497,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=42; // shown on the status line while builds are being checked
+const BUILD=43; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -556,6 +556,8 @@ function initMap(){
     return bar}});
   new Reset().addTo(map);
   map.on('click',tapMap);
+  // With the trip panel open, allow panning and zooming further so the whole line can sit above the panel
+  map.tripRoom=on=>{map.setMinZoom(home.z-(on?1:0));map.setMaxBounds(b.pad(on?3:.05))};
   window.transitMap=map;
 }
 function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px')}
@@ -837,12 +839,12 @@ function setPath(v){
   Object.assign(focus,{trip:v.trip,stopIds:base.stopIds,pat,pids:pidsOf(base.stopIds),headsign:t?.headsign,preds:new Map()});
 }
 function selectCar(v){
-  closeTrip();
+  if(focus)clearInterval(focus.timer);else map.tripRoom(true); // switching cars leaves the view where it is
   const f=focus={vid:v.id,route:v.route,loading:true};setPath(v);renderTrip();
   f.timer=setInterval(()=>{if(!document.hidden)refreshTrip(f)},10000);
   refreshTrip(f);
 }
-function closeTrip(){if(focus)clearInterval(focus.timer);focus=null;$('trip').hidden=true}
+function closeTrip(){if(!focus)return;clearInterval(focus.timer);focus=null;$('trip').hidden=true;map.tripRoom(false)}
 async function refreshTrip(f){
   const v=vehicles.get(f.vid);if(f!==focus)return;
   if(!v||v.gone){renderTrip();return}

@@ -60,7 +60,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 ### Trip view (tap a car)
 
-`tapMap` → `selectCar`: draws that trip's shape (origin to destination), dims other lines and stations, shows only cars of the same route (Red: same branch, by stop overlap), and opens the `#trip` bottom sheet with stops ahead and predicted times (Boston time), refreshed every 10 s. Added trips with no `/trips` record fall back to the route's usual path. The map does not move on tap. Close button, Escape or a tap on empty map exits.
+`tapMap` → `selectCar`: draws that trip's shape (origin to destination), dims other lines and stations, shows only cars of the same route (Red: same branch, by stop overlap), and opens the `#trip` bottom sheet with stops ahead and predicted times (Boston time), refreshed every 10 s. Added trips with no `/trips` record fall back to the route's usual path. The map does not move on tap; while the panel is open, pan limits and min zoom are loosened (`map.tripRoom`) so the line can be placed above it. Close button, Escape or a tap on empty map exits.
 
 ### On-screen UI (Marco wants only this)
 
