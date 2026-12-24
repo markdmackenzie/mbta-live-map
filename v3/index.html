@@ -49,7 +49,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 21</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 22</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
@@ -499,8 +499,9 @@ function carSVG(color,stopped){
 // Silhouette marker system: 8 steps by zoom. Steps 1-2 a flat-back, round-nose shape; 3-4 the same shape with a
 // headlight (and window band); 5-6 a simplified car; 7-8 the full car. Moving = dark/leaning, stopped = lit.
 const STEP_Z=[11.5,12.25,13,13.75,14.5,15.25,16];       // zoom where each next step begins
-const STEP_LEN=[8,10,12,14,18,24,40,56];               // marker length in px per step
-const STEP_H=[4,5,6,7,8,9.5,40*62/192,56*62/192];      // marker height in px per step (never taller than the next step)
+const CAR_SCALE=.75; // overall marker size (0.75 = 25% smaller than the original sizes)
+const STEP_LEN=[8,10,12,14,18,24,40,56].map(v=>v*CAR_SCALE);               // marker length in px per step
+const STEP_H=[4,5,6,7,8,9.5,40*62/192,56*62/192].map(v=>v*CAR_SCALE);      // marker height in px per step (never taller than the next step)
 const stepFor=z=>{let i=0;while(i<STEP_Z.length&&z>=STEP_Z[i])i++;return i};
 function busSVG(stopped){ // articulated Silver Line bus, same language as the subway car
   const SL='#7C878E',D='#23272B',G='#9EA3A9',LIT='#FFE19A',J='#3E4348';
