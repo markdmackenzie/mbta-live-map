@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.55}
+:root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
@@ -44,7 +44,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 14</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 15</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="box chips" id="chips"></div>
 </header>
@@ -472,7 +472,7 @@ function initMap(){
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,maxBounds:b.pad(.05),maxBoundsViscosity:1,attributionControl:true});
   L.control.zoom({position:'bottomright'}).addTo(map);
   const T='&middot; '+S.credit;
-  // light gray Esri basemap at 55%
+  // light gray Esri basemap at 45%
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,bounds:b,attribution:'Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors '+T}).addTo(map);
   map.fitBounds(b,{padding:[8,8]});
   map.setMinZoom(map.getZoom());
@@ -664,7 +664,7 @@ function draw(now){
 // other dots; trains may pass under a name (names draw on top with a white halo). Subway names always show.
 const LABEL_DIRS=[0,Math.PI,-Math.PI/4,Math.PI/4,-3*Math.PI/4,3*Math.PI/4,-Math.PI/2,Math.PI/2]; // E, W, NE, SE, NW, SW, N, S
 function drawLabels(z,G,bundled){
-  const fs=z<12?8:z<13?9:10; // a touch smaller when zoomed out so every name fits
+  const fs=z<12?7:z<13?8:9; // a touch smaller when zoomed out so every name fits
   ctx.font=`300 ${fs+.5}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
   const vis=stations.filter(s=>s.fams.some(f=>shown.has(f))&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
@@ -690,7 +690,7 @@ function drawLabels(z,G,bundled){
     if(!best||(best.n&&s.bus))continue;
     boxes.push([...best.b,null]);
     ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=s.bus?'#A3A3A3':'#7A7A7A';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
