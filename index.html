@@ -475,7 +475,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=34; // shown on the status line while builds are being checked
+const BUILD=35; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -789,6 +789,17 @@ document.documentElement.style.setProperty('--map',LOOK.map); // map strength (4
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S&&b.dataset.s!==S.id)activate(b.dataset.s)});
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+// Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Fetch a fresh copy,
+// and if its build is newer, reload from a new address (?v=N) that the cache has never seen.
+async function checkBuild(){
+  try{
+    const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const n=+((await r.text()).match(/const BUILD=(\d+)/)||[])[1],u=new URL(location.href);
+    if(n>BUILD&&+u.searchParams.get('v')!==n){u.searchParams.set('v',n);location.replace(u)} // once per build, so never a loop
+  }catch(e){} // offline: try again later
+}
+checkBuild();setInterval(()=>{if(!document.hidden)checkBuild()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBuild()});
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(SYSTEMS[id]&&id!==S?.id)activate(id)});
 
 // switch systems: tear down the current map and load the other one
