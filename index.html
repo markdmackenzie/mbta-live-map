@@ -572,7 +572,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=57; // shown on the status line while builds are being checked
+const BUILD=58; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -1338,7 +1338,7 @@ function stationMatches(q){
     const e=found.get(s.name)||found.set(s.name,{name:s.name,ids:[],w:s.w,fams:new Set()}).get(s.name);
     e.ids.push(...s.ids);s.fams.forEach(f=>e.fams.add(f));
   }
-  const first=e=>e.name.toLowerCase().startsWith(words[0])?0:1;
+  const full=q.trim().toLowerCase(),first=e=>{const n=e.name.toLowerCase();return n===full?0:n.startsWith(full)?1:n.startsWith(words[0])?2:3}; // exact name first
   return [...found.values()].sort((a,b)=>first(a)-first(b)||a.name.localeCompare(b.name)).slice(0,12);
 }
 function findRender(){
