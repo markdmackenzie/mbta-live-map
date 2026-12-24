@@ -28,7 +28,12 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .seg{display:flex;padding:4px;gap:4px}
 .seg button{border:0;background:transparent;color:var(--mute);font:600 14px "Inter Tight",system-ui,sans-serif;border-radius:8px;padding:0 14px;min-height:36px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.filt{position:relative}
+#filtBtn{font:600 14px "Inter Tight",system-ui,sans-serif;color:var(--ink);padding:0 16px;min-height:44px;cursor:pointer}
+#filtBtn b{font-weight:400;color:var(--mute)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:7px}
+#chips{position:fixed;left:12px;width:max-content;max-width:min(380px,calc(100vw - 24px))} /* top set on open, just under the button */
+#chips[hidden]{display:none}
 .chip{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:600;border-radius:999px;padding:6px 12px 6px 8px;min-height:36px;cursor:pointer}
 .chip i{width:14px;height:4px;border-radius:2px;background:var(--c);flex:none}
 .chip b{font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -44,9 +49,9 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 15</div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 16</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
-  <div class="box chips" id="chips"></div>
+  <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
 <div class="box" id="msg">Loading…</div>
 
@@ -695,7 +700,9 @@ function drawLabels(z,G,bundled){
 }
 
 // UI
+function filtLabel(){const n=FAM.filter(f=>shown.has(f.id)).length;$('filtBtn').innerHTML=n===FAM.length?'Filters':`Filters <b>${n} of ${FAM.length}</b>`}
 function renderChips(){
+  filtLabel();
   const n={};for(const v of vehicles.values())if(!v.gone&&famOf[v.route]){const f=famOf[v.route].id;n[f]=(n[f]||0)+1}
   $('chips').innerHTML=FAM.map(f=>`<button class="chip" type="button" data-f="${f.id}" aria-pressed="${shown.has(f.id)}" style="--c:${f.c}"><i></i>${f.name} <b>${n[f.id]||0}</b></button>`).join('');
 }
@@ -705,6 +712,10 @@ function tickStatus(){
   $('statusText').textContent=`${n} ${S.offsets?'trains (estimated)':'vehicles live'} · updated ${Math.round((performance.now()-lastPoll)/1000)} s ago`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);store.set(S.hiddenStore,JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))));renderChips();tickStatus()});
+const setFilt=open=>{if(open)$('chips').style.top=($('filtBtn').getBoundingClientRect().bottom+6)+'px';$('chips').hidden=!open;$('filtBtn').setAttribute('aria-expanded',open)};
+$('filtBtn').addEventListener('click',e=>{e.stopPropagation();setFilt($('chips').hidden)});
+document.addEventListener('click',e=>{if(!e.composedPath().some(n=>n.classList?.contains('filt')))setFilt(false)}); // path survives the chips re-rendering
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setFilt(false)});
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S&&b.dataset.s!==S.id)activate(b.dataset.s)});
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
