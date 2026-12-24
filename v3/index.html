@@ -22,6 +22,7 @@ header>*{pointer-events:auto}
 .title{padding:9px 14px}
 h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
 #status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px}
+#build{font-size:11px;color:var(--mute);margin-top:2px;font-variant-numeric:tabular-nums}
 #dot{width:8px;height:8px;border-radius:50%;background:#8a8f96;flex:none}
 #dot.ok{background:#22b35e}#dot.err{background:#e0452c}
 .seg{display:flex;padding:4px;gap:4px}
@@ -58,7 +59,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
+  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div><div id="build">Build 12</div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="box chips" id="chips"></div>
 </header>
