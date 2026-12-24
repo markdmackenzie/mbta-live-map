@@ -542,7 +542,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=53; // shown on the status line while builds are being checked
+const BUILD=54; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -760,7 +760,7 @@ function draw(now){
   }
   ctx.globalAlpha=1;
   if(focus?.pats){ // a tapped line: every service through that spot, end to end
-    const f=famOf[focus.route];ctx.strokeStyle=f.id==='Silver'?'#4A6580':f.c;ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;
+    const f=lookOf(focus.route);ctx.strokeStyle=f.id==='Silver'?'#4A6580':f.c;ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;
     for(const p of focus.pats){ctx.beginPath();p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke()}
   }
   if(focus?.pat){ // the chosen trip, origin to destination; the part already travelled is muted
@@ -772,7 +772,7 @@ function draw(now){
     stroke([...P.w.slice(0,k),[q.wx,q.wy]],muted(col)); // behind the car
     stroke([[q.wx,q.wy],...P.w.slice(k)],col);          // ahead
   }
-  if(focus?.pat&&lookOf(focus.route)===BUS&&z>=13)for(const id of focus.stopIds){const w=stopInfo[id]?.w;if(!w)continue;
+  if(focus&&lookOf(focus.route)===BUS&&focus.stopIds&&z>=13)for(const id of focus.stopIds){const w=stopInfo[id]?.w;if(!w)continue;
     ctx.beginPath();ctx.arc(tx(w),ty(w),2.6,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle=BUS.dark;ctx.stroke()}
   // stops
   const sr=Math.max(1.8,lw*.38);
@@ -953,19 +953,34 @@ function renderTrip(){
 }
 // Tapping a line: the nearest line under the finger, then every service of that colour sharing the track at that spot.
 // Green branches count separately, and so do the Red Line's Ashmont and Braintree services.
-function lineAt({x,y}){
+function pxToPath(p,{x,y}){ // screen distance from a point to a drawn line
+  let d=1e9,X0=tx(p.w[0]),Y0=ty(p.w[0]);
+  for(let i=1;i<p.w.length;i++){
+    const X=tx(p.w[i]),Y=ty(p.w[i]),dx=X-X0,dy=Y-Y0,l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,((x-X0)*dx+(y-Y0)*dy)/l2)):0;
+    d=Math.min(d,Math.hypot(X0+t*dx-x,Y0+t*dy-y));
+    X0=X;Y0=Y;
+  }
+  return d;
+}
+function lineAt(pt){
   let best=null,bd=14; // px
   for(const p of patterns){
     if(!shown.has(p.fam.id))continue;
-    let X0=tx(p.w[0]),Y0=ty(p.w[0]);
-    for(let i=1;i<p.w.length;i++){
-      const X=tx(p.w[i]),Y=ty(p.w[i]),dx=X-X0,dy=Y-Y0,l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,((x-X0)*dx+(y-Y0)*dy)/l2)):0;
-      const d=Math.hypot(X0+t*dx-x,Y0+t*dy-y);
-      if(d<bd){bd=d;best=p}
-      X0=X;Y0=Y;
-    }
+    const d=pxToPath(p,pt);if(d<bd){bd=d;best=p}
   }
   return best;
+}
+// Bus routes are only on the map while one is selected, so the only bus line that can be tapped is that one
+function busLineAt(pt){
+  if(!focus||lookOf(focus.route)!==BUS)return false;
+  const p=focus.pats?focus.pats[0]:focus.pat;
+  return !!p&&pxToPath(p,pt)<14;
+}
+function selectBusLine(){ // same line, now with every bus on the route at full strength and no panel
+  if(focus.pats)return;
+  const {route,pat,stopIds,pids}=focus;
+  closeTrip();
+  focus={route,pats:[pat],routes:new Set([route]),stopIds,pids};
 }
 const redBranch=ids=>{const n=ids.map(i=>stopInfo[i]?.name);return n.includes('Braintree')?'Braintree':n.includes('Ashmont')?'Ashmont':null};
 function onLine(v){
@@ -995,11 +1010,12 @@ function carAt({x,y}){
 }
 // mouse: a pointing hand over a car. Checked every frame too, since cars move under a resting mouse.
 let mouseAt=null;
-function hoverCursor(){const c=map.getContainer(),want=mouseAt&&(carAt(mouseAt)||lineAt(mouseAt))?'pointer':'';if(c.style.cursor!==want)c.style.cursor=want}
+function hoverCursor(){const c=map.getContainer(),want=mouseAt&&(carAt(mouseAt)||busLineAt(mouseAt)||lineAt(mouseAt))?'pointer':'';if(c.style.cursor!==want)c.style.cursor=want}
 function tapMap(e){
   if(S!==MBTA)return;
   const best=carAt(e.containerPoint);
   if(best){if(best.id!==focus?.vid)selectCar(best);return}
+  if(busLineAt(e.containerPoint)){selectBusLine();return} // it's drawn on top, so it wins over lines underneath
   const line=lineAt(e.containerPoint);
   if(line)selectLine(line,e.containerPoint);else closeTrip();
 }

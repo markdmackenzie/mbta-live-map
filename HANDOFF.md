@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 53
+- **Latest build at handoff:** Build 54
 
 ## Repo layout
 
@@ -70,7 +70,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 Three independent toggles, bottom-left: Subway, Bus, Commuter Rail. Default is Subway only; the choice is remembered in `mbtaLayers`. The Silver Line shows as part of the subway whenever Subway is on, and as ordinary buses (no lines or stations) when only Bus is on (`lookOf`).
 
-- **Bus:** `ingestBuses`, `drawBus`. Vehicles carry `bus:true`, poll every 10 s only while on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the trip view. Next: tapping bus lines (needs a route picker where streets are shared).
+- **Bus:** `ingestBuses`, `drawBus`. Vehicles carry `bus:true`, poll every 10 s only while on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the trip view; tapping that highlighted route switches to line view for it (`busLineAt`, `selectBusLine`): all its buses, no panel. Not done: tapping a bus route when no bus is selected (routes aren't drawn then).
 - **Commuter Rail:** `MBTA.loadRail()` runs the first time the layer is turned on (routes of type 2, patterns with typicality 1-3 or canonical, simplified and de-duplicated per route and direction). Its trains join the normal vehicle poll, use the same markers in purple `#80276C`, and support trip and line views. Stations shared with the subway show the subway's dot while Subway is on (`stationOn`). Reset view still frames the subway.
 
 ### On-screen UI (Marco wants only this)
