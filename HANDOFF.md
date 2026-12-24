@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 31
+- **Latest build at handoff:** Build 41
 
 ## Repo layout
 
@@ -57,6 +57,10 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 | Max zoom | 17 | `initMap()` |
 
 `LOOK` values can be overridden from the address bar for experiments: `?tint=.5&lw=.7&shadow=1&base=esri&map=.6` (`base`: `voyager` default, `esri`, `osm`, `positron`, `positronNL`, `voyagerNL`).
+
+### Trip view (tap a car)
+
+`tapMap` → `selectCar`: draws that trip's shape (origin to destination), dims other lines and stations, shows only cars of the same route (Red: same branch, by stop overlap), and opens the `#trip` bottom sheet with stops ahead and predicted times (Boston time), refreshed every 10 s. Added trips with no `/trips` record fall back to the route's usual path. The map does not move on tap. Close button, Escape or a tap on empty map exits.
 
 ### On-screen UI (Marco wants only this)
 

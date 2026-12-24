@@ -53,6 +53,20 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .chip[aria-pressed=false]{opacity:.4}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3a8bfd;outline-offset:2px}
 a{color:#3a8bfd}
+#trip{position:fixed;left:12px;bottom:18px;width:min(360px,calc(100vw - 24px));padding:10px 14px 8px;z-index:1000;border-top:4px solid var(--c)}
+#trip[hidden]{display:none}
+.th{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#trip h2{font-size:16px;line-height:1.2;margin:0}
+#tripFrom{font-size:12px;color:var(--mute)}
+#tripClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:36px;margin:-4px -10px 0 0;cursor:pointer;flex:none}
+#trip ol{list-style:none;margin:0;padding:0;font-size:14px}
+#tripStops{max-height:140px;overflow-y:auto;margin-top:6px!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#trip li{display:flex;justify-content:space-between;gap:10px;line-height:28px}
+#trip li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trip li b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+#trip li small{font-weight:400;color:var(--mute);display:inline-block;width:3.2em;text-align:right}
+#tripEnd li{border-top:1px solid var(--line);font-weight:600}
+#tripNote{font-size:12px;color:var(--mute)}
 #msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;font-size:15px;text-align:center;max-width:calc(100% - 24px);z-index:1000}
 .leaflet-control-container .leaflet-control-attribution{font:7px/1.3 "Inter Tight",system-ui,sans-serif;padding:0 3px;margin:0;background:rgba(255,255,255,.55);color:#8a8f96}
 .leaflet-control-attribution a{color:#8a8f96}
@@ -68,6 +82,10 @@ a{color:#3a8bfd}
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
+<section class="box" id="trip" aria-label="Trip details" hidden>
+  <div class="th"><div><h2 id="tripTitle"></h2><div id="tripFrom"></div></div><button type="button" id="tripClose" aria-label="Close">&times;</button></div>
+  <ol id="tripStops"></ol><ol id="tripEnd"></ol><div id="tripNote"></div>
+</section>
 <div class="box" id="msg">Loading…</div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -196,20 +214,21 @@ const MBTA={
       if(!(fam.id==='Silver'?A.typicality===1:A.canonical))continue;
       const trip=inc['trip:'+p.relationships.representative_trip.data.id];if(!trip)continue;
       const sh=inc['shape:'+trip.relationships.shape?.data?.id];if(!sh)continue;
-      pats.push(makePattern(route,A.direction_id,decode(sh.attributes.polyline)));
+      pats.push(Object.assign(makePattern(route,A.direction_id,decode(sh.attributes.polyline)),{stopIds:(trip.relationships.stops?.data||[]).map(s=>s.id)}));
       for(const s of trip.relationships.stops?.data||[]){
         const so=inc['stop:'+s.id];if(!so)continue;
         const pid=so.relationships?.parent_station?.data?.id||so.id;
-        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0,fams:new Set()});
+        stopInfo[so.id]={pid,name:so.attributes.name};
+        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0,fams:new Set(),ids:new Set()});e.ids.add(pid);
         e.la+=so.attributes.latitude;e.lo+=so.attributes.longitude;e.n++;e.fams.add(fam.id);
       }
     }
     let sts=Object.values(st).map(e=>{
       const f=[...e.fams],la=e.la/e.n,lo=e.lo/e.n,[x,y]=proj(la,lo);
-      return {name:e.name,x,y,w:merc(la,lo),fams:f,bus:f.every(k=>k==='Silver'),xfer:new Set(f.map(k=>k==='Mattapan'?'Red':k)).size>1};
+      return {name:e.name,ids:[...e.ids],x,y,w:merc(la,lo),fams:f,bus:f.every(k=>k==='Silver'),xfer:new Set(f.map(k=>k==='Mattapan'?'Red':k)).size>1};
     });
     // collapse stations that share a name and sit close together (e.g. separate platforms)
-    const merged=[];for(const s of sts){const m=merged.find(o=>o.name===s.name&&Math.hypot(o.x-s.x,o.y-s.y)<250);if(m){m.fams=[...new Set([...m.fams,...s.fams])];m.bus=m.bus&&s.bus}else merged.push(s)}
+    const merged=[];for(const s of sts){const m=merged.find(o=>o.name===s.name&&Math.hypot(o.x-s.x,o.y-s.y)<250);if(m){m.ids.push(...s.ids);m.fams=[...new Set([...m.fams,...s.fams])];m.bus=m.bus&&s.bus}else merged.push(s)}
     merged.sort((a,b)=>(b.xfer-a.xfer)||(a.bus-b.bus));
     patterns=pats;stations=merged;finishStatic();
   },
@@ -250,7 +269,7 @@ const MBTA={
       if(Math.hypot(x-ref.x,y-ref.y)>15){ref={x,y};movedAt=now}
       moved=movedAt>0&&now-movedAt<9000;
       const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<150);
-      const info={id:d.id,route,ref,movedAt,badSince:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
+      const info={id:d.id,route,dir:A.direction_id,trip:d.relationships.trip?.data?.id,stop:d.relationships.stop?.data?.id,ref,movedAt,badSince:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
       if(!old){
         const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
         vehicles.set(d.id,{...info,anim,born:now,changed:now,gone:0});continue;
@@ -478,7 +497,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=40; // shown on the status line while builds are being checked
+const BUILD=41; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -536,6 +555,7 @@ function initMap(){
     L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);map.setView(home.c,home.z)});
     return bar}});
   new Reset().addTo(map);
+  map.on('click',tapMap);
   window.transitMap=map;
 }
 function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px')}
@@ -635,13 +655,14 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
   return null;
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
-function drawCar(fam,stopped,X,Y,ang,lw,z){
+function drawCar(fam,stopped,X,Y,ang,lw,z,ring){
   const l=stepFor(z),e=sprite(fam,l,stopped);if(!e)return false;
   const d=lw/2+e.vis/2+1.5+l*.25,left=Math.cos(ang)<0;
   const px=X-Math.sin(ang)*d,py=Y+Math.cos(ang)*d,rot=left?ang+Math.PI:ang;
   const put=(cv,oy)=>{ctx.save();ctx.translate(px,py+oy);ctx.rotate(rot);if(left)ctx.scale(-1,1);ctx.drawImage(cv,-e.w/2,-e.h/2,e.w,e.h);ctx.restore()};
+  if(ring){ctx.beginPath();ctx.arc(px,py,Math.max(11,e.w*.3),0,7);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=fam.dark;ctx.stroke()}
   if(LOOK.shadow&&e.sh)put(e.sh,LOOK.shadow); // same direction for every car, whichever way it faces
-  put(e.cv,0);return true;
+  put(e.cv,0);return [px,py];
 }
 
 // drawing
@@ -681,6 +702,7 @@ function draw(now){
   const z=camera(),G=glyph(z);G.lw*=LOOK.lw;const {lw}=G,bundled=!!S.offsets;
   // lines
   ctx.lineCap='round';ctx.lineJoin='round';
+  if(focus)ctx.globalAlpha=.18; // trip view: everything else steps back
   for(const p of patterns){
     if(!shown.has(p.fam.id))continue;
     ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'?lw*.7:p.route==='Mattapan'?lw*.75:lw;
@@ -689,12 +711,18 @@ function draw(now){
     else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));
     ctx.stroke();
   }
+  ctx.globalAlpha=1;
+  if(focus?.pat){ // the chosen trip, origin to destination
+    const f=famOf[focus.route];ctx.strokeStyle=f.id==='Silver'?'#4A6580':f.c;ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;
+    ctx.beginPath();focus.pat.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke();
+  }
   // stops
   const sr=Math.max(1.8,lw*.38);
   for(const s of stations){
     if(!s.fams.some(f=>shown.has(f)))continue;
     if(s.bus&&z<13)continue;
     const X=tx(s.w),Y=ty(s.w);s.sx=X;s.sy=Y;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
+    ctx.globalAlpha=onTrip(s)?1:.2;
     // zoomed out: a plain white dot that fits inside the line; zoomed in: the outlined station marker
     if(z<DETAIL_Z){
       const r=Math.max(s.xfer?1.7:1.4,bundled&&s.n>1?(s.n-1)*lw/2+lw*.3:lw*(s.xfer?.38:.3));s.r=r;
@@ -704,13 +732,18 @@ function draw(now){
       ctx.beginPath();ctx.arc(X,Y,r,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=s.xfer?1.6:1;ctx.strokeStyle='#2a2d31';ctx.stroke();
     }
   }
+  ctx.globalAlpha=1;
   drawLabels(z,G,bundled); // names first, so trains run over them
   // cars: half arrows on the right-hand side of travel
   const {L:Ln,w,hl}=G;
-  for(const v of vehicles.values()){
+  const cars=[...vehicles.values()];if(focus)cars.sort((a,b)=>(a.id===focus.vid)-(b.id===focus.vid)); // chosen car on top
+  for(const v of cars){
+    v.hit=null;
     const fam=famOf[v.route];if(!fam||!shown.has(fam.id))continue;
     let alpha=Math.min(1,(now-v.born)/600);
     if(v.gone){alpha*=1-(now-v.gone)/1500;if(alpha<=0){vehicles.delete(v.id);continue}}
+    const chosen=focus&&v.id===focus.vid;
+    if(focus&&!chosen){if(!alongside(v))continue;alpha*=.5} // only cars on the same service, faded
     const p=curPos(v,now);let X=tx([p.wx,p.wy]),Y=ty([p.wx,p.wy]);
     // heading follows the track like a real car on two trucks: the line between a point half a car-length
     // behind and half a car-length ahead, so a bend turns the car gradually instead of snapping at the corner
@@ -723,7 +756,8 @@ function draw(now){
     const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
     const atStop=v.stopped&&!gliding;
     ctx.globalAlpha=Math.max(0,alpha);
-    if(S.cars&&drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z)){ctx.globalAlpha=1;continue}
+    if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z,chosen))){ctx.globalAlpha=1;continue}
+    v.hit=[X,Y];
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
     ctx.save();ctx.translate(X,Y);ctx.rotate(ang);
     ctx.beginPath();ctx.moveTo(-h,-a);ctx.lineTo(h,-a);ctx.lineTo(h-hl*sc,a+w*sc);ctx.lineTo(h-hl*sc,a);ctx.lineTo(-h,a);ctx.closePath();
@@ -740,7 +774,7 @@ const NAMES_Z=12.5,DETAIL_Z=14; // station names appear from NAMES_Z; outlined s
 function drawLabels(z,G,bundled){
   const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
   ctx.font=`300 ${fs+.5}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
-  const vis=stations.filter(s=>s.fams.some(f=>shown.has(f))&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
+  const vis=stations.filter(s=>onTrip(s)&&s.fams.some(f=>shown.has(f))&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
   const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
   for(const s of vis){
@@ -768,6 +802,100 @@ function drawLabels(z,G,bundled){
   }
 }
 
+/* ================= trip view ================= */
+// Tap a car: its trip is highlighted from origin to destination, the rest dims, and a panel lists the stops ahead.
+const stopInfo={},tripCache=new Map(); // platform id -> {pid,name}; trip id -> {stopIds,pat,headsign}, or null if the feed has none
+let focus=null;
+const pidsOf=ids=>new Set(ids.map(i=>stopInfo[i]?.pid||i));
+const onTrip=s=>!focus||s.ids?.some(i=>focus.pids.has(i));
+function alongside(v){
+  if(v.route!==focus.route)return false;
+  if(v.route!=='Red')return true;
+  // the Red Line splits into two branches under one route id: compare the stops
+  const t=tripCache.get(v.trip);
+  if(t){const a=pidsOf(t.stopIds);let n=0;for(const x of a)if(focus.pids.has(x))n++;return n/Math.min(a.size,focus.pids.size)>=.85}
+  const p=curPos(v,performance.now());if(!focus.pat||!p.pat)return false;
+  const q=at(p.pat,p.s);return nearest(focus.pat,q.x,q.y).d<80;
+}
+async function fetchTrips(ids){
+  const need=[...new Set(ids)].filter(i=>i&&!tripCache.has(i));
+  for(let k=0;k<need.length;k+=40){
+    const part=need.slice(k,k+40),r=await MBTA.get('/trips?filter[id]='+part.join(',')+'&include=stops,shape');
+    const inc={};(r.included||[]).forEach(o=>inc[o.type+':'+o.id]=o);
+    for(const t of r.data){
+      const stopIds=(t.relationships.stops?.data||[]).map(x=>x.id),sh=inc['shape:'+t.relationships.shape?.data?.id];
+      for(const id of stopIds){const o=inc['stop:'+id];if(o)stopInfo[id]={pid:o.relationships?.parent_station?.data?.id||id,name:o.attributes.name}}
+      if(stopIds.length&&sh)tripCache.set(t.id,{stopIds,headsign:t.attributes.headsign,pat:makePattern(t.relationships.route.data.id,t.attributes.direction_id,decode(sh.attributes.polyline))});
+    }
+    for(const i of part)if(!tripCache.has(i))tripCache.set(i,null); // added trips have no record: fall back to the route's usual path
+  }
+}
+function setPath(v){
+  const t=tripCache.get(v.trip)||null;
+  const base=t||{stopIds:(patterns.find(p=>p===v.anim.pat)||patterns.find(p=>p.route===v.route&&p.dir===v.dir)||patterns.find(p=>p.route===v.route))?.stopIds||[]};
+  const pat=t?t.pat:(v.anim.pat||patterns.find(p=>p.route===v.route&&p.dir===v.dir));
+  Object.assign(focus,{trip:v.trip,stopIds:base.stopIds,pat,pids:pidsOf(base.stopIds),headsign:t?.headsign,preds:new Map()});
+}
+function selectCar(v){
+  closeTrip();
+  const f=focus={vid:v.id,route:v.route,loading:true};setPath(v);renderTrip();
+  f.timer=setInterval(()=>{if(!document.hidden)refreshTrip(f)},10000);
+  refreshTrip(f);
+}
+function closeTrip(){if(focus)clearInterval(focus.timer);focus=null;$('trip').hidden=true}
+async function refreshTrip(f){
+  const v=vehicles.get(f.vid);if(f!==focus)return;
+  if(!v||v.gone){renderTrip();return}
+  try{
+    await fetchTrips([v.trip]);if(f!==focus)return;
+    if(v.trip!==f.trip||!f.ready){setPath(v);f.ready=true} // first answer, or the car started a new trip
+    if(v.route==='Red')await fetchTrips([...vehicles.values()].filter(o=>o.route==='Red').map(o=>o.trip));
+    const r=v.trip?await MBTA.get('/predictions?filter[trip]='+v.trip+'&include=stop'):{data:[]};
+    if(f!==focus||v.trip!==f.trip)return;
+    for(const o of r.included||[])if(o.type==='stop')stopInfo[o.id]={pid:o.relationships?.parent_station?.data?.id||o.id,name:o.attributes.name};
+    const m=new Map();
+    for(const d of r.data){
+      const a=d.attributes,id=d.relationships.stop?.data?.id,when=a.arrival_time||a.departure_time;
+      const e={t:when?Date.parse(when):null,skip:/SKIPPED|CANCELLED/.test(a.schedule_relationship||'')};
+      m.set(id,e);const pid=stopInfo[id]?.pid;if(pid&&!m.has(pid))m.set(pid,e);
+    }
+    f.preds=m;f.failed=false;
+  }catch(e){f.failed=true}
+  f.loading=false;if(f===focus)renderTrip();
+}
+const SL={741:'SL1',742:'SL2',743:'SL3',751:'SL4',749:'SL5',746:'Waterfront'};
+const lineName=r=>SL[r]?'Silver Line '+SL[r]:r.startsWith('Green-')?'Green Line '+r.slice(6):r==='Mattapan'?'Mattapan Line':r+' Line';
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function renderTrip(){
+  const f=focus;if(!f)return;
+  const v=vehicles.get(f.vid),ids=f.stopIds,nm=id=>stopInfo[id]?.name||'';
+  const fam=famOf[f.route];$('trip').hidden=false;$('trip').style.setProperty('--c',fam.id==='Silver'?'#4A6580':fam.c);
+  $('tripTitle').textContent=lineName(f.route)+' to '+(f.headsign||nm(ids[ids.length-1]));
+  $('tripFrom').textContent=ids.length?'From '+nm(ids[0]):'';
+  const list=$('tripStops'),end=$('tripEnd'),keep=list.scrollTop;
+  if(!v||v.gone){list.innerHTML='<li>This vehicle is no longer reporting.</li>';end.innerHTML='';return}
+  // start at the stop the car is at or heading to; failing that, the first one with a prediction
+  const here=stopInfo[v.stop]?.pid||v.stop;let i=ids.findIndex(id=>(stopInfo[id]?.pid||id)===here);
+  if(i<0)i=Math.max(0,ids.findIndex(id=>f.preds.has(id)||f.preds.has(stopInfo[id]?.pid)));
+  const row=id=>{
+    const p=f.preds.get(id)||f.preds.get(stopInfo[id]?.pid);let t='&ndash;';
+    if(p?.skip)t='Skipped';
+    else if(p?.t){const min=Math.round((p.t-Date.now())/60000);
+      t=(min<1?'Now':min+' min')+' <small>'+new Date(p.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'}).replace(/ [AP]M/,'')+'</small>'}
+    return '<li><span>'+esc(nm(id))+'</span><b>'+t+'</b></li>';
+  };
+  const ahead=ids.slice(i);
+  list.innerHTML=ahead.slice(0,-1).map(row).join('');list.scrollTop=keep;
+  end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>'+(f.loading?'Loading stops&hellip;':'No stop information for this trip.')+'</li>';
+  $('tripNote').textContent=f.failed?'Can\u2019t reach the MBTA; retrying.':'';
+}
+function tapMap(e){
+  if(S!==MBTA)return;
+  const {x,y}=e.containerPoint;let best=null,bd=24; // finger-sized target; the nearest car wins
+  for(const v of vehicles.values()){if(!v.hit||v.gone)continue;const d=Math.hypot(v.hit[0]-x,v.hit[1]-y);if(d<bd){bd=d;best=v}}
+  if(!best)closeTrip();else if(best.id!==focus?.vid)selectCar(best);
+}
+
 // UI
 function filtLabel(){const n=FAM.filter(f=>shown.has(f.id)).length;$('filtBtn').innerHTML=n===FAM.length?'Filters':`Filters <b>${n} of ${FAM.length}</b>`}
 function renderChips(){
@@ -793,6 +921,8 @@ document.documentElement.style.setProperty('--map',LOOK.map); // map strength (4
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S&&b.dataset.s!==S.id)activate(b.dataset.s)});
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+$('tripClose').onclick=closeTrip;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTrip()});
 // Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Fetch a fresh copy,
 // and if its build is newer, reload from a new address (?v=N) that the cache has never seen.
 async function checkBuild(){
