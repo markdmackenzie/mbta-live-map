@@ -242,10 +242,10 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let obaGate=Promise.resolve();
 async function oba(path){
   for(let tries=0;;tries++){
-    const turn=obaGate;obaGate=turn.then(()=>sleep(OBA_KEY==='TEST'?600:100));await turn; // requests leave one at a time
-    const r=await fetch(OBA+path+(path.includes('?')?'&':'?')+'key='+OBA_KEY);
-    let j=null;if(r.ok)j=await r.json();
-    const code=j?j.code:r.status;
+    const turn=obaGate;obaGate=turn.then(()=>sleep(OBA_KEY==='TEST'?1100:100));await turn; // requests leave one at a time
+    let r=null;try{r=await fetch(OBA+path+(path.includes('?')?'&':'?')+'key='+OBA_KEY)}catch(e){} // a throttled reply can arrive unreadable
+    let j=null;if(r?.ok)j=await r.json();
+    const code=j?j.code:r?r.status:429;
     if(code===429){if(tries>=5)throw new Error('rate');await sleep(1500+tries*1000);continue}
     if(code!==200||!j?.data)throw new Error('HTTP '+code);
     return j.data;
@@ -767,6 +767,7 @@ function draw(now){
   for(const s of stations){
     if(!stationOn(s))continue;
     if(s.bus&&z<13)continue;
+    if(z<11){s.sx=tx(s.w);s.sy=ty(s.w);s.r=2;continue} // dots this close together would break up the line
     const X=tx(s.w),Y=ty(s.w);s.sx=X;s.sy=Y;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
     ctx.globalAlpha=onTrip(s)?1:.2;
     // zoomed out: a plain white dot that fits inside the line; zoomed in: the outlined station marker
