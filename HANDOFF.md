@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 65
+- **Latest build at handoff:** Build 67 (preview; live is 65)
 
 ## Repo layout
 
@@ -94,6 +94,7 @@ Push to the `preview` branch (GitHub Pages only deploys `main`) and view https:/
 
 - **Title module** (top-left): "MBTA Service Map", then the Subway / Bus / Commuter Rail toggles, then "Build N · N vehicles · updated N seconds ago" (only the last part changes length). No status dot.
 - **One vertical stack under it:** search, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
+- **Never cover the tapped thing:** when a panel opens over the tapped car or stop, `uncover` slides the map up (stops: `showStop`; cars: `showCar`).
 - **Focused name:** the station or stop whose arrivals are showing is one point larger and black (`hasFocus`), at any zoom.
 - **Arrivals / trip panel:** bottom right; on phones it fills the width right of the stack.
 - **Brightness** (`setStrength`, 0 to 1): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Not saved between loads. Default is `LOOK.map * .7`.
@@ -120,3 +121,11 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 - Cars on near-north–south track flip left/right when their heading crosses vertical (softening not yet done; mention only if it comes up).
 - Zoomed all the way out on a phone, the minimum zoom may start at marker step 2 or 3.
 - UI cleanup is ongoing; Marco leads it. Don't add features or UI he hasn't asked for.
+
+## Seattle proof of concept (`seattle.html`, preview branch only)
+
+- A separate page copied from `index.html` with its own `BUILD` (currently 1). `index.html` is unchanged by it. Edit `seattle.html` directly.
+- Data: OneBusAway Puget Sound REST API. `SEA.get()` takes the same request paths as the MBTA object and returns the same JSON shapes, so the UI code is unchanged.
+- Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the automated reply said up to 20 days. When it arrives, swap the constant.
+- Lines: 1 Line and 2 Line, drawn side by side on shared track. Buses: King County Metro, Sound Transit and the streetcars, refreshed every 30 s (King County Metro's vehicle feed alone is about 1.7 MB per refresh). No commuter rail (Sounder), T Line, Community Transit or Pierce Transit.
+- Build 67 (`index.html`, preview): `fitHome()` skips framing beside the title panel when there is no room, as `seattle.html` does. Before this, screens about 382 px wide or narrower could open fully zoomed in.
