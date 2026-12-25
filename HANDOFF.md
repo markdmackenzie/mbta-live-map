@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 60
+- **Latest build at handoff:** Build 61
 
 ## Repo layout
 
@@ -90,10 +90,11 @@ Push to the `preview` branch (GitHub Pages only deploys `main`) and view https:/
 - Search (beside the magnifier) covers subway and commuter rail stations as well as bus lines (`showStation`).
 - Top-right map strength buttons (`setStrength`, 0.15 to 1), kept in `sessionStorage` only. Station names darken from zoom 15.5.
 
-### On-screen UI (Marco wants only this; Build 60)
+### On-screen UI (Marco wants only this; Build 61)
 
 - **Title module** (top-left): "MBTA Service Map", then the Subway / Bus / Commuter Rail toggles, then "Build N · N vehicles · updated N seconds ago" (only the last part changes length). No status dot.
-- **One vertical stack under it:** zoom (+, slider, −), brightness (+, slider, −), reset (view and brightness), search. Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
+- **One vertical stack under it:** search, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
+- **Arrivals / trip panel:** bottom right; on phones it fills the width right of the stack.
 - **Brightness** (`setStrength`, 0 to 1, `sessionStorage`): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Default is `LOOK.map * .7`.
 - **Credits:** bottom-right.
 - Hidden: Boston/Bay Area switch, Filters.

@@ -53,7 +53,7 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .chip[aria-pressed=false]{opacity:.4}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #3a8bfd;outline-offset:2px}
 a{color:#3a8bfd}
-#trip{position:fixed;left:12px;bottom:18px;width:min(360px,calc(100vw - 24px));padding:10px 14px 8px;z-index:1000;border-top:4px solid var(--c)}
+#trip{position:fixed;right:12px;bottom:18px;width:min(360px,calc(100vw - 24px));padding:10px 14px 8px;z-index:1000;border-top:4px solid var(--c)}
 #trip[hidden]{display:none}
 .th{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 #trip h2{font-size:16px;line-height:1.2;margin:0}
@@ -80,7 +80,7 @@ a{color:#3a8bfd}
 .track::before{content:"";position:absolute;left:18.5px;top:7px;bottom:7px;width:3px;border-radius:2px;background:#c9cbc8}
 .track i{position:absolute;left:11px;width:18px;height:14px;margin-top:-7px;border-radius:4px;background:#fff;border:1px solid #8a8f96;box-shadow:0 1px 3px #0002;top:calc(7px + (1 - var(--v,0)) * (100% - 14px))}
 @media(max-height:520px){.track{display:none}} /* short screens keep just the buttons */
-@media(max-width:599px){body:has(#trip:not([hidden])) .track{display:none}} /* on phones the sliders fold away so the panel does not cover reset and search */
+@media(max-width:599px){#trip{left:60px;right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
 #trip.board #tripStops{max-height:min(46vh,330px)}
 #trip.board #tripEnd{display:none}
 #trip li.dirh{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;line-height:18px;border-bottom:1px solid var(--line);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -92,6 +92,7 @@ a{color:#3a8bfd}
 #trip .cols p small{font-size:13px;color:var(--mute)}
 #trip .cols p em.in{display:inline;margin-left:4px}
 #trip .cols p em{display:block;font-style:normal;font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:420px){#trip.board #tripStops{scrollbar-gutter:auto} #trip li.cols{gap:8px} #trip .cols p strong{min-width:3.15em} #trip .cols p small{font-size:12px} #trip .cols p em.in{margin-left:2px;font-size:10px}} /* narrow panel: keep "sched" from being cut off */
 #find{position:fixed;left:60px;top:var(--hdr,76px);width:min(340px,calc(100vw - 72px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
 #find[hidden]{display:none}
 .fh{display:flex;gap:4px;align-items:center}
@@ -583,7 +584,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=60; // shown on the status line while builds are being checked
+const BUILD=61; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -658,20 +659,20 @@ function initMap(){
     el.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();nudge(-Math.max(-1,Math.min(1,e.deltaY/100)))},{passive:false}); // proportional, so a trackpad does not race
     el.mark=mark;mark();return el;
   };
+  control(()=>{const bar=L.DomUtil.create('div','leaflet-bar');
+    findBtn=button(bar,'Search stations and bus lines',icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20'),openFind);
+    return bar});
   const Z0=map.getMinZoom(),Z1=map.getMaxZoom();
   control(()=>{const el=stepper({names:['Zoom in','Zoom out','Zoom level'],icons:[icon('M5 12H19M12 5V19'),icon('M5 12H19')],
     get:()=>(map.getZoom()-Z0)/(Z1-Z0),set:v=>map.setZoom(Math.round((Z0+v*(Z1-Z0))*4)/4,{animate:false}),step:.5/(Z1-Z0)});
     map.on('zoom zoomend',el.mark);return el});
   let brightness;
-  const shade='<path d="M9 7a5 5 0 0 1 0 10Z" fill="currentColor"/>',sun=sign=>icon('M9 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z'+sign,'1 0 24 24').replace('<path',shade+'<path');
-  control(()=>brightness=stepper({names:['Show more map detail','Fade the map','Map brightness'],icons:[sun('M19 4v6M16 7h6'),sun('M16 17h6')],
+  const circle=fill=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="${fill}" stroke="#111" stroke-width="1.6"/></svg>`;
+  control(()=>brightness=stepper({names:['Show more map detail','Fade the map','Map brightness'],icons:[circle('#8c8c8c'),circle('#fff')],
     get:()=>strength,set:setStrength,step:.07}));
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
     button(bar,'Reset view and brightness',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
       ()=>{map.setView(home.c,home.z);setStrength(DEFAULT_STRENGTH);brightness.mark()});
-    return bar});
-  control(()=>{const bar=L.DomUtil.create('div','leaflet-bar');
-    findBtn=button(bar,'Search stations and bus lines',icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20'),openFind);
     return bar});
   map.on('click',tapMap);
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
@@ -1345,8 +1346,7 @@ function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTime
 const closeFind=()=>{$('findQ').blur();$('find').hidden=true};
 async function openFind(){
   if(!$('find').hidden){closeFind();return}
-  const y=findBtn.getBoundingClientRect().top,top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr'))+10;
-  $('find').style.top=(innerWidth<600?top:Math.max(top,Math.min(y,innerHeight*.6-60)))+'px'; // level with the button if there's room
+  $('find').style.top=findBtn.getBoundingClientRect().top+'px'; // beside its button, right under the title panel
   $('find').hidden=false;$('findQ').value='';findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
   MBTA.loadRail().then(findRender).catch(()=>{}); // rail stations are searchable even with that layer off
   if(allRoutes)return;
