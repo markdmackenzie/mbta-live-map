@@ -476,7 +476,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={sea:SEA};
-const BUILD=1; // shown on the status line while builds are being checked
+const BUILD=2; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -633,6 +633,34 @@ function busMarker(fam,l,st){ // same 8 steps as the trains, about 10% shorter, 
   }
   return {g,L,h};
 }
+// Link light rail car, drawn after a photo of the real thing: white body, black windows, two dark articulation joints
+// around a short middle section, navy skirt with a teal wave. Both lines share the livery, so the roof edge carries the
+// line colour. No Sound Transit or Link logos. Same 236x62 box and body position as carSVG.
+const isLink=fam=>fam.id==='L1'||fam.id==='L2';
+function linkSVG(line,stopped){
+  const WHITE='#FAFBFC',NAVY='#0E3A6B',TEAL='#14918F',D='#1C2228',G='#B9BFC5',LIT='#FFE19A',J='#2B3036',EDGE='#59626B';
+  const body='M26 6H180Q190 7 196 26V46Q196 50 192 50H8Q4 50 4 46V26Q10 7 26 6Z';
+  let b=`<defs><clipPath id="c"><path d="${body}"/></clipPath></defs><path d="M34 6V1H66V6ZM92 6V2H108V6ZM134 6V1H172V6Z" fill="#4A5158"/><g clip-path="url(#c)"><rect x="0" y="4" width="200" height="48" fill="${WHITE}"/><rect x="0" y="4" width="200" height="8" fill="${line}"/>`;
+  // wave: a teal crest with navy under it
+  b+=`<path d="M0 34Q12 41 24 37T50 36T76 35T102 37T128 35T154 36T180 34T200 34V52H0Z" fill="${TEAL}"/><path d="M0 41Q14 47 28 43T56 42T84 41T112 43T140 41T168 42T200 40V52H0Z" fill="${NAVY}"/>`;
+  for(const [x,w] of [[23,11],[52,10],[93,14],[138,10],[166,11]])b+=`<rect x="${x}" y="16" width="${w}" height="15" rx="1.5" fill="${D}"/>`;
+  b+=`<path d="M9 27Q11 18 18 16V31H9Z" fill="${D}"/><path d="M182 16Q189 18 192 30H182Z" fill="${D}"/>`; // cab windows
+  for(const d of [36,64,122,150])b+=stopped?`<rect x="${d-2}" y="14" width="16" height="36" fill="${LIT}"/><path d="M${d-4} 14h4v36h-4zM${d+12} 14h4v36h-4z" fill="${G}" stroke="${EDGE}" stroke-width="1"/>`
+    :`<rect x="${d}" y="14" width="13" height="36" fill="none" stroke="${G}" stroke-width="2"/><path d="M${d+2} 17h3.5v17h-3.5zM${d+7.5} 17h3.5v17h-3.5z" fill="${D}"/>`;
+  b+=`<path d="M80 4h8v48h-8zM112 4h8v48h-8z" fill="${J}"/></g><path d="${body}" fill="none" stroke="${EDGE}" stroke-width="2.5"/><rect x="188" y="37" width="6" height="5" rx="1.5" fill="#FFF4C2" stroke="${EDGE}" stroke-width="1"/>`;
+  if(!stopped)b=`<g transform="translate(7 0) skewX(-8)">${b}</g><g stroke="#8A8F96" stroke-width="4" stroke-linecap="round"><path d="M-14 17H-2M-16 27H-2M-12 37H-2"/></g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 0 236 62" width="236" height="62"><path d="M24 50a8 8 0 0 0 16 0zM42 50a8 8 0 0 0 16 0zM92 50a8 8 0 0 0 16 0zM142 50a8 8 0 0 0 16 0zM160 50a8 8 0 0 0 16 0z" fill="#1d1f22"/>${b}</svg>`;
+}
+function linkSmall(fam,L,h,st){ // the same livery reduced for marker steps 5 and 6
+  const x=f=>-L/2+L*f,y=f=>-h/2+h*f,r=h*.45;
+  const body=`M${x(0)+r} ${y(0)}H${L/2-r}Q${L/2} ${y(0)} ${L/2} ${y(.55)}V${y(1)}H${x(0)}V${y(.55)}Q${x(0)} ${y(0)} ${x(0)+r} ${y(0)}Z`;
+  let g=`<path d="${body}" fill="#FAFBFC"/><rect x="${x(.06)}" y="${y(0)}" width="${L*.88}" height="${h*.2}" fill="${fam.c}"/><rect x="${x(0)}" y="${y(.66)}" width="${L}" height="${h*.12}" fill="#14918F"/><rect x="${x(0)}" y="${y(.76)}" width="${L}" height="${h*.24}" fill="#0E3A6B"/>`;
+  for(const [a,w] of [[.1,.26],[.46,.08],[.64,.26]])g+=`<rect x="${x(a)}" y="${y(.3)}" width="${L*w}" height="${h*.3}" fill="#1C2228"/>`;
+  for(const a of [.39,.58])g+=`<rect x="${x(a)}" y="${y(0)}" width="${L*.035}" height="${h}" fill="#2B3036"/>`;
+  if(st)for(const a of [.2,.74])g+=`<rect x="${x(a)}" y="${y(.25)}" width="${L*.08}" height="${h*.75}" fill="#FFE19A" stroke="#59626B" stroke-width="${Math.max(.4,h*.05)}"/>`;
+  g+=`<path d="${body}" fill="none" stroke="#59626B" stroke-width="${Math.max(.6,h*.06)}"/><circle cx="${L/2-h*.15}" cy="${h*.25}" r="${Math.max(.6,h*.09)}" fill="#FFF4C2"/>`;
+  return st?g:`<g transform="skewX(-9)">${g}</g>`;
+}
 function markerSVG(fam,l,st){
   if(fam.id==='Silver'){const m=busMarker(fam,l,st);return wrapMarker(m.g,m.L,m.h)}
   const L=STEP_LEN[l],h=STEP_H[l],C=fam.c,DK=fam.dark,LIT='#FFE19A',DARK='#23272B',SIL='#C8CBCF',GRAY='#9EA3A9';
@@ -644,14 +672,15 @@ function markerSVG(fam,l,st){
     if(!st&&l===3)g+=`<rect x="${-L/2+L*.12}" y="${-h*.2}" width="${L*.6}" height="${h*.32}" fill="${SIL}"/>`;
     g+=`<circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="${st?'#C99A00':'#FFF4C2'}"/>`;
     if(!st)g=`<g transform="skewX(-12)">${g}</g>`;
-  }else if(l<=5){
+  }else if(l<=5&&isLink(fam))g=linkSmall(fam,L,h,st);
+  else if(l<=5){
     g=`<path d="M${-L/2} ${-h/2}H${L/2-h*.35}L${L/2} ${-h/2+h*.35}V${h/2}H${-L/2}Z" fill="${C}"/><rect x="${-L/2+L*.08}" y="${-h/2+h*.2}" width="${L*.78}" height="${h*.32}" rx="${h*.08}" fill="${SIL}"/>`;
     for(let i=0;i<4;i++)g+=`<rect x="${-L/2+L*.12+i*L*.19}" y="${-h/2+h*.24}" width="${L*.11}" height="${h*.24}" fill="${DARK}"/>`;
     if(st)for(const i of [0,1])g+=`<rect x="${-L/2+L*.3+i*L*.3}" y="${-h/2+h*.2}" width="${L*.1}" height="${h*.8}" fill="${LIT}" stroke="${GRAY}" stroke-width="${Math.max(.6,h*.06)}"/>`;
     g+=`<circle cx="${L/2-h*.18}" cy="${h*.22}" r="${Math.max(.6,h*.09)}" fill="#FFF4C2"/>`;
     if(!st)g=`<g transform="skewX(-9)">${g}</g>`;
   }else{
-    const k=L/192,inner=carSVG(C,st).replace(/^<svg[^>]*>|<\/svg>$/g,'');
+    const k=L/192,inner=(isLink(fam)?linkSVG(C,st):carSVG(C,st)).replace(/^<svg[^>]*>|<\/svg>$/g,'');
     g=`<g transform="scale(${k}) translate(-100 -31)">${inner}</g>`;
   }
   return wrapMarker(g,L,h);
