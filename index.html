@@ -626,7 +626,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=80,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=81,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -827,10 +827,10 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
   return null;
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
-// Branch letters, shown once the full-size car is on screen (zoom STEP_Z[LETTER_STEP-1], 15.25):
+// Branch letters, shown from zoom LETTER_Z (13.25):
 //   westbound Green Line, Park Street to Kenmore (E: to Copley): B/C/D/E on the roof
 //   southbound Red Line, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car
-const LETTER_STEP=6;
+const LETTER_Z=13.25;
 function inSpan(p,fam,from,to){ // is the car between these two stations on the track it is following
   const P=p.pat,k=from+'|'+to,spans=P.spans||(P.spans={});
   if(!spans[k]){
@@ -865,7 +865,7 @@ async function lookUpBranch(trip,e){
   }catch(err){} // asked again in a minute
 }
 function carLetter(v,p,z){
-  if(!p.pat||v.dir!==0||stepFor(z)<LETTER_STEP)return null;
+  if(!p.pat||v.dir!==0||z<LETTER_Z)return null;
   const g=/^Green-([BCDE])$/.exec(v.route);
   if(g)return inSpan(p,'Green','Park Street',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
   if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
@@ -880,15 +880,16 @@ function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter){
   if(LOOK.shadow&&e.sh)put(e.sh,LOOK.shadow); // same direction for every car, whichever way it faces
   put(e.cv,0);
   if(letter){ // sized from the car's length
-    const L=STEP_LEN[l],size=Math.round(L/3);let x,y;
+    const L=STEP_LEN[l],full=l>=6,size=Math.max(8,Math.round(L/3),l===5?9:0);let x,y; // never under 8 px, so small cars stay legible
+    const top=full?27*L/192:STEP_H[l]/2,lean=full?6*L/192:STEP_H[l]*.1; // the smaller markers are centred on their own height
     ctx.save();ctx.font=`600 ${size}px "Inter Tight",system-ui,sans-serif`;
     if(letter.left){ // upright, level with the car's middle, 2 px clear of whatever part of the car is at that height
-      const c=Math.abs(Math.cos(ang)),n=Math.abs(Math.sin(ang)),half=26*L/192,cap=size*.73;
+      const c=Math.abs(Math.cos(ang)),n=Math.abs(Math.sin(ang)),half=full?26*L/192:top,cap=size*.73;
       const reach=Math.min(c*L/2+n*half,n>.01?(half+cap/2*c)/n:L/2);
       x=px-reach-2;y=py+cap/2;ctx.textAlign='right';
     }else{ // on the roof: 2 px clear of it, turned with the car but never mirrored
       ctx.translate(px,py);ctx.rotate(rot);
-      x=stopped?0:(left?-6:6)*L/192;y=-27*L/192-2;ctx.textAlign='center'; // x follows the moving car's lean
+      x=stopped?0:left?-lean:lean;y=-top-2;ctx.textAlign='center'; // x follows the moving car's lean
     }
     ctx.textBaseline='alphabetic';ctx.lineJoin='round';ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.strokeText(letter.t,x,y);
     ctx.fillStyle=fam.dark;ctx.fillText(letter.t,x,y);ctx.restore();
