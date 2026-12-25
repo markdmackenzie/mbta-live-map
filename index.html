@@ -126,6 +126,7 @@ a{color:#3a8bfd}
 #findList b{flex:none;min-width:3em;text-align:center;background:#FFC72C;border:1px solid #6B5100;border-radius:4px;padding:1px 4px;font-weight:600}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);padding:8px 14px;font-size:14px;z-index:1050;white-space:nowrap}
 #toast[hidden]{display:none}
+#retry{border:0;background:none;padding:12px 0;margin:-12px 0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer}
 #msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;font-size:15px;text-align:center;max-width:calc(100% - 24px);z-index:1000}
 .leaflet-control-container .leaflet-control-attribution{font:7px/1.3 "Inter Tight",system-ui,sans-serif;padding:0 3px;margin:0;background:rgba(255,255,255,.55);color:#8a8f96}
 .leaflet-control-attribution a{color:#8a8f96}
@@ -625,7 +626,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=79,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=80,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1715,6 +1716,22 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(SYSTEMS[id]&&id!==S?.id)activate(id)});
 
 // switch systems: tear down the current map and load the other one
+// A failed start-up leaves nothing running, so the word "reload" in its message tries again in place. (Reloading the
+// page itself could strand the home-screen app on an error page if the connection is still down.)
+function loadFailed(text){
+  const b=document.createElement('button');b.id='retry';b.type='button';b.textContent='reload';b.onclick=retryLoad;
+  $('msg').replaceChildren(text+' Check your connection and ',b,'.');
+}
+async function retryLoad(){
+  $('msg').textContent=S.loading;
+  await new Promise(r=>setTimeout(r,600)); // offline, the attempt fails at once: show that it was made
+  if(!window.L)await new Promise(done=>{ // the map library never arrived: ask for it again
+    const css=document.querySelector('link[href*="leaflet"]');if(css)css.replaceWith(css.cloneNode());
+    const js=document.createElement('script');js.src=document.querySelector('script[src*="leaflet"]').src;
+    js.onload=done;js.onerror=()=>{js.remove();done()};document.head.appendChild(js);
+  });
+  activate(S.id);
+}
 async function activate(id){
   const g=++gen;clearTimeout(timer);
   S=SYSTEMS[id];store.set('transitSystem',id);
@@ -1730,8 +1747,8 @@ async function activate(id){
   $('sys').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===id));
   $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
   renderChips();
-  if(!window.L){$('msg').textContent='Could not load the map library. Check your connection and reload.';return}
-  try{await S.load(g)}catch(e){if(g!==gen)return;$('msg').textContent='Could not load the '+S.name+' map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';setNote('Offline');return}
+  if(!window.L){loadFailed('Could not load the map library.');return}
+  try{await S.load(g)}catch(e){if(g!==gen)return;loadFailed('Could not load the '+S.name+' map data ('+e.message+').');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   initMap();$('msg').textContent='Finding trains…';poll();
   if(S===MBTA)applyLayers();
