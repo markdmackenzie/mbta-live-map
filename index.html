@@ -584,7 +584,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=61; // shown on the status line while builds are being checked
+const BUILD=62; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -924,17 +924,21 @@ function draw(now){
 // other dots; trains may pass under a name (names draw on top with a white halo). Subway names always show.
 const LABEL_DIRS=[0,Math.PI,-Math.PI/4,Math.PI/4,-3*Math.PI/4,3*Math.PI/4,-Math.PI/2,Math.PI/2]; // E, W, NE, SE, NW, SW, N, S
 const NAMES_Z=12.5,DETAIL_Z=14; // station names appear from NAMES_Z; outlined station markers from DETAIL_Z
+// the station or stop whose arrivals are showing (tapped on the map, or picked from search)
+const hasFocus=s=>!!board&&!!s.ids?.some(i=>board.ids.includes(i));
 function drawLabels(z,G,bundled){
   const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
   const dark=z>=NAMES_Z+3; // the detailed map needs more contrast
-  ctx.font=`${dark?400:300} ${fs+.5}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
+  const font=up=>`${dark?400:300} ${fs+.5+up}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
   const vis=stations.filter(s=>onTrip(s)&&stationOn(s)&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
   const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
   for(const s of stations)s.lbox=null; // where each name ended up, so it can be tapped
-  for(const s of vis){
-    if(z<NAMES_Z||(s.bus&&z<14.5))continue; // wide views show trains, not names; every subway station named from NAMES_Z, bus stops closer in
-    const X=s.sx,Y=s.sy,tw=ctx.measureText(s.name).width,th=fs;
+  for(const s of [...vis].sort((a,b)=>hasFocus(b)-hasFocus(a))){ // the focused name is placed first, so it is never crowded out
+    const up=hasFocus(s)?1:0; // one point larger, and black
+    if(!up&&(z<NAMES_Z||(s.bus&&z<14.5)))continue; // wide views show trains, not names; every subway station named from NAMES_Z, bus stops closer in
+    ctx.font=font(up);
+    const X=s.sx,Y=s.sy,tw=ctx.measureText(s.name).width,th=fs+up;
     const lineClear=(bundled?s.n*G.lw/2:G.lw/2)+2,r0=Math.max(s.r||3,lineClear)+3;
     const segs=s.segs.filter(g=>shown.has(g[2])).map(([a,b])=>[tx(a),ty(a),tx(b),ty(b)]);
     let best=null;
@@ -942,7 +946,7 @@ function drawLabels(z,G,bundled){
       const ux=Math.cos(d),uy=Math.sin(d),ax=X+ux*r,ay=Y+uy*r;
       const bx=ux>.38?ax:ux<-.38?ax-tw:ax-tw/2,by=uy>.38?ay:uy<-.38?ay-th:ay-th/2;
       const b=[bx-1,by-1,bx+tw+1,by+th+1];
-      if(hit(b,s))continue;
+      if(hit(b,s)&&!(up&&r>r0&&d===LABEL_DIRS.at(-1)&&!best))continue;
       const e=[b[0]-lineClear+G.lw/2,b[1]-lineClear+G.lw/2,b[2]+lineClear-G.lw/2,b[3]+lineClear-G.lw/2];
       const n=segs.reduce((k,g)=>k+segRect(g[0],g[1],g[2],g[3],e[0],e[1],e[2],e[3]),0)+(b[0]<4||b[2]>W-4||b[1]<4||b[3]>H-4?5:0); // keep names on screen
       if(!best||n<best.n)best={bx,by,b,n};
@@ -950,10 +954,10 @@ function drawLabels(z,G,bundled){
     }
     // a name may cross a line to stay next to its dot, but never sits on another name;
     // only in the densest cluster when zoomed out can that leave a station unnamed
-    if(!best||(best.n&&s.bus))continue;
+    if(!best||(best.n&&s.bus&&!up))continue;
     boxes.push([...best.b,null]);s.lbox=best.b;
     ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=up?'#000':dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
@@ -1168,16 +1172,18 @@ function stationAt(pt,namesOnly){ // subway and rail stations: the printed name 
 }
 function drawBusNames(z){
   if(!focus?.busStops)return;
-  const boxes=[];ctx.font='400 9.5px "Inter Tight",system-ui,sans-serif';ctx.textBaseline='alphabetic';
-  for(const g of focus.busStops){
-    g.lbox=null;if(z<15)continue;
+  const boxes=[];ctx.textBaseline='alphabetic';
+  for(const g of [...focus.busStops].sort((a,b)=>hasFocus(b)-hasFocus(a))){
+    const up=hasFocus(g);
+    g.lbox=null;if(z<15&&!up)continue;
+    ctx.font=`400 ${up?10.5:9.5}px "Inter Tight",system-ui,sans-serif`;
     const X=tx(g.ws[0]),Y=ty(g.ws[0]);if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
     const tw=ctx.measureText(g.name).width;
     for(const b of [[X+7,Y-5,X+7+tw,Y+5],[X-7-tw,Y-5,X-7,Y+5]]){
       if(boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))continue;
       boxes.push(b);g.lbox=b;
       ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineJoin='round';ctx.strokeText(g.name,b[0],b[3]-1.5);
-      ctx.fillStyle='#4a4f55';ctx.fillText(g.name,b[0],b[3]-1.5);break;
+      ctx.fillStyle=up?'#000':'#4a4f55';ctx.fillText(g.name,b[0],b[3]-1.5);break;
     }
   }
 }
