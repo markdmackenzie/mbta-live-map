@@ -572,7 +572,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=58; // shown on the status line while builds are being checked
+const BUILD=59; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -1118,14 +1118,16 @@ function busStopAt(pt,namesOnly){ // stops of the isolated bus route
   }
   return best;
 }
-function stationAt(pt,namesOnly){ // subway and rail stations: the printed name, or the dot once names are showing
-  const z=map.getZoom();let best=null,bd=12;
+function stationAt(pt,namesOnly){ // subway and rail stations: the printed name or the dot, at any zoom
+  const z=map.getZoom();let best=null,bd=1e9;
   for(const s of stations){
     if(!stationOn(s))continue;
     const hit={name:s.name,ids:s.ids,w:s.w};
     if(inBox(s.lbox,pt))return hit;
-    if(namesOnly||z<NAMES_Z||(s.bus&&z<13))continue;
-    const d=Math.hypot(tx(s.w)-pt.x,ty(s.w)-pt.y);if(d<bd){bd=d;best=hit}
+    if(namesOnly||(s.bus&&z<13))continue;
+    // zoomed out, subway dots crowd their lines, so their target shrinks to leave the track tappable; rail stops are far apart
+    const reach=z>=NAMES_Z?12:s.fams.every(f=>f==='Rail')?14:8;
+    const d=Math.hypot(tx(s.w)-pt.x,ty(s.w)-pt.y);if(d<reach&&d<bd){bd=d;best=hit}
   }
   return best;
 }

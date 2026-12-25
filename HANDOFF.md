@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 58
+- **Latest build at handoff:** Build 59
 
 ## Repo layout
 
@@ -84,7 +84,7 @@ Push to the `preview` branch (GitHub Pages only deploys `main`) and view https:/
 
 ### Build 57
 
-- Any printed station name (or its dot once names show) is tappable at any time (`stationAt`, `pickStation`, `isolateStation`): isolates the lines stopping there and opens the board.
+- Any printed station name (or its dot, at any zoom) is tappable at any time (`stationAt`, `pickStation`, `isolateStation`): isolates the lines stopping there and opens the board.
 - Board: two columns, one per direction, end point on top (`column`), one section per line family.
 - Bus stops on the two sides of a route are paired (`pairStops`), so either lists both directions.
 - Search (beside the magnifier) covers subway and commuter rail stations as well as bus lines (`showStation`).
