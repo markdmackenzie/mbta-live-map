@@ -251,6 +251,7 @@ async function oba(path){
     return j.data;
   }
 }
+const platforms={}; // station id -> its platform ids
 const memo=new Map(); // path -> {t, p}
 function cached(path,ms){
   const c=memo.get(path);if(c&&performance.now()-c.t<ms)return c.p;
@@ -351,7 +352,7 @@ async function trips(ids){
 // next arrivals at some platforms: live ones for /predictions, the timetable for /schedules
 async function arrivals(stopIds,routes,live){
   const want=new Set(routes),data=[],included=[];
-  for(const stop of stopIds){
+  for(const stop of stopIds.flatMap(i=>platforms[i]?[...platforms[i]]:[i])){
     const d=await cached('arrivals-and-departures-for-stop/'+q1(stop)+'.json?minutesBefore=2&minutesAfter=180',9000),refs=byId(d.references.trips);
     for(const a of d.entry.arrivalsAndDepartures){
       if(!want.has(a.routeId)||(live&&!a.predicted))continue;
@@ -399,7 +400,7 @@ const SEA={
       for(const s of trip.relationships.stops.data){
         const so=inc['stop:'+s.id],pid=so.relationships.parent_station.data.id;
         stopInfo[so.id]={pid,name:so.attributes.name};
-        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0,fams:new Set(),ids:new Set()});e.ids.add(so.id);
+        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0,fams:new Set(),ids:new Set()});e.ids.add(pid);(platforms[pid]||=new Set()).add(so.id);
         e.la+=so.attributes.latitude;e.lo+=so.attributes.longitude;e.n++;e.fams.add(fam.id);
       }
     }
