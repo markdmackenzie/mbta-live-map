@@ -23,7 +23,7 @@ header>*{pointer-events:auto}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);box-shadow:0 3px 14px #0001}
 .title{padding:9px 14px;width:min(350px,calc(100vw - 24px))} /* fixed width: fits the longest status line */
 h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
-#status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 #statusText{overflow:hidden;text-overflow:ellipsis}
 .title.note #status{white-space:normal} /* a longer message wraps */
 .fx{display:inline-block;text-align:right} .n3{width:2.1em} /* numbers right-aligned in fixed slots so digits never shift */
@@ -31,7 +31,10 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .leaflet-top.leaflet-left .leaflet-control{margin-left:12px;margin-top:8px}
 .leaflet-touch .leaflet-bar,.leaflet-bar{box-shadow:none;border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-bar a{background:var(--panel)}
-#build{white-space:nowrap}
+/* tap the build number to check for a new one; the padding makes it easier to hit */
+#build{flex:none;border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:4px 6px 8px;margin:-4px -6px -8px}
+#build[hidden]{display:none}
+#build.busy{opacity:.35}
 #sys,.filt{display:none} /* Boston only for now: system switch and filters hidden */
 .leaflet-bar a.leaflet-disabled{opacity:.35}
 .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px} /* zoom and reset buttons */
@@ -122,7 +125,7 @@ a{color:#3a8bfd}
     <div class="seg" id="layer" role="group" aria-label="What to show">
       <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button>
     </div>
-    <div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
+    <div id="status"><span id="dot"></span><button type="button" id="build" title="Check for a new build" hidden></button><span id="statusText">Loading map…</span></div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
@@ -239,7 +242,7 @@ const MBTA={
   credit:'Train data: MBTA',loading:'Loading lines and stations from the MBTA…',
   noTrains:'No trains are reporting right now. Service runs from about 5 AM to 1 AM.',
   keyTitle:'MBTA API key (optional)',
-  keyText:'Without a key the MBTA allows 20 requests a minute, so trains refresh every 10 seconds. With a free key the map refreshes every 3 seconds. Get one at <a href="https://api-v3.mbta.com/register" target="_blank" rel="noopener">api-v3.mbta.com/register</a>. It is kept only in this browser.',
+  keyText:'Without a key the MBTA allows 20 requests a minute, so you can run out. A free key raises the limit; trains refresh every 10 seconds either way. Get one at <a href="https://api-v3.mbta.com/register" target="_blank" rel="noopener">api-v3.mbta.com/register</a>. It is kept only in this browser.',
   fam:[
     {id:'Red',name:'Red',c:'#DA291C',routes:['Red']},
     {id:'Mattapan',name:'Mattapan',c:'#DA291C',routes:['Mattapan']},
@@ -249,7 +252,7 @@ const MBTA={
     {id:'Silver',name:'Silver',c:'#7C878E',routes:['741','742','743','751','749','746']},
     {id:'Rail',name:'Commuter Rail',c:'#80276C',routes:[]} // routes come from the MBTA when the layer is first turned on
   ],
-  pollMs:()=>key?3000:10000,
+  pollMs:()=>10000, // 10 s even with a key: 3 s used over three times the data for little new
   url(path){return MBTA_API+path+(key?(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key):'')},
   async get(path){const r=await fetch(this.url(path));if(key&&(r.status===400||r.status===403)){key='';pollMs=this.pollMs();return this.get(path)} // key rejected
     if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},
@@ -584,7 +587,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=67; // shown on the status line while builds are being checked
+const BUILD=69; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -1518,14 +1521,15 @@ function renderChips(){
   const n={};for(const v of vehicles.values())if(!v.gone&&famOf[v.route]){const f=famOf[v.route].id;n[f]=(n[f]||0)+1}
   $('chips').innerHTML=FAM.map(f=>`<button class="chip" type="button" data-f="${f.id}" aria-pressed="${shown.has(f.id)}" style="--c:${f.c}"><i></i>${f.name} <b>${n[f.id]||0}</b></button>`).join('');
 }
-function setNote(t){document.querySelector('header .title').classList.add('note');$('statusText').textContent=t}
+function setNote(t){document.querySelector('header .title').classList.add('note');$('build').hidden=true;$('statusText').textContent=t}
 function tickStatus(){
   if(errCount||!lastPoll||!S)return;
   const n=[...vehicles.values()].filter(v=>!v.gone&&shown.has(lookOf(v.route)?.id)).length;
   const sec=Math.round((performance.now()-lastPoll)/1000);
   const [v,u]=sec<60?[sec,'second']:sec<6000?[Math.floor(sec/60),'minute']:['99+','minute']; // up to 99 minutes, then 99+
   document.querySelector('header .title').classList.remove('note');
-  $('statusText').textContent=`Build ${BUILD} · ${n} ${S.offsets?'trains (est.)':n===1?'vehicle':'vehicles'} · updated ${v} ${u}${v===1?'':'s'} ago`;
+  $('build').hidden=false;$('build').textContent=`Build ${BUILD}`;
+  $('statusText').textContent=`\u00a0· ${n} ${S.offsets?'trains (est.)':n===1?'vehicle':'vehicles'} · updated ${v} ${u}${v===1?'':'s'} ago`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);store.set(S.hiddenStore,JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))));renderChips();tickStatus()});
 const setFilt=open=>{if(open)$('chips').style.top=($('filtBtn').getBoundingClientRect().bottom+6)+'px';$('chips').hidden=!open;$('filtBtn').setAttribute('aria-expanded',open)};
@@ -1542,15 +1546,18 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollBuses(
 document.addEventListener('keydown',e=>{if(e.key==='Escape')board?closeBoard():closeTrip()});
 // Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Fetch a fresh copy,
 // and if its build is newer, reload from a new address (?v=N) that the cache has never seen.
-async function checkBuild(){
+async function checkBuild(tapped){
   try{
     const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const n=+((await r.text()).match(/const BUILD=(\d+)/)||[])[1],u=new URL(location.href);
-    if(n>BUILD&&+u.searchParams.get('v')!==n){u.searchParams.set('v',n);location.replace(u)} // once per build, so never a loop
+    if(n>BUILD&&(tapped||+u.searchParams.get('v')!==n)){ // by itself only once per build, so never a loop
+      u.searchParams.set('v',n);if(tapped)u.searchParams.set('t',Date.now());location.replace(u)}
   }catch(e){} // offline: try again later
 }
-checkBuild();setInterval(()=>{if(!document.hidden)checkBuild()},60000);
+checkBuild();setInterval(()=>{if(!document.hidden)checkBuild()},600000); // every 10 minutes: each check downloads the page
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBuild()});
+$('build').addEventListener('click',async e=>{const b=e.currentTarget;b.classList.add('busy'); // dims long enough to see
+  await Promise.all([checkBuild(true),new Promise(r=>setTimeout(r,600))]);b.classList.remove('busy')});
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(SYSTEMS[id]&&id!==S?.id)activate(id)});
 
 // switch systems: tear down the current map and load the other one
