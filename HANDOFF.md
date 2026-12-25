@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 70 (live)
+- **Latest build at handoff:** Build 71 (preview; live is 70)
 
 ## Repo layout
 
@@ -131,3 +131,4 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 - Build 67 (`index.html`, preview): `fitHome()` skips framing beside the title panel when there is no room, as `seattle.html` does. Before this, screens about 382 px wide or narrower could open fully zoomed in.
 - Build 68: the self-update check runs every 10 minutes (was 1) and on return to the app; tapping "Build N" in the title box forces a check. Reason: phone data.
 - Build 70: the self-update check runs on load, once an hour while on screen, and on tap of "Build N". No longer on every return to the app.
+- Build 71 (preview): on a station board where Green Line branches share a column, the line under each time is the letter and final destination ("D · Riverside").

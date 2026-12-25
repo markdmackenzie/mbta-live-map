@@ -94,6 +94,7 @@ a{color:#3a8bfd}
 #trip .cols p strong{display:inline-block;min-width:3.5em;font-weight:600}
 #trip .cols p small{font-size:13px;color:var(--mute)}
 #trip .cols p em.in{display:inline;margin-left:4px}
+#trip .cols p em.to{white-space:normal} /* a long destination wraps rather than being cut off */
 #trip .cols p em{display:block;font-style:normal;font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:420px){#trip.board #tripStops{scrollbar-gutter:auto} #trip li.cols{gap:8px} #trip .cols p strong{min-width:3.15em} #trip .cols p small{font-size:12px} #trip .cols p em.in{margin-left:2px;font-size:10px}} /* narrow panel: keep "sched" from being cut off */
 #find{position:fixed;left:60px;top:var(--hdr,76px);width:min(340px,calc(100vw - 72px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
@@ -587,7 +588,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=70; // shown on the status line while builds are being checked
+const BUILD=71; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -1275,8 +1276,10 @@ function column(rows,routes,dir){ // one direction: its end point on top, then t
   return '<div><h4>'+esc(head)+'</h4>'+(rows.map((x,i)=>{
     const min=Math.round((x.t-Date.now())/60000),clock=new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'}).replace(/ [AP]M/,'');
     const when=min<1?'Now':min<60?min+' min':Math.floor(min/60)+' h '+min%60+' m';
-    const tag=[many?tagOf(x.route):'',tagHead(hs[i])?hs[i]:'',x.live?'':'sched'].filter(Boolean).join(' \u00b7 ');
-    return '<p><strong>'+when+'</strong> <small>'+clock+'</small>'+(tag?'<em'+(tag==='sched'?' class="in"':'')+'>'+esc(tag)+'</em>':'')+'</p>';
+    // Green Line branches sharing a column: letter and final destination, with "sched" up beside the time
+    const green=many&&x.route.startsWith('Green-'),to=green&&(heads[x.trip]||routeMeta[x.route]?.direction_destinations?.[dir]);
+    const tag=green?[tagOf(x.route),to].filter(Boolean).join(' \u00b7 '):[many?tagOf(x.route):'',tagHead(hs[i])?hs[i]:'',x.live?'':'sched'].filter(Boolean).join(' \u00b7 ');
+    return '<p><strong>'+when+'</strong> <small>'+clock+'</small>'+(green&&!x.live?'<em class="in">sched</em>':'')+(tag?'<em'+(tag==='sched'?' class="in"':green?' class="to"':'')+'>'+esc(tag)+'</em>':'')+'</p>';
   }).join('')||'<p>&ndash;</p>')+'</div>';
 }
 function renderBoard(){
