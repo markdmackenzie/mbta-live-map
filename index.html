@@ -587,7 +587,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=69; // shown on the status line while builds are being checked
+const BUILD=70; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -1546,7 +1546,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollBuses(
 document.addEventListener('keydown',e=>{if(e.key==='Escape')board?closeBoard():closeTrip()});
 // Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Fetch a fresh copy,
 // and if its build is newer, reload from a new address (?v=N) that the cache has never seen.
+let checked=0;
 async function checkBuild(tapped){
+  checked=Date.now();
   try{
     const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const n=+((await r.text()).match(/const BUILD=(\d+)/)||[])[1],u=new URL(location.href);
@@ -1554,8 +1556,9 @@ async function checkBuild(tapped){
       u.searchParams.set('v',n);if(tapped)u.searchParams.set('t',Date.now());location.replace(u)}
   }catch(e){} // offline: try again later
 }
-checkBuild();setInterval(()=>{if(!document.hidden)checkBuild()},600000); // every 10 minutes: each check downloads the page
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBuild()});
+// On load, then once an hour while on screen (each check downloads the page). Looking once a minute at the time of the
+// last check means an hour spent in the background still counts.
+checkBuild();setInterval(()=>{if(!document.hidden&&Date.now()-checked>=3600000)checkBuild()},60000);
 $('build').addEventListener('click',async e=>{const b=e.currentTarget;b.classList.add('busy'); // dims long enough to see
   await Promise.all([checkBuild(true),new Promise(r=>setTimeout(r,600))]);b.classList.remove('busy')});
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(SYSTEMS[id]&&id!==S?.id)activate(id)});
