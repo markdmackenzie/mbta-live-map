@@ -584,7 +584,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=62; // shown on the status line while builds are being checked
+const BUILD=63; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -926,6 +926,8 @@ const LABEL_DIRS=[0,Math.PI,-Math.PI/4,Math.PI/4,-3*Math.PI/4,3*Math.PI/4,-Math.
 const NAMES_Z=12.5,DETAIL_Z=14; // station names appear from NAMES_Z; outlined station markers from DETAIL_Z
 // the station or stop whose arrivals are showing (tapped on the map, or picked from search)
 const hasFocus=s=>!!board&&!!s.ids?.some(i=>board.ids.includes(i));
+// Bus stops can't be told apart by id: two may borrow the same stop across the street. Match the tapped stop's position.
+const isStop=g=>!!board&&g.ws[0][0]===board.w[0]&&g.ws[0][1]===board.w[1];
 function drawLabels(z,G,bundled){
   const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
   const dark=z>=NAMES_Z+3; // the detailed map needs more contrast
@@ -1173,8 +1175,8 @@ function stationAt(pt,namesOnly){ // subway and rail stations: the printed name 
 function drawBusNames(z){
   if(!focus?.busStops)return;
   const boxes=[];ctx.textBaseline='alphabetic';
-  for(const g of [...focus.busStops].sort((a,b)=>hasFocus(b)-hasFocus(a))){
-    const up=hasFocus(g);
+  for(const g of [...focus.busStops].sort((a,b)=>isStop(b)-isStop(a))){
+    const up=isStop(g);
     g.lbox=null;if(z<15&&!up)continue;
     ctx.font=`400 ${up?10.5:9.5}px "Inter Tight",system-ui,sans-serif`;
     const X=tx(g.ws[0]),Y=ty(g.ws[0]);if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
