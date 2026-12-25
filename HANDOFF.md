@@ -128,4 +128,4 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 - Data: OneBusAway Puget Sound REST API. `SEA.get()` takes the same request paths as the MBTA object and returns the same JSON shapes, so the UI code is unchanged.
 - Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the automated reply said up to 20 days. When it arrives, swap the constant.
 - Lines: 1 Line and 2 Line, drawn side by side on shared track. Buses: King County Metro, Sound Transit and the streetcars, refreshed every 30 s (King County Metro's vehicle feed alone is about 1.7 MB per refresh). No commuter rail (Sounder), T Line, Community Transit or Pierce Transit.
-- Known: `index.html`'s `fitHome()` tries to frame "beside the title panel" even on screens too narrow for it; `seattle.html` skips that option when there is no room.
+- Build 67 (`index.html`, preview): `fitHome()` skips framing beside the title panel when there is no room, as `seattle.html` does. Before this, screens about 382 px wide or narrower could open fully zoomed in.

@@ -584,7 +584,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=66; // shown on the status line while builds are being checked
+const BUILD=67; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -634,11 +634,12 @@ function initMap(){
   }else BASES[LOOK.base]?.addTo(map); // other basemaps remain available from the address bar, e.g. ?base=esri
   // home view: the whole subway as large as it goes without hiding any of it behind the title panel or the controls.
   // Clear the panel either from below (narrow screens) or from beside it (wide ones), whichever allows the closer zoom.
+  // "Beside" is skipped when there's no room for it: a negative space there made Leaflet answer with the closest zoom.
   const track=L.latLngBounds(patterns.flatMap(p=>p.pts.map(([x,y])=>unproj(x,y)))); // the subway itself (rail isn't loaded yet), without b's margin
   const fitHome=()=>{
     const r=document.querySelector('header .title').getBoundingClientRect();
-    const pads=[[62,r.bottom+8],[r.right+8,10]].map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
-    const p=pads[1].z>pads[0].z?pads[1]:pads[0];
+    const pads=[[62,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
+    const p=pads[1]&&pads[1].z>pads[0].z?pads[1]:pads[0];
     map.fitBounds(track,{paddingTopLeft:p.tl,paddingBottomRight:[12,20],animate:false});
   };
   fitHome();
