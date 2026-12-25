@@ -749,7 +749,7 @@ function draw(now){
   }
   ctx.globalAlpha=1;
   if(focus?.pats){ // a tapped line: every service through that spot, end to end
-    for(const p of focus.pats){const f=lookOf(p.route);ctx.strokeStyle=f.id==='Silver'?'#4A6580':f.c;ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;ctx.beginPath();p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke()}
+    for(const p of focus.pats){const f=lookOf(p.route);ctx.strokeStyle=f.id==='Silver'?'#4A6580':f.c;ctx.lineWidth=f.id==='Silver'?lw:lw*1.3;ctx.beginPath();if(p.runs)for(const r of p.runs)offsetPath(p,r.a,r.b,r.off*lw*1.3);else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));ctx.stroke()}
   }
   if(focus?.pat){ // the chosen trip, origin to destination; the part already travelled is muted
     const f=lookOf(focus.route),col=f.id==='Silver'?'#4A6580':f.c,P=focus.pat,v=vehicles.get(focus.vid);
@@ -1167,7 +1167,7 @@ async function loadBoard(b){
   }catch(e){if(b!==board)return;b.failed=true}
   renderBoard();
 }
-const famName=id=>FAM.find(f=>f.id===id)?.name||id==='Green'?'Green Line':id==='Silver'?'Silver Line':id==='Rail'?'Commuter Rail':id==='Mattapan'?'Mattapan Line':id+' Line';
+const famName=id=>FAM.find(f=>f.id===id)?.name||id;
 const tagOf=r=>famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):r.startsWith('Green-')?r.slice(6):SL[r]||(railNames[r]||'').replace(/ Line$/,'');
 function column(rows,routes,dir){ // one direction: its end point on top, then the times
   const m=routeMeta[routes[0]]||{},end=m.direction_destinations?.[dir]||'',many=routes.length>1;
