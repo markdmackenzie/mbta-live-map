@@ -31,10 +31,26 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .leaflet-top.leaflet-left .leaflet-control{margin-left:12px;margin-top:8px}
 .leaflet-touch .leaflet-bar,.leaflet-bar{box-shadow:none;border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-bar a{background:var(--panel)}
-/* tap the build number to check for a new one; the padding makes it easier to hit */
-#build{flex:none;border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:4px 6px 8px;margin:-4px -6px -8px}
-#build[hidden]{display:none}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#aboutBtn{flex:none;border:0;background:none;font:600 13px "Inter Tight",system-ui,sans-serif;color:var(--mute);text-decoration:underline;cursor:pointer;padding:6px;margin:-6px -6px -6px 0}
+/* panels over the whole map: About and service alerts */
+.veil{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px;background:#16181b59}
+.veil[hidden]{display:none}
+.card{display:flex;flex-direction:column;width:min(380px,100%);max-height:min(82vh,620px);padding:14px 16px;background:#fff;font-size:14px;line-height:1.4}
+.card h2{font-size:17px;margin:0}
+.card .ch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+#aboutClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:40px;margin:-8px -10px -8px 0;cursor:pointer}
+.card .body{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.card p{margin:6px 0}
+.card a{color:inherit}
+.card .credits{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+#build{border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;padding:6px 0}
 #build.busy{opacity:.35}
+#alertList{list-style:none;margin:0;padding:0}
+#alertList li{border-top:1px solid var(--line);padding:8px 0}
+#alertList b{display:block;font-weight:600}
+#alertList p{margin:2px 0 0}
+#alertOk{flex:none;margin-top:8px;border:0;border-radius:8px;background:var(--ink);color:#fff;font:600 15px "Inter Tight",system-ui,sans-serif;min-height:44px;cursor:pointer}
 #sys,.filt{display:none} /* Boston only for now: system switch and filters hidden */
 .leaflet-bar a.leaflet-disabled{opacity:.35}
 .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px} /* zoom and reset buttons */
@@ -122,14 +138,34 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">MBTA Service Map</h1>
+  <div class="box title"><div class="trow"><h1 id="h1">MBTA Service Map</h1><button type="button" id="aboutBtn">About</button></div>
     <div class="seg" id="layer" role="group" aria-label="What to show">
       <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button>
     </div>
-    <div id="status"><span id="dot"></span><button type="button" id="build" title="Check for a new build" hidden></button><span id="statusText">Loading map…</span></div></div>
+    <div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
+<div class="veil" id="about" hidden><div class="box card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="ch"><h2 id="aboutTitle">MBTA Service Map</h2><button type="button" id="aboutClose" aria-label="Close">&times;</button></div>
+  <div class="body">
+    <p>&copy; Mark MacKenzie, 2026&ndash;2027, with help from Claude</p>
+    <p><button type="button" id="build" title="Check for a newer build"></button></p>
+    <div class="credits">
+      <p>Train, bus and alert data: <a href="https://www.mbta.com/developers" target="_blank" rel="noopener">MBTA</a></p>
+      <p>Map tiles: &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></p>
+      <p>Map data: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+      <p>Map library: <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></p>
+      <p>Typeface: Inter Tight, via Google Fonts</p>
+      <p>Not affiliated with or endorsed by the MBTA.</p>
+    </div>
+  </div>
+</div></div>
+<div class="veil" id="alerts" hidden><div class="box card" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle">
+  <div class="ch"><h2 id="alertTitle">Service alerts</h2></div>
+  <div class="body"><ul id="alertList"></ul></div>
+  <button type="button" id="alertOk">Dismiss</button>
+</div></div>
 <section class="box" id="trip" aria-label="Trip details" hidden>
   <div class="th"><div><h2 id="tripTitle"></h2><div id="tripFrom"></div></div><button type="button" id="tripClose" aria-label="Close">&times;</button></div>
   <ol id="tripStops"></ol><ol id="tripEnd"></ol><div id="tripNote"></div>
@@ -588,7 +624,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=71; // shown on the status line while builds are being checked
+const BUILD=72,BUILT='December 24, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1490,6 +1526,7 @@ function applyLayers(){
   if(on.rail)shown.add('Rail');else for(const v of vehicles.values())if(famOf[v.route]?.id==='Rail')vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
   clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,10000);pollBuses()}
+  pollAlerts();
   if(on.rail)MBTA.loadRail().then(()=>{if(on.rail)poll()}).catch(()=>setNote('Couldn\u2019t load commuter rail; turn it off and on to retry'));
   tickStatus();
 }
@@ -1524,15 +1561,14 @@ function renderChips(){
   const n={};for(const v of vehicles.values())if(!v.gone&&famOf[v.route]){const f=famOf[v.route].id;n[f]=(n[f]||0)+1}
   $('chips').innerHTML=FAM.map(f=>`<button class="chip" type="button" data-f="${f.id}" aria-pressed="${shown.has(f.id)}" style="--c:${f.c}"><i></i>${f.name} <b>${n[f.id]||0}</b></button>`).join('');
 }
-function setNote(t){document.querySelector('header .title').classList.add('note');$('build').hidden=true;$('statusText').textContent=t}
+function setNote(t){document.querySelector('header .title').classList.add('note');$('statusText').textContent=t}
 function tickStatus(){
   if(errCount||!lastPoll||!S)return;
   const n=[...vehicles.values()].filter(v=>!v.gone&&shown.has(lookOf(v.route)?.id)).length;
   const sec=Math.round((performance.now()-lastPoll)/1000);
   const [v,u]=sec<60?[sec,'second']:sec<6000?[Math.floor(sec/60),'minute']:['99+','minute']; // up to 99 minutes, then 99+
   document.querySelector('header .title').classList.remove('note');
-  $('build').hidden=false;$('build').textContent=`Build ${BUILD}`;
-  $('statusText').textContent=`\u00a0· ${n} ${S.offsets?'trains (est.)':n===1?'vehicle':'vehicles'} · updated ${v} ${u}${v===1?'':'s'} ago`;
+  $('statusText').textContent=`${n} ${S.offsets?'trains (est.)':n===1?'vehicle':'vehicles'} · updated ${v} ${u}${v===1?'':'s'} ago`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);store.set(S.hiddenStore,JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))));renderChips();tickStatus()});
 const setFilt=open=>{if(open)$('chips').style.top=($('filtBtn').getBoundingClientRect().bottom+6)+'px';$('chips').hidden=!open;$('filtBtn').setAttribute('aria-expanded',open)};
@@ -1564,6 +1600,51 @@ async function checkBuild(tapped){
 checkBuild();setInterval(()=>{if(!document.hidden&&Date.now()-checked>=3600000)checkBuild()},60000);
 $('build').addEventListener('click',async e=>{const b=e.currentTarget;b.classList.add('busy'); // dims long enough to see
   await Promise.all([checkBuild(true),new Promise(r=>setTimeout(r,600))]);b.classList.remove('busy')});
+// About
+const setAbout=open=>{$('about').hidden=!open};
+$('build').textContent=`Build ${BUILD} \u00b7 ${BUILT}`;
+$('aboutBtn').addEventListener('click',()=>setAbout(true));
+$('aboutClose').addEventListener('click',()=>setAbout(false));
+$('about').addEventListener('click',e=>{if(e.target===e.currentTarget)setAbout(false)}); // tap outside the panel
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setAbout(false)});
+
+// Service alerts for whatever is switched on. Each stays up until Dismiss is pressed, then never returns on this device.
+const SEEN='mbtaAlertsSeen';
+let seenAlerts=[];try{seenAlerts=JSON.parse(store.get(SEEN)||'[]')}catch(e){}
+let alertIds=[],alertSeq=0;
+// Make-believe alerts for trying this out: add ?testalerts to the address (?testalerts=2, 3... for ones not seen yet)
+const testAlerts=new URLSearchParams(location.search).get('testalerts');
+const fakeAlerts=()=>[
+  [7,'TEST: Red Line shuttle','TEST ONLY. Shuttle buses replace Red Line service between Harvard and Park Street because a flock of geese is on the tracks.'],
+  [5,'TEST: Green Line delays','TEST ONLY. Green Line delays of about 15 minutes while a runaway pumpkin is cleared near Copley.'],
+  [3,'TEST: Orange Line station notice','TEST ONLY. State Street station is giving away imaginary cocoa on the northbound platform.']
+].map(([severity,service_effect,header],i)=>({id:'test-'+testAlerts+'-'+i,attributes:{severity,service_effect,header}}));
+async function pollAlerts(){
+  if(document.hidden||S!==MBTA||!map)return;
+  const seq=++alertSeq,q=[];
+  if(on.subway)q.push('filter[route]='+FAM.filter(f=>f.id!=='Rail').flatMap(f=>f.routes).join(','));
+  if(on.rail)q.push('filter[route_type]=2');
+  if(on.bus)q.push('filter[route_type]=3');
+  try{
+    const all=testAlerts!==null?[{data:fakeAlerts()}]:await Promise.all(q.map(f=>MBTA.get('/alerts?'+f+'&filter[datetime]=NOW&fields[alert]=header,severity,service_effect')));
+    if(seq!==alertSeq)return;
+    const fresh=new Map();for(const r of all)for(const a of r.data)if(!seenAlerts.includes(a.id))fresh.set(a.id,a.attributes);
+    showAlerts([...fresh].sort((a,b)=>b[1].severity-a[1].severity));
+  }catch(e){} // try again in a minute
+}
+function showAlerts(list){
+  const ids=list.map(x=>x[0]),same=ids.join()===alertIds.join();alertIds=ids;
+  $('alerts').hidden=!list.length;
+  if(!list.length||same)return; // leave the list where it was scrolled to
+  $('alertTitle').textContent=list.length===1?'Service alert':list.length+' service alerts';
+  $('alertList').innerHTML=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
+}
+$('alertOk').addEventListener('click',()=>{
+  seenAlerts=[...seenAlerts,...alertIds].slice(-600);store.set(SEEN,JSON.stringify(seenAlerts));
+  alertSeq++;alertIds=[];$('alerts').hidden=true;pollAlerts(); // anything that arrived meanwhile
+});
+setInterval(pollAlerts,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts()});
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(SYSTEMS[id]&&id!==S?.id)activate(id)});
 
 // switch systems: tear down the current map and load the other one
