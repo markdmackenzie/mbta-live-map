@@ -625,7 +625,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=74,BUILT='December 24, 2026'; // shown in About; change both together
+const BUILD=75,BUILT='December 24, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1613,13 +1613,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setAbout(false)});
 const SEEN='mbtaAlertsSeen';
 let seenAlerts=[];try{seenAlerts=JSON.parse(store.get(SEEN)||'[]')}catch(e){}
 let alertIds=[],alertSeq=0,reviewing=false; // reviewing: opened from About, so seen ones show too
-// Make-believe alerts for trying this out: add ?testalerts to the address (?testalerts=2, 3... for ones not seen yet)
-const testAlerts=new URLSearchParams(location.search).get('testalerts');
-const fakeAlerts=()=>[
-  [7,'TEST: Red Line shuttle','TEST ONLY. Shuttle buses replace Red Line service between Harvard and Park Street because a flock of geese is on the tracks.'],
-  [5,'TEST: Green Line delays','TEST ONLY. Green Line delays of about 15 minutes while a runaway pumpkin is cleared near Copley.'],
-  [3,'TEST: Orange Line station notice','TEST ONLY. State Street station is giving away imaginary cocoa on the northbound platform.']
-].map(([severity,service_effect,header],i)=>({id:'test-'+testAlerts+'-'+i,attributes:{severity,service_effect,header}}));
 async function pollAlerts(){
   if(document.hidden||S!==MBTA||!map)return;
   const seq=++alertSeq,q=[];
@@ -1627,7 +1620,7 @@ async function pollAlerts(){
   if(on.rail)q.push('filter[route_type]=2');
   if(on.bus)q.push('filter[route_type]=3');
   try{
-    const all=testAlerts!==null?[{data:fakeAlerts()}]:await Promise.all(q.map(f=>MBTA.get('/alerts?'+f+'&filter[datetime]=NOW&fields[alert]=header,severity,service_effect')));
+    const all=await Promise.all(q.map(f=>MBTA.get('/alerts?'+f+'&filter[datetime]=NOW&fields[alert]=header,severity,service_effect')));
     if(seq!==alertSeq)return;
     const fresh=new Map();for(const r of all)for(const a of r.data)if(reviewing||!seenAlerts.includes(a.id))fresh.set(a.id,a.attributes);
     showAlerts([...fresh].sort((a,b)=>b[1].severity-a[1].severity));
