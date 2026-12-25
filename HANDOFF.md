@@ -20,11 +20,14 @@ Marco wants nothing else in the repo: no extra version folders.
 
 ## Working agreement (Marco's preferences)
 
-- **Build number:** `const BUILD` in `index.html` shows on the status line ("… · Build 31"). Bump it on **every** publish and tell Marco the number so he can confirm on his phone. Temporary; he'll ask to remove it later.
-- He tests every build on **iPhone Safari** (also Windows/Chrome) and reports precise discrepancies, often with screenshots. Keep changes targeted to what he asked.
+- Take change requests as given; keep changes targeted to what he asked. Don't add features or UI he hasn't asked for.
+- **Review first:** push changes to the `preview` branch and give him the link. **Publish only when he says so.**
+- **Build number and date:** `const BUILD=…,BUILT='…'` in `index.html`, shown in the About panel. Bump both on every build and tell Marco the number.
+- He tests on **iPhone Safari / home-screen app**, an iPad, and Windows/Chrome, and reports precise discrepancies, often with screenshots. Replies are often read on a phone: keep them short.
 - Direct, technically concrete explanations. **No Macromedia Director/Lingo analogies.**
-- Give him the live URL with each publish.
-- Commit messages describe the change; end with the session attribution lines your environment provides.
+- Clean up temporary things once done with them.
+- He cares about phone data use (he runs the map on an iPad over his phone's hotspot). Weigh it for anything that polls.
+- He is credited as **Mark MacKenzie**.
 
 ## Architecture (`index.html`)
 
@@ -76,18 +79,20 @@ Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every 
 ### Stop board and bus search (Build 55)
 
 - With a line isolated (line view or trip view), tapping a station/stop name or dot opens `openBoard`: next 5 per direction from `/predictions`, topped up from `/schedules` (marked "sched", only later than the last live time). It reuses the `#trip` sheet; × returns to what was underneath. If the sheet would cover the tapped stop, the map slides up to keep it visible (`showStop`).
-- Magnifier button under Reset (`openFind`): search bus routes by number or terminal name; choosing one runs `isolateRoute`, which turns Bus on if needed, fits the map and shows both directions with stops (`loadBusRoute`). Stop names from zoom 15.
+- Magnifier button at the top of the left stack (`openFind`): search bus routes by number or terminal name; choosing one runs `isolateRoute`, which turns Bus on if needed, fits the map and shows both directions with stops (`loadBusRoute`). Stop names from zoom 15.
 
-## Previewing without publishing
+## Previewing and publishing
 
-Push to the `preview` branch (GitHub Pages only deploys `main`) and view https://raw.githack.com/markdmackenzie/mbta-live-map/preview/index.html. To publish, fast-forward `main` to it.
+- Preview: push to `preview`, then give a commit-pinned link `https://raw.githack.com/markdmackenzie/mbta-live-map/<shortsha>/index.html`. raw.githack is only a proxy of this repo; nothing is uploaded to it. (GitHub Pages deploys only `main`.)
+- **Don't fast-forward `main` to `preview`:** `preview` also holds the unpublished `seattle.html`. On `main`: `git checkout preview -- index.html HANDOFF.md`, commit, push, then merge `main` back into `preview`.
+- Verify the deploy: `gh api "repos/markdmackenzie/mbta-live-map/deployments?sha=<full sha>"`, then that deployment's `/statuses` should show `success` (about 1–2 minutes).
 
-### Build 57
+### Stations, search and brightness (Build 57)
 
 - Any printed station name (or its dot, at any zoom) is tappable at any time (`stationAt`, `pickStation`, `isolateStation`): isolates the lines stopping there and opens the board.
 - Board: two columns, one per direction, end point on top (`column`), one section per line family.
 - Bus stops on the two sides of a route are paired (`pairStops`), so either lists both directions.
-- Search (beside the magnifier) covers subway and commuter rail stations as well as bus lines (`showStation`).
+- Search covers subway and commuter rail stations as well as bus lines (`showStation`).
 - Brightness control in the left stack (`setStrength`, 0 to 1), not remembered between loads. Station names darken from zoom 15.5.
 
 ### On-screen UI (Marco wants only this; Build 61)
@@ -110,9 +115,17 @@ Subway layer only, default brightness (basemap at 45%), and the whole subway fra
 - **CARTO basemaps key** `CARTO_KEY` in `initMap()`. Public in the page by design (client-side tile URLs). Marco accepted exposure; could restrict to `markdmackenzie.github.io` in CARTO's Basemaps dashboard or swap in a new key later (one line). Free tier 5M requests/month.
 - **MBTA:** `builtInKey` in the `MBTA` object (public in the page, shared rate limit). **BART:** BART's public key `MW9S-E7SL-26DU-VV8V`.
 
+## Alerts, About and update check
+
+- **Service alerts** (`pollAlerts`, every minute, for the layers switched on): one panel lists all unseen alerts; only "Dismiss" closes it; ids are kept per device in localStorage `mbtaAlertsSeen`. First pop-up is held 20 s after load (`ALERT_WAIT`), on every load. About → "Service alerts" shows all current ones at once, with "Close".
+- **About panel** (link on the title row, same baseline as the title): © Mark MacKenzie 2026–2027 with help from Claude, build and date, credits, "not affiliated with the MBTA".
+- **Self-update check:** on load, once an hour while on screen, and on tapping the build line in About.
+- **Station boards:** where Green Line branches share a column, the line under each time is letter and final destination ("D · Riverside").
+- **Reset / rotation:** `fitHome` calls `refit()` first, and `refit` runs again 400 ms after a rotation (iPhone kept a stale size).
+
 ## Testing approach
 
-The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has been headless Chromium (Playwright) with mocked API responses (a simplified downtown Boston: North Station–South Station, Park, Gov Center, State, etc.) and a locally served Leaflet (`npm pack leaflet@1.9.4`). Fonts and tiles are blocked in that setup, so text widths render in a wider fallback font. Marco's iPhone is the real test.
+The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is headless Chromium (Playwright) with mocked API responses (a simplified downtown Boston) and a locally served Leaflet (`npm pack leaflet@1.9.4`); the harness lived outside the repo, so rebuild it as needed. Fonts and tiles are blocked there, so text widths differ. Live API JSON can be viewed by opening the URL in a browser tool. Marco's iPhone is the real test.
 
 ## Known caveats / possible next items
 
@@ -124,16 +137,14 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 
 ## Seattle proof of concept (`seattle.html`, preview branch only)
 
-- A separate page copied from `index.html` with its own `BUILD` (currently 1). `index.html` is unchanged by it. Edit `seattle.html` directly.
-- Data: OneBusAway Puget Sound REST API. `SEA.get()` takes the same request paths as the MBTA object and returns the same JSON shapes, so the UI code is unchanged.
-- Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the automated reply said up to 20 days. When it arrives, swap the constant.
-- Lines: 1 Line and 2 Line, drawn side by side on shared track. Buses: King County Metro, Sound Transit and the streetcars, refreshed every 30 s (King County Metro's vehicle feed alone is about 1.7 MB per refresh). No commuter rail (Sounder), T Line, Community Transit or Pierce Transit.
-- Build 67 (`index.html`, preview): `fitHome()` skips framing beside the title panel when there is no room, as `seattle.html` does. Before this, screens about 382 px wide or narrower could open fully zoomed in.
-- Build 68: the self-update check runs every 10 minutes (was 1) and on return to the app; tapping "Build N" in the title box forces a check. Reason: phone data.
-- Build 70: the self-update check runs on load, once an hour while on screen, and on tap of "Build N". No longer on every return to the app.
-- Build 71: on a station board where Green Line branches share a column, the line under each time is the letter and final destination ("D · Riverside").
-- Build 72: service alerts (`pollAlerts`, every minute, for the layers switched on). One panel lists the unseen ones; only "Dismiss" closes it; ids are kept in localStorage `mbtaAlertsSeen`. To test, mock `/alerts`. The build number left the status line for a new About panel (title row), which shows build and date (`BUILD`, `BUILT`), credits, and checks for an update when the build line is tapped.
-- Build 74: About has a "Service alerts" link that shows every current alert, seen or not, with a "Close" button.
-- Build 75: removed the `?testalerts` switch.
-- Build 76: unseen alerts first appear 20 seconds after the map loads (`ALERT_WAIT`), on every load.
-- Build 77: Reset and the home view re-measure the screen first (`refit`), and again 400 ms after a rotation. For Marco's report that Reset goes wrong on iPhone after rotating; Marco confirmed the fix.
+- A separate page copied from `index.html` before Build 67, with its own `BUILD` (1). Edit it directly.
+- Data: OneBusAway Puget Sound REST API. `SEA.get()` takes the same request paths as the MBTA object and returns the same JSON shapes.
+- Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the reply said up to 20 days. When it arrives, swap the constant.
+- Has: 1 and 2 Lines (side by side on shared track); King County Metro, Sound Transit and streetcar vehicles, refreshed every 30 s (King County Metro's feed alone is about 1.7 MB uncompressed per refresh).
+- Missing: Sounder, T Line, Community Transit, Pierce Transit; the Boston changes since Build 66 (About, alerts, hourly update check, Reset fix); testing on a real iPhone.
+
+## Open items
+
+- Short landscape screens: the Reset button was cut off at the bottom in simulation. Offered to tighten the stack; no answer yet.
+- Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
+- Later cities: Seattle first, then back to the San Francisco Bay Area (BART code is parked in `index.html`).
