@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 67 (preview; live is 65)
+- **Latest build at handoff:** Build 68 (preview; live is 67)
 
 ## Repo layout
 
@@ -129,3 +129,4 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 - Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the automated reply said up to 20 days. When it arrives, swap the constant.
 - Lines: 1 Line and 2 Line, drawn side by side on shared track. Buses: King County Metro, Sound Transit and the streetcars, refreshed every 30 s (King County Metro's vehicle feed alone is about 1.7 MB per refresh). No commuter rail (Sounder), T Line, Community Transit or Pierce Transit.
 - Build 67 (`index.html`, preview): `fitHome()` skips framing beside the title panel when there is no room, as `seattle.html` does. Before this, screens about 382 px wide or narrower could open fully zoomed in.
+- Build 68 (preview): the self-update check runs every 10 minutes (was 1) and on return to the app; tapping "Build N" in the title box forces a check. Reason: phone data.
