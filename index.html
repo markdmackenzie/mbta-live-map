@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MBTA subway map</title>
+<title>MBTA Service Map</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -16,19 +16,19 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 #map{position:fixed;inset:0;background:var(--bg)}
-#map .leaflet-tile-pane{filter:grayscale(1) contrast(1.15);opacity:var(--map)}
+#map .leaflet-tile-pane{filter:var(--filter,grayscale(1) contrast(1.15));opacity:var(--map)}
 #ov{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:500}
 header{position:fixed;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;pointer-events:none;z-index:1000}
 header>*{pointer-events:auto}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);box-shadow:0 3px 14px #0001}
-.title{padding:9px 14px;width:min(350px,calc(100vw - 24px))} /* fixed width: never changes with content */
+.title{padding:9px 14px;width:min(350px,calc(100vw - 24px))} /* fixed width: fits the longest status line */
 h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
 #status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #statusText{overflow:hidden;text-overflow:ellipsis}
-.title.note{width:auto;min-width:min(350px,calc(100vw - 24px));max-width:calc(100vw - 24px)} .title.note #status{white-space:normal} /* a message grows the panel so it shows in full */
+.title.note #status{white-space:normal} /* a longer message wraps */
 .fx{display:inline-block;text-align:right} .n3{width:2.1em} /* numbers right-aligned in fixed slots so digits never shift */
 .fu{display:inline-block;width:1.7em} /* 's' or 'min' in a fixed slot */
-.leaflet-top.leaflet-left .leaflet-control{margin-left:12px}
+.leaflet-top.leaflet-left .leaflet-control{margin-left:12px;margin-top:8px}
 .leaflet-touch .leaflet-bar,.leaflet-bar{box-shadow:none;border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-bar a{background:var(--panel)}
 #build{white-space:nowrap}
@@ -69,8 +69,17 @@ a{color:#3a8bfd}
 #trip #tripEnd{overflow:hidden}
 #tripEnd li{border-top:1px solid var(--line);font-weight:600}
 #tripNote{font-size:12px;color:var(--mute)}
-#layer{position:fixed;left:12px;bottom:18px;z-index:1000}
-#trip:not([hidden])~#layer{display:none} /* the trip panel takes this corner */
+#layer{padding:0;gap:6px;margin:7px 0 4px}
+#layer button{min-height:28px;padding:0 11px;font-size:12px;border-radius:6px;border:1px solid var(--line)}
+#layer button[aria-pressed=true]{border-color:var(--ink)}
+#dot{display:none!important}
+.zs{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.leaflet-container .zs a,.zs a{display:flex;align-items:center;justify-content:center;width:40px;height:36px;color:#3f444b}
+.zs a.leaflet-disabled{opacity:.35;cursor:default}
+.track{position:relative;width:40px;height:clamp(44px,11vh,104px);cursor:pointer;touch-action:none} /* touch-action: a drag moves the knob, not the page */
+.track::before{content:"";position:absolute;left:18.5px;top:7px;bottom:7px;width:3px;border-radius:2px;background:#c9cbc8}
+.track i{position:absolute;left:11px;width:18px;height:14px;margin-top:-7px;border-radius:4px;background:#fff;border:1px solid #8a8f96;box-shadow:0 1px 3px #0002;top:calc(7px + (1 - var(--v,0)) * (100% - 14px))}
+@media(max-height:520px){.track{display:none}} /* short screens keep just the buttons */
 #trip.board #tripStops{max-height:min(46vh,330px)}
 #trip.board #tripEnd{display:none}
 #trip li.dirh{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;line-height:18px;border-bottom:1px solid var(--line);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -107,7 +116,11 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Rapid transit, live</h1><div id="status"><span id="dot"></span><span id="statusText">Loading map…</span><span id="build"></span></div></div>
+  <div class="box title"><h1 id="h1">MBTA Service Map</h1>
+    <div class="seg" id="layer" role="group" aria-label="What to show">
+      <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button>
+    </div>
+    <div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
@@ -115,9 +128,6 @@ a{color:#3a8bfd}
   <div class="th"><div><h2 id="tripTitle"></h2><div id="tripFrom"></div></div><button type="button" id="tripClose" aria-label="Close">&times;</button></div>
   <ol id="tripStops"></ol><ol id="tripEnd"></ol><div id="tripNote"></div>
 </section>
-<div class="box seg" id="layer" role="group" aria-label="What to show">
-  <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button>
-</div>
 <section class="box" id="find" aria-label="Search stations and bus lines" hidden>
   <div class="fh"><input id="findQ" type="search" placeholder="Station or bus line" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" id="findClose" aria-label="Close search">&times;</button></div>
   <ul id="findList"></ul>
@@ -223,7 +233,7 @@ function finishStatic(){
 /* ================= MBTA ================= */
 const MBTA_API='https://api-v3.mbta.com';
 const MBTA={
-  id:'mbta',name:'MBTA',cars:true,title:'MBTA subway map',lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',builtInKey:'79472ca8b4cb4831a0da32d5b361642f',hiddenStore:'mbtaHidden2',
+  id:'mbta',name:'MBTA',cars:true,title:'MBTA Service Map',lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',builtInKey:'79472ca8b4cb4831a0da32d5b361642f',hiddenStore:'mbtaHidden2',
   credit:'Train data: MBTA',loading:'Loading lines and stations from the MBTA…',
   noTrains:'No trains are reporting right now. Service runs from about 5 AM to 1 AM.',
   keyTitle:'MBTA API key (optional)',
@@ -572,7 +582,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=59; // shown on the status line while builds are being checked
+const BUILD=60; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -600,7 +610,7 @@ function initMap(){
   const b=L.latLngBounds(frameBox.sw,frameBox.ne);
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,minZoom:1,worldCopyJump:true,attributionControl:true});
   const icon=(d,box='0 0 24 24')=>`<svg width="24" height="24" viewBox="${box}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
-  L.control.zoom({position:'topleft',zoomInText:icon('M5 12H19M12 5V19'),zoomOutText:icon('M5 12H19')}).addTo(map);map.attributionControl.setPrefix(false);
+  map.attributionControl.setPrefix(false);
   // lift Leaflet's controls above the drawing canvas so the buttons are never covered by the map overlay
   const cc=map._controlContainer;document.body.appendChild(cc);cc.style.cssText='position:fixed;inset:0;z-index:900;pointer-events:none';
   const T='&middot; '+S.credit;
@@ -622,31 +632,46 @@ function initMap(){
   }else BASES[LOOK.base]?.addTo(map); // other basemaps remain available from the address bar, e.g. ?base=esri
   map.fitBounds(b,{padding:[8,8]});
   const home={c:map.getCenter(),z:map.getZoom()};
-  const Reset=L.Control.extend({options:{position:'topleft'},onAdd(){
-    const bar=L.DomUtil.create('div','leaflet-bar reset'),a=L.DomUtil.create('a','',bar);
-    a.href='#';a.title='Reset view';a.setAttribute('role','button');a.setAttribute('aria-label','Reset view');
-    a.innerHTML=icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'); // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
-    L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);map.setView(home.c,home.z)});
-    return bar}});
-  new Reset().addTo(map);
-  const Find=L.Control.extend({options:{position:'topleft'},onAdd(){
-    const bar=L.DomUtil.create('div','leaflet-bar'),a=L.DomUtil.create('a','',bar);
-    a.href='#';a.title='Search stations and bus lines';a.setAttribute('role','button');a.setAttribute('aria-label','Search');findBtn=a;
-    a.innerHTML=icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20');
-    L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);openFind()});
-    return bar}});
-  new Find().addTo(map);
-  const Bright=L.Control.extend({options:{position:'topright'},onAdd(){
-    const bar=L.DomUtil.create('div','leaflet-bar'),half='<path d="M12 7a5 5 0 0 1 0 10Z" fill="currentColor"/>';
-    const mk=(title,sign,step)=>{
-      const a=L.DomUtil.create('a','',bar);a.href='#';a.title=title;a.setAttribute('role','button');a.setAttribute('aria-label',title);
-      a.innerHTML=icon('M9 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z'+sign,'1 0 24 24').replace('<path',half.replace('M12','M9')+'<path');
-      L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);setStrength(strength+step)});
-      return a};
-    const more=mk('Show more map detail','M19 4v6M16 7h6',.15),less=mk('Fade the map','M16 17h6',-.15);
-    this.mark=()=>{more.classList.toggle('leaflet-disabled',strength>=1);less.classList.toggle('leaflet-disabled',strength<=.15)};
-    bright=this;this.mark();return bar}});
-  new Bright().addTo(map);
+  const button=(box,title,svg,go)=>{
+    const a=L.DomUtil.create('a','',box);a.href='#';a.title=title;a.setAttribute('role','button');a.setAttribute('aria-label',title);a.innerHTML=svg;
+    L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);go(a)});
+    return a};
+  const control=build=>{const C=L.Control.extend({options:{position:'topleft'},onAdd(){
+    const el=build();L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);return el}});new C().addTo(map)};
+  // plus, a draggable slider, minus. The mouse wheel over any of the three steps it too.
+  const stepper=({names,icons,get,set,step})=>{
+    const el=L.DomUtil.create('div','zs');
+    const nudge=d=>{set(Math.min(1,Math.max(0,get()+d*step)));mark()};
+    const up=button(el,names[0],icons[0],()=>nudge(1));
+    const track=L.DomUtil.create('div','track',el);L.DomUtil.create('i','',track);
+    track.setAttribute('role','slider');track.setAttribute('aria-label',names[2]);track.setAttribute('aria-orientation','vertical');track.tabIndex=0;
+    const down=button(el,names[1],icons[1],()=>nudge(-1));
+    const mark=()=>{const v=get();track.style.setProperty('--v',v);track.setAttribute('aria-valuenow',Math.round(v*100));
+      up.classList.toggle('leaflet-disabled',v>.999);down.classList.toggle('leaflet-disabled',v<.001)};
+    const drag=e=>{const r=track.getBoundingClientRect();set(Math.min(1,Math.max(0,1-(e.clientY-r.top-7)/(r.height-14))));mark()};
+    let held=false;
+    L.DomEvent.on(track,'pointerdown',e=>{held=true;try{track.setPointerCapture(e.pointerId)}catch(_){}drag(e);L.DomEvent.stop(e)});
+    L.DomEvent.on(track,'pointermove',e=>{if(held)drag(e)});
+    L.DomEvent.on(track,'pointerup pointercancel lostpointercapture',()=>held=false);
+    L.DomEvent.on(track,'keydown',e=>{if(e.key==='ArrowUp')nudge(1);else if(e.key==='ArrowDown')nudge(-1);else return;L.DomEvent.stop(e)});
+    el.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();nudge(-Math.max(-1,Math.min(1,e.deltaY/100)))},{passive:false}); // proportional, so a trackpad does not race
+    el.mark=mark;mark();return el;
+  };
+  const Z0=map.getMinZoom(),Z1=map.getMaxZoom();
+  control(()=>{const el=stepper({names:['Zoom in','Zoom out','Zoom level'],icons:[icon('M5 12H19M12 5V19'),icon('M5 12H19')],
+    get:()=>(map.getZoom()-Z0)/(Z1-Z0),set:v=>map.setZoom(Math.round((Z0+v*(Z1-Z0))*4)/4,{animate:false}),step:.5/(Z1-Z0)});
+    map.on('zoom zoomend',el.mark);return el});
+  let brightness;
+  const shade='<path d="M9 7a5 5 0 0 1 0 10Z" fill="currentColor"/>',sun=sign=>icon('M9 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10Z'+sign,'1 0 24 24').replace('<path',shade+'<path');
+  control(()=>brightness=stepper({names:['Show more map detail','Fade the map','Map brightness'],icons:[sun('M19 4v6M16 7h6'),sun('M16 17h6')],
+    get:()=>strength,set:setStrength,step:.07}));
+  control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
+    button(bar,'Reset view and brightness',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
+      ()=>{map.setView(home.c,home.z);setStrength(DEFAULT_STRENGTH);brightness.mark()});
+    return bar});
+  control(()=>{const bar=L.DomUtil.create('div','leaflet-bar');
+    findBtn=button(bar,'Search stations and bus lines',icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20'),openFind);
+    return bar});
   map.on('click',tapMap);
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
   window.transitMap=map;
@@ -787,12 +812,18 @@ function segIndex(p,s){const C=p.stopS;let lo=1,hi=C.length-1;while(lo<hi){const
 // how strongly lines draw relative to cars: tint (1 = full colour, lower = mixed toward white), line width factor,
 // and an optional soft shadow under cars. Overridable from the address bar: ?tint=.55&lw=.72&shadow=1
 const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2),base:q.get('base')||'voyager',map:n('map',.45)}})();
-let strength=LOOK.map,bright=null;
-try{const v=parseFloat(sessionStorage.getItem('mbtaStrength'));if(isFinite(v))strength=v}catch(e){}
-function setStrength(v){
-  strength=Math.min(1,Math.max(.15,Math.round(v*100)/100));
-  try{sessionStorage.setItem('mbtaStrength',strength)}catch(e){}
-  document.documentElement.style.setProperty('--map',strength);bright?.mark();
+const DEFAULT_STRENGTH=LOOK.map*.7;
+let strength=DEFAULT_STRENGTH;
+try{const v=parseFloat(sessionStorage.getItem('mbtaBright'));if(v>=0&&v<=1)strength=v}catch(e){}
+function paintStrength(){
+  const k=Math.max(0,(strength-.7)/.3),st=document.documentElement.style;
+  st.setProperty('--map',Math.min(1,strength/.7));
+  st.setProperty('--filter',`grayscale(1) brightness(${1-.3*k}) contrast(${1.15+1.85*k})`);
+}
+function setStrength(v){ // kept for this session only
+  strength=Math.min(1,Math.max(0,v));
+  try{sessionStorage.setItem('mbtaBright',strength)}catch(e){}
+  paintStrength();
 }
 // same colour with most of its saturation removed, and a little paler
 const muted=hex=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255],g=.3*c[0]+.59*c[1]+.11*c[2];return 'rgb('+c.map(v=>Math.round(255-(255-(g+(v-g)*.3))*.6)).join(',')+')'};
@@ -1311,8 +1342,8 @@ function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTime
 const closeFind=()=>{$('findQ').blur();$('find').hidden=true};
 async function openFind(){
   if(!$('find').hidden){closeFind();return}
-  const y=findBtn.getBoundingClientRect().top; // level with the button; one button higher on phones, to clear the keyboard
-  $('find').style.top=(innerWidth<600?y-52:y)+'px';
+  const y=findBtn.getBoundingClientRect().top,top=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr'))+10;
+  $('find').style.top=(innerWidth<600?top:Math.max(top,Math.min(y,innerHeight*.6-60)))+'px'; // level with the button if there's room
   $('find').hidden=false;$('findQ').value='';findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
   MBTA.loadRail().then(findRender).catch(()=>{}); // rail stations are searchable even with that layer off
   if(allRoutes)return;
@@ -1472,16 +1503,16 @@ function tickStatus(){
   if(errCount||!lastPoll||!S)return;
   const n=[...vehicles.values()].filter(v=>!v.gone&&shown.has(lookOf(v.route)?.id)).length;
   const sec=Math.round((performance.now()-lastPoll)/1000);
-  const [v,u]=sec<60?[sec,'s']:sec<6000?[Math.floor(sec/60),'min']:['99+','min']; // up to 99 min, then 99+
+  const [v,u]=sec<60?[sec,'second']:sec<6000?[Math.floor(sec/60),'minute']:['99+','minute']; // up to 99 minutes, then 99+
   document.querySelector('header .title').classList.remove('note');
-  $('statusText').innerHTML=`<span class="fx n3">${Math.min(n,999)}</span> ${S.offsets?'trains (est.)':'vehicles live'} · updated <span class="fx n3">${v}</span> <span class="fu">${u}</span>ago · Build ${BUILD}`;
+  $('statusText').textContent=`Build ${BUILD} · ${n} ${S.offsets?'trains (est.)':n===1?'vehicle':'vehicles'} · updated ${v} ${u}${v===1?'':'s'} ago`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);store.set(S.hiddenStore,JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))));renderChips();tickStatus()});
 const setFilt=open=>{if(open)$('chips').style.top=($('filtBtn').getBoundingClientRect().bottom+6)+'px';$('chips').hidden=!open;$('filtBtn').setAttribute('aria-expanded',open)};
 $('filtBtn').addEventListener('click',e=>{e.stopPropagation();setFilt($('chips').hidden)});
 document.addEventListener('click',e=>{if(!e.composedPath().some(n=>n.classList?.contains('filt')))setFilt(false)}); // path survives the chips re-rendering
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setFilt(false)});
-document.documentElement.style.setProperty('--map',strength); // map strength (default 45%)
+paintStrength();
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S&&b.dataset.s!==S.id)activate(b.dataset.s)});
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});

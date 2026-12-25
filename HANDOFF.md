@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 59
+- **Latest build at handoff:** Build 60
 
 ## Repo layout
 
@@ -90,14 +90,13 @@ Push to the `preview` branch (GitHub Pages only deploys `main`) and view https:/
 - Search (beside the magnifier) covers subway and commuter rail stations as well as bus lines (`showStation`).
 - Top-right map strength buttons (`setStrength`, 0.15 to 1), kept in `sessionStorage` only. Station names darken from zoom 15.5.
 
-### On-screen UI (Marco wants only this)
+### On-screen UI (Marco wants only this; Build 60)
 
-- **Title panel** (top-left): "MBTA subway map" + one status line: "N vehicles live · updated N s ago · Build N". Fixed width `min(350px, 100vw − 24px)`; numbers sit in fixed right-aligned slots (count 3 digits; 0–59 s, 1–99 min, then "99+ min") so digits never shift. Messages (loading, connection problem, rate limit, offline) may widen/wrap the panel (`setNote()`).
-- **Zoom + / −** and **reset** (clockwise arrow, tip at ~1:30) top-left, left-aligned under the panel, no shadow. Leaflet dims +/− at the zoom limits. Leaflet's control container is moved to `<body>` above the canvas (the canvas used to cover it).
-- **Credits:** 7 px bottom-right, required OpenStreetMap + CARTO attribution and "Train data: MBTA".
-- **Layer toggles:** Subway, Bus, Commuter Rail, bottom-left.
-- Hidden for now: Boston/Bay Area switch (`#sys`), Filters button (`.filt`). Bottom legend/settings panel removed.
-- Map fills the screen (no frame mask); panning and zoom-out are unlimited (min zoom 1); the reset button returns to the system view.
+- **Title module** (top-left): "MBTA Service Map", then the Subway / Bus / Commuter Rail toggles, then "Build N · N vehicles · updated N seconds ago" (only the last part changes length). No status dot.
+- **One vertical stack under it:** zoom (+, slider, −), brightness (+, slider, −), reset (view and brightness), search. Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
+- **Brightness** (`setStrength`, 0 to 1, `sessionStorage`): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Default is `LOOK.map * .7`.
+- **Credits:** bottom-right.
+- Hidden: Boston/Bay Area switch, Filters.
 
 ## Keys
 
