@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 73 (preview; live is 71)
+- **Latest build at handoff:** Build 74 (preview; live is 71)
 
 ## Repo layout
 
@@ -133,3 +133,4 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 - Build 70: the self-update check runs on load, once an hour while on screen, and on tap of "Build N". No longer on every return to the app.
 - Build 71: on a station board where Green Line branches share a column, the line under each time is the letter and final destination ("D · Riverside").
 - Build 72 (preview): service alerts (`pollAlerts`, every minute, for the layers switched on). One panel lists the unseen ones; only "Dismiss" closes it; ids are kept in localStorage `mbtaAlertsSeen`. Test with `?testalerts` (or `=2`, `=3` for unseen ones). The build number left the status line for a new About panel (title row), which shows build and date (`BUILD`, `BUILT`), credits, and checks for an update when the build line is tapped.
+- Build 74 (preview): About has a "Service alerts" link that shows every current alert, seen or not, with a "Close" button.

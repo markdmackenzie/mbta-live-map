@@ -44,7 +44,7 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .card p{margin:6px 0}
 .card a{color:inherit}
 .card .credits{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
-#build{border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;padding:6px 0}
+#build,#alertsLink{border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;padding:6px 0}
 #build.busy{opacity:.35}
 #alertList{list-style:none;margin:0;padding:0}
 #alertList li{border-top:1px solid var(--line);padding:8px 0}
@@ -150,6 +150,7 @@ a{color:#3a8bfd}
   <div class="ch"><h2 id="aboutTitle">MBTA Service Map</h2><button type="button" id="aboutClose" aria-label="Close">&times;</button></div>
   <div class="body">
     <p>&copy; Mark MacKenzie, 2026&ndash;2027, with help from Claude</p>
+    <p><button type="button" id="alertsLink">Service alerts</button></p>
     <p><button type="button" id="build" title="Check for a newer build"></button></p>
     <div class="credits">
       <p>Train, bus and alert data: <a href="https://www.mbta.com/developers" target="_blank" rel="noopener">MBTA</a></p>
@@ -624,7 +625,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=73,BUILT='December 24, 2026'; // shown in About; change both together
+const BUILD=74,BUILT='December 24, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1611,7 +1612,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setAbout(false)});
 // Service alerts for whatever is switched on. Each stays up until Dismiss is pressed, then never returns on this device.
 const SEEN='mbtaAlertsSeen';
 let seenAlerts=[];try{seenAlerts=JSON.parse(store.get(SEEN)||'[]')}catch(e){}
-let alertIds=[],alertSeq=0;
+let alertIds=[],alertSeq=0,reviewing=false; // reviewing: opened from About, so seen ones show too
 // Make-believe alerts for trying this out: add ?testalerts to the address (?testalerts=2, 3... for ones not seen yet)
 const testAlerts=new URLSearchParams(location.search).get('testalerts');
 const fakeAlerts=()=>[
@@ -1628,20 +1629,26 @@ async function pollAlerts(){
   try{
     const all=testAlerts!==null?[{data:fakeAlerts()}]:await Promise.all(q.map(f=>MBTA.get('/alerts?'+f+'&filter[datetime]=NOW&fields[alert]=header,severity,service_effect')));
     if(seq!==alertSeq)return;
-    const fresh=new Map();for(const r of all)for(const a of r.data)if(!seenAlerts.includes(a.id))fresh.set(a.id,a.attributes);
+    const fresh=new Map();for(const r of all)for(const a of r.data)if(reviewing||!seenAlerts.includes(a.id))fresh.set(a.id,a.attributes);
     showAlerts([...fresh].sort((a,b)=>b[1].severity-a[1].severity));
-  }catch(e){} // try again in a minute
+  }catch(e){if(reviewing&&seq===alertSeq&&!alertIds.length)$('alertList').innerHTML='<li>Can\u2019t reach the MBTA; retrying.</li>'} // try again in a minute
 }
 function showAlerts(list){
   const ids=list.map(x=>x[0]),same=ids.join()===alertIds.join();alertIds=ids;
-  $('alerts').hidden=!list.length;
+  $('alerts').hidden=!list.length&&!reviewing;
+  if(!list.length&&reviewing){$('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>No alerts right now.</li>';return}
   if(!list.length||same)return; // leave the list where it was scrolled to
   $('alertTitle').textContent=list.length===1?'Service alert':list.length+' service alerts';
   $('alertList').innerHTML=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
 }
 $('alertOk').addEventListener('click',()=>{
   seenAlerts=[...seenAlerts,...alertIds].slice(-600);store.set(SEEN,JSON.stringify(seenAlerts));
-  alertSeq++;alertIds=[];$('alerts').hidden=true;pollAlerts(); // anything that arrived meanwhile
+  alertSeq++;alertIds=[];reviewing=false;$('alertOk').textContent='Dismiss';$('alerts').hidden=true;pollAlerts(); // anything that arrived meanwhile
+});
+$('alertsLink').addEventListener('click',()=>{
+  setAbout(false);reviewing=true;alertIds=[];
+  $('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>Loading&hellip;</li>';$('alertOk').textContent='Close';$('alerts').hidden=false;
+  pollAlerts();
 });
 setInterval(pollAlerts,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts()});
