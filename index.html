@@ -626,7 +626,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=81,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=82,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -828,7 +828,7 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
 // Branch letters, shown from zoom LETTER_Z (13.25):
-//   westbound Green Line, Park Street to Kenmore (E: to Copley): B/C/D/E on the roof
+//   westbound Green Line, Government Center to Kenmore (E: to Copley): B/C/D/E on the roof
 //   southbound Red Line, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car
 const LETTER_Z=13.25;
 function inSpan(p,fam,from,to){ // is the car between these two stations on the track it is following
@@ -867,7 +867,7 @@ async function lookUpBranch(trip,e){
 function carLetter(v,p,z){
   if(!p.pat||v.dir!==0||z<LETTER_Z)return null;
   const g=/^Green-([BCDE])$/.exec(v.route);
-  if(g)return inSpan(p,'Green','Park Street',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
+  if(g)return inSpan(p,'Green','Government Center',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
   if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
   const t=letterBranch(v);return t?{t,left:true}:null;
 }
