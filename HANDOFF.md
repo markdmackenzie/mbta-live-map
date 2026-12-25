@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 78 (live)
+- **Latest build at handoff:** Build 80 (live)
 
 ## Repo layout
 
@@ -61,9 +61,11 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 `LOOK` values can be overridden from the address bar for experiments: `?tint=.5&lw=.7&shadow=1&base=esri&map=.6` (`base`: `voyager` default, `esri`, `osm`, `positron`, `positronNL`, `voyagerNL`).
 
-### Roof letters (Build 78)
+### Branch letters (Builds 78-79)
 
-Westbound (`direction_id` 0) Green Line cars show B/C/D/E on the roof between Park Street and Kenmore (E: to Copley), from zoom 15.25 (`LETTER_STEP`, `roofLetter()`, drawn in `drawCar`). Inter Tight 600, a third of the car length, 2 px above the roof, turns with the car.
+`carLetter()`, drawn in `drawCar`, from zoom 15.25 (`LETTER_STEP`); Inter Tight 600, a third of the car length; `direction_id` 0 only.
+- Green westbound, Park Street to Kenmore (E: to Copley): B/C/D/E, 2 px above the roof, turns with the car.
+- Red southbound, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car. `letterBranch()`: next stop, else trip headsign, else predictions; cached per trip.
 
 ### Trip view (tap a car)
 

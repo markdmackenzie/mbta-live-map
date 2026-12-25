@@ -126,6 +126,7 @@ a{color:#3a8bfd}
 #findList b{flex:none;min-width:3em;text-align:center;background:#FFC72C;border:1px solid #6B5100;border-radius:4px;padding:1px 4px;font-weight:600}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);padding:8px 14px;font-size:14px;z-index:1050;white-space:nowrap}
 #toast[hidden]{display:none}
+#retry{border:0;background:none;padding:12px 0;margin:-12px 0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer}
 #msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;font-size:15px;text-align:center;max-width:calc(100% - 24px);z-index:1000}
 .leaflet-control-container .leaflet-control-attribution{font:7px/1.3 "Inter Tight",system-ui,sans-serif;padding:0 3px;margin:0;background:rgba(255,255,255,.55);color:#8a8f96}
 .leaflet-control-attribution a{color:#8a8f96}
@@ -625,7 +626,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=78,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=80,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -826,18 +827,49 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
   return null;
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
-// Branch letter on the roof of westbound Green Line cars between Park Street and Kenmore (the E turns off after Copley),
-// shown once the full-size car is on screen (zoom STEP_Z[LETTER_STEP-1], 15.25)
+// Branch letters, shown once the full-size car is on screen (zoom STEP_Z[LETTER_STEP-1], 15.25):
+//   westbound Green Line, Park Street to Kenmore (E: to Copley): B/C/D/E on the roof
+//   southbound Red Line, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car
 const LETTER_STEP=6;
-function roofLetter(v,p){
-  const m=/^Green-([BCDE])$/.exec(v.route);if(!m||v.dir!==0||!p.pat)return '';
-  const P=p.pat;
-  if(!P.letterSpan){
-    const ends=['Park Street',m[1]==='E'?'Copley':'Kenmore'].map(n=>stations.find(s=>s.name===n&&s.fams.includes('Green')));
-    if(!ends[0]||!ends[1])return '';
-    const [a,b]=ends.map(s=>nearest(P,s.x,s.y).s).sort((i,j)=>i-j);P.letterSpan=[a-60,b+60]; // metres of slack for a car standing at either end
+function inSpan(p,fam,from,to){ // is the car between these two stations on the track it is following
+  const P=p.pat,k=from+'|'+to,spans=P.spans||(P.spans={});
+  if(!spans[k]){
+    const ends=[from,to].map(n=>stations.find(s=>s.name===n&&s.fams.includes(fam)));
+    if(!ends[0]||!ends[1])return false;
+    const [a,b]=ends.map(s=>nearest(P,s.x,s.y).s).sort((i,j)=>i-j);spans[k]=[a-60,b+60]; // metres of slack for a car standing at either end
   }
-  return p.s>=P.letterSpan[0]&&p.s<=P.letterSpan[1]?m[1]:'';
+  return p.s>=spans[k][0]&&p.s<=spans[k][1];
+}
+// The feed gives both Red Line branches one route id. The next stop settles it once that is on a branch; before then
+// the trip's headsign does, and for added trips (no trip record) the stops it has predictions for. Each trip is
+// looked up once, and only when its letter is about to be drawn, to spare phone data.
+const BRANCH_STOPS={A:['Savin Hill','Fields Corner','Shawmut','Ashmont'],B:['North Quincy','Wollaston','Quincy Center','Quincy Adams','Braintree']};
+const branchOfStop=id=>{const n=stopInfo[id]?.name;return Object.keys(BRANCH_STOPS).find(k=>BRANCH_STOPS[k].includes(n))||''};
+const branches=new Map(); // trip id -> {b:'A'|'B'|'',at:time asked}
+function letterBranch(v){
+  const near=branchOfStop(v.stop);if(near)return near;
+  if(!v.trip)return '';
+  let e=branches.get(v.trip);
+  if(!e||(!e.b&&Date.now()-e.at>60000)){e={b:'',at:Date.now()};branches.set(v.trip,e);lookUpBranch(v.trip,e)}
+  return e.b;
+}
+async function lookUpBranch(trip,e){
+  const id=encodeURIComponent(trip);
+  try{
+    const t=(await MBTA.get('/trips?filter[id]='+id+'&fields[trip]=headsign')).data[0],h=t?.attributes.headsign;
+    e.b=h==='Ashmont'?'A':h==='Braintree'?'B':'';
+    if(!e.b){
+      const r=await MBTA.get('/predictions?filter[trip]='+id+'&fields[prediction]=direction_id');
+      e.b=r.data.map(d=>branchOfStop(d.relationships.stop?.data?.id)).find(Boolean)||'';
+    }
+  }catch(err){} // asked again in a minute
+}
+function carLetter(v,p,z){
+  if(!p.pat||v.dir!==0||stepFor(z)<LETTER_STEP)return null;
+  const g=/^Green-([BCDE])$/.exec(v.route);
+  if(g)return inSpan(p,'Green','Park Street',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
+  if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
+  const t=letterBranch(v);return t?{t,left:true}:null;
 }
 function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter){
   const l=stepFor(z),e=sprite(fam,l,stopped);if(!e)return false;
@@ -847,12 +879,19 @@ function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter){
   if(ring){ctx.beginPath();ctx.arc(px,py,Math.max(11,STEP_LEN[l]*.62+6),0,7);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=fam.dark;ctx.stroke()}
   if(LOOK.shadow&&e.sh)put(e.sh,LOOK.shadow); // same direction for every car, whichever way it faces
   put(e.cv,0);
-  if(letter&&l>=LETTER_STEP){ // sized from the car's length, 2 px clear of its roof, turned with the car but never mirrored
-    const L=STEP_LEN[l],roof=-27*L/192,dx=stopped?0:(left?-6:6)*L/192; // roof line in carSVG; dx follows the moving car's lean
-    ctx.save();ctx.translate(px,py);ctx.rotate(rot);
-    ctx.font=`600 ${Math.round(L/3)}px "Inter Tight",system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='alphabetic';
-    ctx.lineJoin='round';ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.strokeText(letter,dx,roof-2);
-    ctx.fillStyle=fam.dark;ctx.fillText(letter,dx,roof-2);ctx.restore();
+  if(letter){ // sized from the car's length
+    const L=STEP_LEN[l],size=Math.round(L/3);let x,y;
+    ctx.save();ctx.font=`600 ${size}px "Inter Tight",system-ui,sans-serif`;
+    if(letter.left){ // upright, level with the car's middle, 2 px clear of whatever part of the car is at that height
+      const c=Math.abs(Math.cos(ang)),n=Math.abs(Math.sin(ang)),half=26*L/192,cap=size*.73;
+      const reach=Math.min(c*L/2+n*half,n>.01?(half+cap/2*c)/n:L/2);
+      x=px-reach-2;y=py+cap/2;ctx.textAlign='right';
+    }else{ // on the roof: 2 px clear of it, turned with the car but never mirrored
+      ctx.translate(px,py);ctx.rotate(rot);
+      x=stopped?0:(left?-6:6)*L/192;y=-27*L/192-2;ctx.textAlign='center'; // x follows the moving car's lean
+    }
+    ctx.textBaseline='alphabetic';ctx.lineJoin='round';ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.strokeText(letter.t,x,y);
+    ctx.fillStyle=fam.dark;ctx.fillText(letter.t,x,y);ctx.restore();
   }
   return [px,py];
 }
@@ -978,7 +1017,7 @@ function draw(now){
     const atStop=v.stopped&&!gliding;
     ctx.globalAlpha=Math.max(0,alpha);
     if(fam===BUS){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
-    if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z,chosen,roofLetter(v,p)))){ctx.globalAlpha=1;continue}
+    if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z,chosen,carLetter(v,p,z)))){ctx.globalAlpha=1;continue}
     v.hit=[X,Y];
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
     ctx.save();ctx.translate(X,Y);ctx.rotate(ang);
@@ -1677,6 +1716,22 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(SYSTEMS[id]&&id!==S?.id)activate(id)});
 
 // switch systems: tear down the current map and load the other one
+// A failed start-up leaves nothing running, so the word "reload" in its message tries again in place. (Reloading the
+// page itself could strand the home-screen app on an error page if the connection is still down.)
+function loadFailed(text){
+  const b=document.createElement('button');b.id='retry';b.type='button';b.textContent='reload';b.onclick=retryLoad;
+  $('msg').replaceChildren(text+' Check your connection and ',b,'.');
+}
+async function retryLoad(){
+  $('msg').textContent=S.loading;
+  await new Promise(r=>setTimeout(r,600)); // offline, the attempt fails at once: show that it was made
+  if(!window.L)await new Promise(done=>{ // the map library never arrived: ask for it again
+    const css=document.querySelector('link[href*="leaflet"]');if(css)css.replaceWith(css.cloneNode());
+    const js=document.createElement('script');js.src=document.querySelector('script[src*="leaflet"]').src;
+    js.onload=done;js.onerror=()=>{js.remove();done()};document.head.appendChild(js);
+  });
+  activate(S.id);
+}
 async function activate(id){
   const g=++gen;clearTimeout(timer);
   S=SYSTEMS[id];store.set('transitSystem',id);
@@ -1692,8 +1747,8 @@ async function activate(id){
   $('sys').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===id));
   $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
   renderChips();
-  if(!window.L){$('msg').textContent='Could not load the map library. Check your connection and reload.';return}
-  try{await S.load(g)}catch(e){if(g!==gen)return;$('msg').textContent='Could not load the '+S.name+' map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';setNote('Offline');return}
+  if(!window.L){loadFailed('Could not load the map library.');return}
+  try{await S.load(g)}catch(e){if(g!==gen)return;loadFailed('Could not load the '+S.name+' map data ('+e.message+').');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   initMap();$('msg').textContent='Finding trains…';poll();
   if(S===MBTA)applyLayers();
