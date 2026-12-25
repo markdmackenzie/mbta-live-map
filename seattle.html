@@ -408,6 +408,7 @@ const SEA={
     merged.forEach(s=>s.both=s.fams.length>1);
     patterns=pats;stations=merged;finishStatic();markShared();
   },
+  async fetchLive(){return (await this.get('/vehicles?filter[route]='+this.all())).data},
   snap(route,dir,x,y,prevPat){
     let cands=patterns.filter(p=>p.route===route&&p.dir===dir);
     if(!cands.length)cands=patterns.filter(p=>p.route===route);
