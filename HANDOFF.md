@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 76 (preview; live is 75)
+- **Latest build at handoff:** Build 77 (preview; live is 75)
 
 ## Repo layout
 
@@ -136,3 +136,4 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 - Build 74: About has a "Service alerts" link that shows every current alert, seen or not, with a "Close" button.
 - Build 75: removed the `?testalerts` switch.
 - Build 76 (preview): unseen alerts first appear 20 seconds after the map loads (`ALERT_WAIT`), on every load.
+- Build 77 (preview): Reset and the home view re-measure the screen first (`refit`), and again 400 ms after a rotation. For Marco's report that Reset goes wrong on iPhone after rotating; not reproduced in Chromium, awaiting his test.

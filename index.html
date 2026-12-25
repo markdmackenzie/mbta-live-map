@@ -625,7 +625,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=76,BUILT='December 24, 2026'; // shown in About; change both together
+const BUILD=77,BUILT='December 24, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -678,6 +678,7 @@ function initMap(){
   // "Beside" is skipped when there's no room for it: a negative space there made Leaflet answer with the closest zoom.
   const track=L.latLngBounds(patterns.flatMap(p=>p.pts.map(([x,y])=>unproj(x,y)))); // the subway itself (rail isn't loaded yet), without b's margin
   const fitHome=()=>{
+    refit(); // measure the screen as it is now: after a rotation the remembered size can be out of date
     const r=document.querySelector('header .title').getBoundingClientRect();
     const pads=[[62,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
     const p=pads[1]&&pads[1].z>pads[0].z?pads[1]:pads[0];
@@ -1579,6 +1580,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setFilt(false)});
 paintStrength();
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S&&b.dataset.s!==S.id)activate(b.dataset.s)});
 addEventListener('resize',resize);
+// iPhones can report a rotation before the new size has settled, so look again shortly afterwards
+function refit(){scrollTo(0,0);resize();map?.invalidateSize({animate:false})}
+for(const t of ['orientationchange','resize'])addEventListener(t,()=>{clearTimeout(refit.t);refit.t=setTimeout(refit,400)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 $('tripClose').onclick=()=>board?closeBoard():closeTrip();
 $('layer').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&map)toggleLayer(b.dataset.l)});
