@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 68 (preview; live is 67)
+- **Latest build at handoff:** Build 69 (live)
 
 ## Repo layout
 
@@ -31,7 +31,7 @@ Marco wants nothing else in the repo: no extra version folders.
 Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything else is drawn on a full-screen `<canvas id="ov">` overlay every animation frame in `draw()`: lines, station dots, station names, train markers.
 
 - **System adapters:** `MBTA` and `BART` objects (`load`, `fetchLive`, `ingest`) plug into a shared engine; `activate(id)` tears down and loads a system. **The Bay Area (BART) map is parked:** the switch is hidden (`#sys`) and `activate('mbta')` is forced at startup. BART code still works but is untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it.
-- **MBTA data:** V3 API with a built-in key, polls `/vehicles` (revenue only) every 3 s; falls back to keyless 10 s if the key is rejected. Silver Line buses off route are drawn where they report; the app reloads itself when a newer `BUILD` is published. Route shapes and stops from `/route_patterns` at load.
+- **MBTA data:** V3 API with a built-in key, polls `/vehicles` (revenue only) every 10 s (Build 69, Marco's call to save phone data; was 3 s); drops the key if it is rejected. Silver Line buses off route are drawn where they report; the app reloads itself when a newer `BUILD` is published. Route shapes and stops from `/route_patterns` at load.
 - **Projection:** local metres around `LAT0/LON0` for snapping, web mercator for drawing.
 - **Station dots** are snapped onto their lines (`snapStations()`); where two lines cross within 200 m, the dot sits on the crossing.
 - **Doors open only when** the feed says STOPPED_AT, the train is within 150 m of one of its stations, its position hasn't moved >15 m since the last poll, and its marker isn't still gliding.
@@ -129,4 +129,4 @@ The development sandbox can't reach MBTA, BART, CARTO or map tiles. Testing has 
 - Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the automated reply said up to 20 days. When it arrives, swap the constant.
 - Lines: 1 Line and 2 Line, drawn side by side on shared track. Buses: King County Metro, Sound Transit and the streetcars, refreshed every 30 s (King County Metro's vehicle feed alone is about 1.7 MB per refresh). No commuter rail (Sounder), T Line, Community Transit or Pierce Transit.
 - Build 67 (`index.html`, preview): `fitHome()` skips framing beside the title panel when there is no room, as `seattle.html` does. Before this, screens about 382 px wide or narrower could open fully zoomed in.
-- Build 68 (preview): the self-update check runs every 10 minutes (was 1) and on return to the app; tapping "Build N" in the title box forces a check. Reason: phone data.
+- Build 68: the self-update check runs every 10 minutes (was 1) and on return to the app; tapping "Build N" in the title box forces a check. Reason: phone data.

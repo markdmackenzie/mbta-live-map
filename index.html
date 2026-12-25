@@ -242,7 +242,7 @@ const MBTA={
   credit:'Train data: MBTA',loading:'Loading lines and stations from the MBTA…',
   noTrains:'No trains are reporting right now. Service runs from about 5 AM to 1 AM.',
   keyTitle:'MBTA API key (optional)',
-  keyText:'Without a key the MBTA allows 20 requests a minute, so trains refresh every 10 seconds. With a free key the map refreshes every 3 seconds. Get one at <a href="https://api-v3.mbta.com/register" target="_blank" rel="noopener">api-v3.mbta.com/register</a>. It is kept only in this browser.',
+  keyText:'Without a key the MBTA allows 20 requests a minute, so you can run out. A free key raises the limit; trains refresh every 10 seconds either way. Get one at <a href="https://api-v3.mbta.com/register" target="_blank" rel="noopener">api-v3.mbta.com/register</a>. It is kept only in this browser.',
   fam:[
     {id:'Red',name:'Red',c:'#DA291C',routes:['Red']},
     {id:'Mattapan',name:'Mattapan',c:'#DA291C',routes:['Mattapan']},
@@ -252,7 +252,7 @@ const MBTA={
     {id:'Silver',name:'Silver',c:'#7C878E',routes:['741','742','743','751','749','746']},
     {id:'Rail',name:'Commuter Rail',c:'#80276C',routes:[]} // routes come from the MBTA when the layer is first turned on
   ],
-  pollMs:()=>key?3000:10000,
+  pollMs:()=>10000, // 10 s even with a key: 3 s used over three times the data for little new
   url(path){return MBTA_API+path+(key?(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key):'')},
   async get(path){const r=await fetch(this.url(path));if(key&&(r.status===400||r.status===403)){key='';pollMs=this.pollMs();return this.get(path)} // key rejected
     if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},
@@ -587,7 +587,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=68; // shown on the status line while builds are being checked
+const BUILD=69; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
