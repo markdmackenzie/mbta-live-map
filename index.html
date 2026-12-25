@@ -584,7 +584,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=63; // shown on the status line while builds are being checked
+const BUILD=64; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -632,8 +632,15 @@ function initMap(){
     const names=carto('voyager_only_labels'),sync=()=>{const on=map.getZoom()>=NAMES_Z+3;if(on&&!map.hasLayer(names))names.addTo(map);else if(!on&&map.hasLayer(names))map.removeLayer(names)};
     map.on('zoomend',sync);sync();
   }else BASES[LOOK.base]?.addTo(map); // other basemaps remain available from the address bar, e.g. ?base=esri
-  map.fitBounds(b,{padding:[8,8]});
-  const home={c:map.getCenter(),z:map.getZoom()};
+  // home view: the whole subway as large as it goes without hiding any of it behind the title panel or the controls.
+  // Clear the panel either from below (narrow screens) or from beside it (wide ones), whichever allows the closer zoom.
+  const fitHome=()=>{
+    const r=document.querySelector('header .title').getBoundingClientRect();
+    const pads=[[62,r.bottom+8],[r.right+8,10]].map(tl=>({tl,z:map.getBoundsZoom(b,false,L.point(tl[0]+12,tl[1]+20))}));
+    const p=pads[1].z>pads[0].z?pads[1]:pads[0];
+    map.fitBounds(b,{paddingTopLeft:p.tl,paddingBottomRight:[12,20],animate:false});
+  };
+  fitHome();
   const button=(box,title,svg,go)=>{
     const a=L.DomUtil.create('a','',box);a.href='#';a.title=title;a.setAttribute('role','button');a.setAttribute('aria-label',title);a.innerHTML=svg;
     L.DomEvent.on(a,'click',e=>{L.DomEvent.preventDefault(e);L.DomEvent.stopPropagation(e);go(a)});
@@ -672,7 +679,7 @@ function initMap(){
     get:()=>strength,set:setStrength,step:.07}));
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
     button(bar,'Reset view and brightness',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
-      ()=>{map.setView(home.c,home.z);setStrength(DEFAULT_STRENGTH);brightness.mark()});
+      ()=>{fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
@@ -816,7 +823,6 @@ function segIndex(p,s){const C=p.stopS;let lo=1,hi=C.length-1;while(lo<hi){const
 const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2),base:q.get('base')||'voyager',map:n('map',.45)}})();
 const DEFAULT_STRENGTH=LOOK.map*.7;
 let strength=DEFAULT_STRENGTH;
-try{const v=parseFloat(sessionStorage.getItem('mbtaBright'));if(v>=0&&v<=1)strength=v}catch(e){}
 function paintStrength(){
   const k=Math.max(0,(strength-.7)/.3),st=document.documentElement.style;
   st.setProperty('--map',Math.min(1,strength/.7));
@@ -824,9 +830,8 @@ function paintStrength(){
   const S=1.15+2.85*k,W=1.075-.085*k,c=2*(S+.5-W);
   st.setProperty('--filter',`grayscale(1) brightness(${(S/c).toFixed(3)}) contrast(${c.toFixed(3)})`);
 }
-function setStrength(v){ // kept for this session only
+function setStrength(v){ // lasts until the page is reloaded
   strength=Math.min(1,Math.max(0,v));
-  try{sessionStorage.setItem('mbtaBright',strength)}catch(e){}
   paintStrength();
 }
 // same colour with most of its saturation removed, and a little paler
@@ -1474,11 +1479,7 @@ function applyLayers(){
   if(on.rail)MBTA.loadRail().then(()=>{if(on.rail)poll()}).catch(()=>setNote('Couldn\u2019t load commuter rail; turn it off and on to retry'));
   tickStatus();
 }
-function toggleLayer(k){on[k]=!on[k];store.set('mbtaLayers',JSON.stringify(Object.keys(on).filter(x=>on[x])));applyLayers()}
-function restoreLayers(){
-  try{const a=JSON.parse(store.get('mbtaLayers'));if(Array.isArray(a))for(const k in on)on[k]=a.includes(k)}catch(e){}
-  applyLayers();
-}
+function toggleLayer(k){on[k]=!on[k];applyLayers()} // not remembered: every load starts with just the subway
 // a dot with a nose when zoomed out; a tag with the route number once close enough to read it
 function drawBus(v,X,Y,ang,z,ring){
   ctx.save();ctx.translate(X,Y);
@@ -1564,7 +1565,7 @@ async function activate(id){
   try{await S.load(g)}catch(e){if(g!==gen)return;$('msg').textContent='Could not load the '+S.name+' map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   initMap();$('msg').textContent='Finding trains…';poll();
-  if(S===MBTA)restoreLayers();
+  if(S===MBTA)applyLayers();
 }
 
 function frame(t){draw(t);requestAnimationFrame(frame)}

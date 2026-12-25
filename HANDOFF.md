@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 63
+- **Latest build at handoff:** Build 64
 
 ## Repo layout
 
@@ -68,7 +68,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 ### Layers
 
-Three independent toggles, bottom-left: Subway, Bus, Commuter Rail. Default is Subway only; the choice is remembered in `mbtaLayers`. The Silver Line shows as part of the subway whenever Subway is on, and as ordinary buses (no lines or stations) when only Bus is on (`lookOf`).
+Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every load starts with Subway only; the choice is not remembered. The Silver Line shows as part of the subway whenever Subway is on, and as ordinary buses (no lines or stations) when only Bus is on (`lookOf`).
 
 - **Bus:** `ingestBuses`, `drawBus`. Vehicles carry `bus:true`, poll every 10 s only while on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the trip view; tapping that highlighted route switches to line view for it (`busLineAt`, `selectBusLine`): all its buses, no panel. Not done: tapping a bus route when no bus is selected (routes aren't drawn then).
 - **Commuter Rail:** `MBTA.loadRail()` runs the first time the layer is turned on (routes of type 2, patterns with typicality 1-3 or canonical, simplified and de-duplicated per route and direction). Its trains join the normal vehicle poll, use the same markers in purple `#80276C`, and support trip and line views. Stations shared with the subway show the subway's dot while Subway is on (`stationOn`). Reset view still frames the subway.
@@ -88,7 +88,7 @@ Push to the `preview` branch (GitHub Pages only deploys `main`) and view https:/
 - Board: two columns, one per direction, end point on top (`column`), one section per line family.
 - Bus stops on the two sides of a route are paired (`pairStops`), so either lists both directions.
 - Search (beside the magnifier) covers subway and commuter rail stations as well as bus lines (`showStation`).
-- Top-right map strength buttons (`setStrength`, 0.15 to 1), kept in `sessionStorage` only. Station names darken from zoom 15.5.
+- Brightness control in the left stack (`setStrength`, 0 to 1), not remembered between loads. Station names darken from zoom 15.5.
 
 ### On-screen UI (Marco wants only this; Build 61)
 
@@ -96,9 +96,13 @@ Push to the `preview` branch (GitHub Pages only deploys `main`) and view https:/
 - **One vertical stack under it:** search, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
 - **Focused name:** the station or stop whose arrivals are showing is one point larger and black (`hasFocus`), at any zoom.
 - **Arrivals / trip panel:** bottom right; on phones it fills the width right of the stack.
-- **Brightness** (`setStrength`, 0 to 1, `sessionStorage`): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Default is `LOOK.map * .7`.
+- **Brightness** (`setStrength`, 0 to 1): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Not saved between loads. Default is `LOOK.map * .7`.
 - **Credits:** bottom-right.
 - Hidden: Boston/Bay Area switch, Filters.
+
+### Every load starts the same (Marco's rule, Build 64)
+
+Subway layer only, default brightness (basemap at 45%), and the whole subway framed as tightly as possible clear of the title panel and controls (`fitHome`, also used by Reset). Do not save layers, brightness or view between loads.
 
 ## Keys
 
