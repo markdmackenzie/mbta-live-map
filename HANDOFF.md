@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 64
+- **Latest build at handoff:** Build 65
 
 ## Repo layout
 
@@ -102,7 +102,7 @@ Push to the `preview` branch (GitHub Pages only deploys `main`) and view https:/
 
 ### Every load starts the same (Marco's rule, Build 64)
 
-Subway layer only, default brightness (basemap at 45%), and the whole subway framed as tightly as possible clear of the title panel and controls (`fitHome`, also used by Reset). Do not save layers, brightness or view between loads.
+Subway layer only, default brightness (basemap at 45%), and the whole subway framed as tightly as possible clear of the title panel and controls (`fitHome`). The Reset button returns to exactly this state. Do not save layers, brightness or view between loads.
 
 ## Keys
 

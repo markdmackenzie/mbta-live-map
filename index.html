@@ -584,7 +584,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=64; // shown on the status line while builds are being checked
+const BUILD=65; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -679,8 +679,8 @@ function initMap(){
   control(()=>brightness=stepper({names:['Show more map detail','Fade the map','Map brightness'],icons:[circle('#8c8c8c'),circle('#fff')],
     get:()=>strength,set:setStrength,step:.07}));
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
-    button(bar,'Reset view and brightness',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
-      ()=>{fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
+    button(bar,'Reset to the starting view',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
+      ()=>{closeFind();on.subway=true;on.bus=on.rail=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
