@@ -584,7 +584,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=65; // shown on the status line while builds are being checked
+const BUILD=66; // shown on the status line while builds are being checked
 
 // polling
 async function poll(){
@@ -933,7 +933,7 @@ const NAMES_Z=12.5,DETAIL_Z=14; // station names appear from NAMES_Z; outlined s
 // the station or stop whose arrivals are showing (tapped on the map, or picked from search)
 const hasFocus=s=>!!board&&!!s.ids?.some(i=>board.ids.includes(i));
 // Bus stops can't be told apart by id: two may borrow the same stop across the street. Match the tapped stop's position.
-const isStop=g=>!!board&&g.ws[0][0]===board.w[0]&&g.ws[0][1]===board.w[1];
+const isStop=g=>!!board&&g.ws.some(w=>w[0]===board.w[0]&&w[1]===board.w[1]); // either of a paired stop's two dots
 function drawLabels(z,G,bundled){
   const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
   const dark=z>=NAMES_Z+3; // the detailed map needs more contrast
@@ -1030,7 +1030,7 @@ async function refreshTrip(f){
     }
     f.preds=m;f.failed=false;
   }catch(e){f.failed=true}
-  f.loading=false;if(f===focus)renderTrip();
+  const first=f.loading;f.loading=false;if(f===focus){renderTrip();if(first)showCar(f)} // the panel grows once the stops are in
 }
 const SL={741:'SL1',742:'SL2',743:'SL3',751:'SL4',749:'SL5',746:'Waterfront'};
 const lineName=r=>railNames[r]?railNames[r]:famOf[r]===BUS?(r.startsWith('Shuttle')?'Shuttle bus':'Bus '+busName(r)):SL[r]?'Silver Line '+SL[r]:r.startsWith('Green-')?'Green Line '+r.slice(6):r==='Mattapan'?'Mattapan Line':r+' Line';
@@ -1135,7 +1135,7 @@ function tapMap(e){
   const bn=busStopAt(pt,true);if(bn){openBoard(bn);return}
   const sn=stationAt(pt,true);if(sn){pickStation(sn);return}
   const best=carAt(pt);
-  if(best){closeBoard();if(best.id!==focus?.vid)selectCar(best);return}
+  if(best){closeBoard();if(best.id!==focus?.vid)selectCar(best);showCar(focus);return}
   const bd=busStopAt(pt);if(bd){openBoard(bd);return}
   const sd=stationAt(pt);if(sd){pickStation(sd);return}
   if(board){closeBoard();return} // first tap away closes the list, the line stays
@@ -1299,13 +1299,19 @@ function renderBoard(){
 // more when the times arrive and it grows; after that the map is left alone.
 function showStop(b){
   if(b.shown)return;if(b.rows)b.shown=true;
-  const r=$('trip').getBoundingClientRect(),X=tx(b.w),Y=ty(b.w),d=Math.round(Y-(r.top-36));
-  if(d<=0||X<r.left-12||X>r.right+12)return;
-  let done=0;const t0=performance.now();
-  const step=t=>{if(board!==b)return;const k=Math.min(1,Math.max(0,(t-t0)/250)),to=Math.round(d*(1-(1-k)**3));
+  uncover(tx(b.w),ty(b.w),()=>board===b);
+}
+// if the info panel sits over the tapped spot (X,Y on screen), slide the map up until it is clear
+let nudge=0; // only one slide at a time, or two would add up and overshoot
+function uncover(X,Y,still){
+  const r=$('trip').getBoundingClientRect(),d=Math.round(Y-(r.top-36));
+  if($('trip').hidden||d<=0||X<r.left-12||X>r.right+12)return;
+  let done=0;const t0=performance.now(),me=++nudge;
+  const step=t=>{if(me!==nudge||!still())return;const k=Math.min(1,Math.max(0,(t-t0)/250)),to=Math.round(d*(1-(1-k)**3));
     if(to>done){map.panBy([0,to-done],{animate:false});done=to}if(k<1)requestAnimationFrame(step)};
   requestAnimationFrame(step);
 }
+function showCar(f){const v=vehicles.get(f?.vid);if(v?.hit&&!v.gone&&!board)uncover(v.hit[0],v.hit[1],()=>focus===f&&!board)}
 
 /* ================= bus route and search ================= */
 const busRoutes=new Map(); // route id -> promise of {pats, stops, pids}
