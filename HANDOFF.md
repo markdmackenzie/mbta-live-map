@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 85 (live)
+- **Latest build at handoff:** Build 87 (live), Boston and Seattle in one page.
 
 ## Repo layout
 
@@ -95,7 +95,8 @@ Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every 
 ## Previewing and publishing
 
 - Preview: push to `preview`, then give a commit-pinned link `https://raw.githack.com/markdmackenzie/mbta-live-map/<shortsha>/index.html`. raw.githack is only a proxy of this repo; nothing is uploaded to it. (GitHub Pages deploys only `main`.)
-- **Don't fast-forward `main` to `preview`:** `preview` also holds the unpublished `seattle.html`. On `main`: `git checkout preview -- index.html HANDOFF.md`, commit, push, then merge `main` back into `preview`.
+- **Seattle is live** (Build 87) on the shared `TEST` key; Marco is fine with that while only he and friends use it. Publishing `index.html` publishes every city.
+- **Don't fast-forward `main` to `preview`.** On `main`: `git checkout preview -- index.html HANDOFF.md`, commit, push, then merge `main` back into `preview`.
 - Verify the deploy: `gh api "repos/markdmackenzie/mbta-live-map/deployments?sha=<full sha>"`, then that deployment's `/statuses` should show `success` (about 1–2 minutes).
 
 ### Stations, search and brightness (Build 57)
@@ -115,7 +116,7 @@ Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every 
 - **Arrivals / trip panel:** bottom right; on phones it fills the width right of the stack.
 - **Brightness** (`setStrength`, 0 to 1): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Not saved between loads. Default is `LOOK.map * .7`.
 - **Credits:** bottom-right.
-- Hidden: Boston/Bay Area switch, Filters.
+- Hidden: Filters. City popup on the title (Build 87).
 
 ### Every load starts the same (Marco's rule, Build 64)
 
@@ -146,14 +147,14 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Zoomed all the way out on a phone, the minimum zoom may start at marker step 2 or 3.
 - UI cleanup is ongoing; Marco leads it. Don't add features or UI he hasn't asked for.
 
-## Seattle proof of concept (`seattle.html`, preview branch only)
+## Cities (one page, Build 87)
 
-- A separate page copied from `index.html` before Build 67, with its own `BUILD` (2). Edit it directly.
-- Data: OneBusAway Puget Sound REST API. `SEA.get()` takes the same request paths as the MBTA object and returns the same JSON shapes.
-- Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the reply said up to 20 days. When it arrives, swap the constant.
-- Link markers (Build 2): `linkSVG` (steps 7-8) and `linkSmall` (5-6), drawn after a photo Marco supplied; line colour on the roof edge; no agency logos.
-- Has: 1 and 2 Lines (side by side on shared track); King County Metro, Sound Transit and streetcar vehicles, refreshed every 30 s (King County Metro's feed alone is about 1.7 MB uncompressed per refresh).
-- Missing: Sounder, T Line, Community Transit, Pierce Transit; the Boston changes since Build 66 (About, alerts, hourly update check, Reset fix); testing on a real iPhone.
+- `index.html` serves every city. `seattle.html` is gone (last copy: commit 3717b12).
+- Address picks the city: no hash is Boston (default), `#seattle` or `#sea` is Seattle. BART code is parked and not reachable; San Francisco is next.
+- Tapping the title opens "Choose a city" (`CITIES`, `#city`). Changing city sets the hash and reloads, so no state carries over. Marco wants a nicer switcher once there are several cities.
+- Adding a city: write an adapter with `get()` returning MBTA V3-shaped JSON and the per-city settings (`city, hash, tz, agency, rail, subwayLabel, busMs, seenStore, dataCredit, notAffiliated, lineName, famName, tagOf, skipBus`, optional `letter`, `tinyDots`, `fam[].link`), then add it to `SYSTEMS` and `CITIES`. Don't branch on the city name in shared code.
+- Seattle: `SEA` is self-contained in an IIFE. Data is OneBusAway Puget Sound with `OBA_KEY='TEST'` (shared, throttled). Marco requested a personal key on 2026-12-24 (up to 20 days); swap the constant when it arrives.
+- Seattle has: 1 and 2 Lines side by side on shared track (`markShared`), Link car art after Marco's photo (`linkSVG`, `linkSmall`; no agency logos), 1/2 labels southbound Lynnwood to International District (`linkNumber`), bus and streetcar vehicles every 30 s (Metro's feed is about 1.7 MB uncompressed). No Sounder.
 
 ## Open items
 
