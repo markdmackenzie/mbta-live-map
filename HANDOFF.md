@@ -67,6 +67,10 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 - Green westbound, Government Center to Kenmore (Build 82) (E: to Copley): B/C/D/E, 2 px above the roof, turns with the car.
 - Red southbound, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car. `letterBranch()`: next stop, else trip headsign, else predictions; cached per trip.
 
+### Riders at stops (Build 83)
+
+Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: dashes leave and enter the open doors of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests.
+
 ### Trip view (tap a car)
 
 `tapMap` → `selectCar`: draws that trip's shape (origin to destination), dims other lines and stations, shows only cars of the same route (Red: same branch, by stop overlap), and opens the `#trip` bottom sheet with stops ahead and predicted times (Boston time), refreshed every 10 s. Added trips with no `/trips` record fall back to the route's usual path. The map does not move on tap. Close button, Escape or a tap on empty map exits.
