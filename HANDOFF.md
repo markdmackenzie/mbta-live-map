@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 81 (live)
+- **Latest build at handoff:** Build 85 (live)
 
 ## Repo layout
 
@@ -56,6 +56,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 | Basemap | CARTO Voyager, no labels; Voyager labels layer added from zoom `NAMES_Z + 3` (15.5) | `initMap()` |
 | Map strength | 45% (grayscale + contrast filter on tiles) | `LOOK.map` |
 | Station names appear | zoom ≥ 12.5 (`NAMES_Z`), Inter Tight 300, `#6B6B6B`, 8.5/9.5 px | `drawLabels()` |
+| Station names, close up (Build 84) | from zoom 15.5: 10.5 px growing 1 px per half level to 13.5 at 17, black; weight 500 from 16 | `drawLabels()` |
 | Outlined station markers | zoom ≥ 14 (`DETAIL_Z`); below that, plain white dots inside the line (min 1.4 px radius) | `draw()` |
 | Max zoom | 17 | `initMap()` |
 
@@ -64,8 +65,12 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 ### Branch letters (Builds 78-79)
 
 `carLetter()`, drawn in `drawCar`, from zoom 13.25 (`LETTER_Z`, Build 81; was 15.25); Inter Tight 600, a third of the car length but at least 8 px (9 px at marker step 6); `direction_id` 0 only.
-- Green westbound, Park Street to Kenmore (E: to Copley): B/C/D/E, 2 px above the roof, turns with the car.
+- Green westbound, Government Center to Kenmore (Build 82) (E: to Copley): B/C/D/E, 2 px above the roof, turns with the car.
 - Red southbound, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car. `letterBranch()`: next stop, else trip headsign, else predictions; cached per trip.
+
+### Riders at stops (Build 83)
+
+Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: head-and-body silhouettes stand in the doorway light (Build 85, Marco wants them high in the door) and become dashes that leave and enter of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests.
 
 ### Trip view (tap a car)
 
@@ -143,9 +148,10 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 
 ## Seattle proof of concept (`seattle.html`, preview branch only)
 
-- A separate page copied from `index.html` before Build 67, with its own `BUILD` (1). Edit it directly.
+- A separate page copied from `index.html` before Build 67, with its own `BUILD` (2). Edit it directly.
 - Data: OneBusAway Puget Sound REST API. `SEA.get()` takes the same request paths as the MBTA object and returns the same JSON shapes.
 - Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the reply said up to 20 days. When it arrives, swap the constant.
+- Link markers (Build 2): `linkSVG` (steps 7-8) and `linkSmall` (5-6), drawn after a photo Marco supplied; line colour on the roof edge; no agency logos.
 - Has: 1 and 2 Lines (side by side on shared track); King County Metro, Sound Transit and streetcar vehicles, refreshed every 30 s (King County Metro's feed alone is about 1.7 MB uncompressed per refresh).
 - Missing: Sounder, T Line, Community Transit, Pierce Transit; the Boston changes since Build 66 (About, alerts, hourly update check, Reset fix); testing on a real iPhone.
 

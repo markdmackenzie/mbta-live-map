@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* app, not a document: no text selection or long-press menu */
@@ -626,7 +626,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=81,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=85,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -828,7 +828,7 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
 // Branch letters, shown from zoom LETTER_Z (13.25):
-//   westbound Green Line, Park Street to Kenmore (E: to Copley): B/C/D/E on the roof
+//   westbound Green Line, Government Center to Kenmore (E: to Copley): B/C/D/E on the roof
 //   southbound Red Line, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car
 const LETTER_Z=13.25;
 function inSpan(p,fam,from,to){ // is the car between these two stations on the track it is following
@@ -867,11 +867,71 @@ async function lookUpBranch(trip,e){
 function carLetter(v,p,z){
   if(!p.pat||v.dir!==0||z<LETTER_Z)return null;
   const g=/^Green-([BCDE])$/.exec(v.route);
-  if(g)return inSpan(p,'Green','Park Street',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
+  if(g)return inSpan(p,'Green','Government Center',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
   if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
   const t=letterBranch(v);return t?{t,left:true}:null;
 }
-function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter){
+// Riders at a station stop: silhouettes in the light of the open doors that turn into short dashes on the platform, drawn only with the largest car art
+// (zoom STEP_Z[CROWD_STEP-1], 16). A rush off, a pause, a rush on, then the odd straggler while the doors stay open.
+// The clock starts when the doors open, so zooming in on a train that has been waiting shows only stragglers.
+const CROWD_STEP=7;
+// off/on: riders in each rush; late: which way stragglers go; every: seconds between stragglers
+const CROWDS={
+  subway:{off:24,on:18,late:'on',every:[2.5,6.5]},
+  outbound:{off:14,on:1,late:'on',every:[8,14]},  // commuter rail, away from town: mostly getting off
+  inbound:{off:1,on:14,late:'on',every:[4,9]},    // toward town: mostly getting on
+  arriving:{off:44,on:0,late:'off',every:[4,8]},  // at South or North Station
+  leaving:{off:0,on:40,late:'on',every:[2,5]}
+};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rider=(t,dir,dur)=>({t,dir,dur,door:Math.random()<.5?0:1,side:Math.random()<.5?-1:1,jx:rnd(-4,4),top:rnd(12,22),y0:rnd(36,44),y1:rnd(68,96),dx:rnd(16,70)});
+function crowdKind(v){
+  if(famOf[v.route]?.id!=='Rail')return CROWDS.subway;
+  const downtown=stations.some(s=>(s.name==='South Station'||s.name==='North Station')&&Math.hypot(s.x-v.fix.x,s.y-v.fix.y)<400);
+  return CROWDS[v.dir===1?(downtown?'arriving':'inbound'):(downtown?'leaving':'outbound')]; // direction 1 is inbound
+}
+function startCrowd(v,now){
+  const C=crowdKind(v),people=[];let t=.8; // a beat after the doors open
+  if(C.off){const d=1.2+C.off*.09;for(let i=0;i<C.off;i++)people.push(rider(t+d*Math.pow(i/C.off,1.7)+rnd(0,.2),'off',rnd(1.4,2)));t+=d+1.3}
+  if(C.on){const d=1.2+C.on*.09;for(let i=0;i<C.on;i++)people.push(rider(t+d*Math.pow(i/C.on,1.5)+rnd(0,.2),'on',rnd(1.4,2)));t+=d+1}
+  return {C,people,since:now,seen:now,next:t+rnd(...C.every)};
+}
+// kept up to date for every stopped train, on screen or not; a gap of a few seconds means a new stop
+function trackStop(v,now){
+  let c=v.crowd;
+  if(!c||now-c.seen>6000)c=v.crowd=startCrowd(v,now);
+  c.seen=now;
+}
+function drawCrowd(c,now,bus){ // in the car art's own coordinates
+  const t=(now-c.since)/1000,doors=bus?[58,158]:[69,131];
+  while(c.next<=t){ // stragglers, one or two at an irregular interval; ones long gone by are skipped
+    if(c.next>t-2){c.people.push(rider(c.next,c.C.late,2.2));if(Math.random()<.35)c.people.push(rider(c.next+rnd(.25,.6),c.C.late,2.2))}
+    c.next+=rnd(...c.C.every);
+  }
+  c.people=c.people.filter(o=>t<o.t+o.dur);
+  const base=ctx.globalAlpha,DOOR=.42; // share of each rider's time spent upright in the doorway
+  ctx.lineCap='round';
+  for(const o of c.people){
+    let p=(t-o.t)/o.dur;if(p<0)continue;if(o.dir==='on')p=1-p; // 0 = inside the car, 1 = gone down the platform
+    const x=doors[o.door]+o.jx,clamp=v=>Math.max(0,Math.min(1,v));
+    if(p<DOOR+.08){ // a head and body near the top of the door, sinking a little as they step down
+      const u=clamp(p/DOOR),top=o.top+u*u*12;
+      ctx.globalAlpha=base*.8*clamp(Math.min(p*9,(DOOR+.08-p)*7));
+      ctx.fillStyle=ctx.strokeStyle='#3a3f47';
+      ctx.beginPath();ctx.arc(x,top+4,4,0,7);ctx.fill();
+      ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,top+13);ctx.lineTo(x,Math.min(46,top+28));ctx.stroke();
+    }
+    const q=(p-DOOR)/(1-DOOR);
+    if(q>-.08){ // then the dash along the platform
+      const at_=v=>[x+o.side*o.dx*v*v,o.y0+(o.y1-o.y0)*(1-(1-v)*(1-v))],head=clamp(q),tail=at_(Math.max(0,q-.16));
+      tail[1]-=14*(1-head); // still reaching up into the doorway as they leave it
+      ctx.globalAlpha=base*.85*clamp(Math.min((q+.08)*9,(1-p)*3));
+      ctx.strokeStyle='#5d636b';ctx.lineWidth=6.5;ctx.beginPath();ctx.moveTo(...tail);ctx.lineTo(...at_(head));ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=base;
+}
+function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter,crowd){
   const l=stepFor(z),e=sprite(fam,l,stopped);if(!e)return false;
   const d=lw/2+e.vis/2+1.5+l*.25,left=Math.cos(ang)<0;
   const px=X-Math.sin(ang)*d,py=Y+Math.cos(ang)*d,rot=left?ang+Math.PI:ang;
@@ -879,6 +939,11 @@ function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter){
   if(ring){ctx.beginPath();ctx.arc(px,py,Math.max(11,STEP_LEN[l]*.62+6),0,7);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=fam.dark;ctx.stroke()}
   if(LOOK.shadow&&e.sh)put(e.sh,LOOK.shadow); // same direction for every car, whichever way it faces
   put(e.cv,0);
+  if(crowd&&stopped&&l>=CROWD_STEP){
+    const bus=fam.id==='Silver',k=(bus?Math.round(STEP_LEN[l]*.9):STEP_LEN[l])/192;
+    ctx.save();ctx.translate(px,py);ctx.rotate(rot);if(left)ctx.scale(-1,1);ctx.scale(k,k);ctx.translate(-100,-31);
+    drawCrowd(crowd,performance.now(),bus);ctx.restore();
+  }
   if(letter){ // sized from the car's length
     const L=STEP_LEN[l],full=l>=6,size=Math.max(8,Math.round(L/3),l===5?9:0);let x,y; // never under 8 px, so small cars stay legible
     const top=full?27*L/192:STEP_H[l]/2,lean=full?6*L/192:STEP_H[l]*.1; // the smaller markers are centred on their own height
@@ -1012,13 +1077,14 @@ function draw(now){
     if(p.pat){const ppm=K*256/(40075017*Math.cos(LAT0*Math.PI/180)),half=Math.max(12,(S.cars?STEP_LEN[stepFor(z)]:Ln)*.45/ppm);
       const a=at(p.pat,p.s-half),b=at(p.pat,p.s+half);if(a.wx!==b.wx||a.wy!==b.wy)ang=Math.atan2(b.wy-a.wy,b.wx-a.wx)}
     if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(ang)*o;Y+=Math.cos(ang)*o}
-    if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     // doors only open when the marker is actually standing still; while it glides to a new position it shows as moving
     const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
     const atStop=v.stopped&&!gliding;
+    if(atStop&&fam!==BUS)trackStop(v,performance.now());
+    if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     ctx.globalAlpha=Math.max(0,alpha);
     if(fam===BUS){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
-    if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z,chosen,carLetter(v,p,z)))){ctx.globalAlpha=1;continue}
+    if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:lw,z,chosen,carLetter(v,p,z),v.crowd))){ctx.globalAlpha=1;continue}
     v.hit=[X,Y];
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
     ctx.save();ctx.translate(X,Y);ctx.rotate(ang);
@@ -1039,9 +1105,10 @@ const hasFocus=s=>!!board&&!!s.ids?.some(i=>board.ids.includes(i));
 // Bus stops can't be told apart by id: two may borrow the same stop across the street. Match the tapped stop's position.
 const isStop=g=>!!board&&g.ws.some(w=>w[0]===board.w[0]&&w[1]===board.w[1]); // either of a paired stop's two dots
 function drawLabels(z,G,bundled){
-  const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
+  // over the last zoom steps (15.5 to 17) names grow 1 px per half level, turn black and, from 16, a little heavier
+  const big=Math.max(0,Math.min(4,(z-15)*2)),fs=(z<13.5?8:9)+big; // a touch smaller when zoomed out so every name fits
   const dark=z>=NAMES_Z+3; // the detailed map needs more contrast
-  const font=up=>`${dark?400:300} ${fs+.5+up}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
+  const font=up=>`${z>=16?500:dark?400:300} ${fs+.5+up}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
   const vis=stations.filter(s=>onTrip(s)&&stationOn(s)&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
   const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
@@ -1069,7 +1136,7 @@ function drawLabels(z,G,bundled){
     if(!best||(best.n&&s.bus&&!up))continue;
     boxes.push([...best.b,null]);s.lbox=best.b;
     ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=up?'#000':dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=up?'#000':big?(s.bus?'#2f3338':'#000'):dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
