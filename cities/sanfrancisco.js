@@ -11,7 +11,7 @@ const BART_ORDER=['Yellow','Orange','Red','Green','Blue','Beige']; // left-to-ri
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const SHAPE_STORE='bartShapes1',SHAPE_DAYS=30;
 const BART={
-  id:'bart',name:'BART',agency:'BART',seenStore:'bartAlertsSeen',rail:false,subwayLabel:'BART',lat0:37.80,lon0:-122.27,keyStore:'bartKey',hiddenStore:'bartHidden1',
+  id:'bart',name:'BART',agency:'BART',seenStore:'bartAlertsSeen',rail:false,subwayLabel:'BART',lat0:37.80,lon0:-122.27,hiddenStore:'bartHidden1',
   credit:'Train data: BART &middot; Track shapes: &copy; OpenStreetMap',loading:'Loading lines and stations from BART…',
   noTrains:'No trains are reporting right now. BART runs from early morning until about midnight.',
   keyTitle:'BART API key (optional)',

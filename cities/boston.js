@@ -13,7 +13,7 @@ const MBTA={
   shortNames:{741:'SL1',742:'SL2',743:'SL3',751:'SL4',749:'SL5',746:'Waterfront'},
   letter:bostonLetter,
   skipBus:r=>famOf[r]?.id==='Silver', // the Silver Line belongs to the subway layer
-  lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',builtInKey:'79472ca8b4cb4831a0da32d5b361642f',hiddenStore:'mbtaHidden2',
+  lat0:42.35,lon0:-71.08,builtInKey:'79472ca8b4cb4831a0da32d5b361642f',hiddenStore:'mbtaHidden2',
   credit:'Train data: MBTA',loading:'Loading lines and stations from the MBTA…',
   noTrains:'No trains are reporting right now. Service runs from about 5 AM to 1 AM.',
   keyTitle:'MBTA API key (optional)',

@@ -90,10 +90,10 @@ async function alerts(routes,buses){
   return {data};
 }
 async function busVehicles(){
-  const out=new Map(),sit=new Map();let ok=0;
+  const out=new Map(),sit=new Map();
   for(const a of BUS_AGENCIES){
     try{
-      const d=await oba('vehicles-for-agency/'+a+'.json'),trips=byId(d.references.trips);ok++;
+      const d=await oba('vehicles-for-agency/'+a+'.json'),trips=byId(d.references.trips);
       for(const x of d.references.situations||[])sit.set(x.id,x);
       for(const x of d.list){const v=vehicleOf(x.tripStatus,trips,null);if(v)out.set(v.id,v)}
     }catch(e){if(a==='1')throw e}
@@ -205,7 +205,7 @@ const SEA={
   famName:id=>FAM.find(f=>f.id===id)?.name||id,
   tagOf:r=>famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
   skipBus:r=>!busNames[r], // the bus feed includes Link trains
-  letter:linkNumber,tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,lat0:47.6,lon0:-122.32,keyStore:'seaKey',builtInKey:'',hiddenStore:'seaHidden',
+  letter:linkNumber,tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
   credit:'Transit data: Sound Transit and King County Metro via OneBusAway',loading:'Loading Link lines and stations…',
   noTrains:'No trains are reporting right now. Link runs from about 5 AM to 1 AM.',
   fam:[

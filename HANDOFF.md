@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 87 (live). Builds 88 (a file per city), 89 (ferries) and 90 (vehicle movement) are on `preview`.
+- **Latest build at handoff:** Build 87 (live). Builds 88 (a file per city), 89 (ferries), 90 (vehicle movement) and 91 (cleanup) are on `preview`.
 
 ## Repo layout
 
@@ -33,7 +33,7 @@ Marco wants nothing else in the repo: no extra version folders.
 
 Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything else is drawn on a full-screen `<canvas id="ov">` overlay every animation frame in `draw()`: lines, station dots, station names, train markers.
 
-- **System adapters:** `MBTA` and `BART` objects (`load`, `fetchLive`, `ingest`) plug into a shared engine; `activate(id)` tears down and loads a system. **The Bay Area (BART) map is parked:** the switch is hidden (`#sys`) and `activate('mbta')` is forced at startup. BART code still works but is untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it.
+- **Bay Area (BART), parked:** `cities/sanfrancisco.js`, not listed in `CITIES`. Untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it. It doesn't set `cars:true`, so taps, layers and alerts are off for it until that's sorted when it's revived.
 - **MBTA data:** V3 API with a built-in key, polls `/vehicles` (revenue only) every 10 s (Build 69, Marco's call to save phone data; was 3 s); drops the key if it is rejected. Silver Line buses off route are drawn where they report; the app reloads itself when a newer `BUILD` is published. Route shapes and stops from `/route_patterns` at load.
 - **Projection:** local metres around `LAT0/LON0` for snapping, web mercator for drawing.
 - **Station dots** are snapped onto their lines (`snapStations()`); where two lines cross within 200 m, the dot sits on the crossing.
@@ -169,4 +169,4 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 
 - Short landscape screens: the Reset button was cut off at the bottom in simulation. Offered to tighten the stack; no answer yet.
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
-- Later cities: Seattle first, then back to the San Francisco Bay Area (BART code is parked in `index.html`).
+- Later cities: Seattle first, then back to the San Francisco Bay Area (BART code is parked in `cities/sanfrancisco.js`).
