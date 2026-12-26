@@ -70,7 +70,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 ### Riders at stops (Build 83)
 
-Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: dashes leave and enter the open doors of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests.
+Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: head-and-body silhouettes stand in the doorway light (Build 85, Marco wants them high in the door) and become dashes that leave and enter of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests.
 
 ### Trip view (tap a car)
 

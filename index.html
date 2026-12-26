@@ -626,7 +626,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=84,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=85,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -871,7 +871,7 @@ function carLetter(v,p,z){
   if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
   const t=letterBranch(v);return t?{t,left:true}:null;
 }
-// Riders at a station stop: short dashes leaving and entering the open doors, drawn only with the largest car art
+// Riders at a station stop: silhouettes in the light of the open doors that turn into short dashes on the platform, drawn only with the largest car art
 // (zoom STEP_Z[CROWD_STEP-1], 16). A rush off, a pause, a rush on, then the odd straggler while the doors stay open.
 // The clock starts when the doors open, so zooming in on a train that has been waiting shows only stragglers.
 const CROWD_STEP=7;
@@ -884,7 +884,7 @@ const CROWDS={
   leaving:{off:0,on:40,late:'on',every:[2,5]}
 };
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const rider=(t,dir,dur)=>({t,dir,dur,door:Math.random()<.5?0:1,side:Math.random()<.5?-1:1,jx:rnd(-6,6),y0:rnd(30,46),y1:rnd(68,96),dx:rnd(16,70)});
+const rider=(t,dir,dur)=>({t,dir,dur,door:Math.random()<.5?0:1,side:Math.random()<.5?-1:1,jx:rnd(-4,4),top:rnd(12,22),y0:rnd(36,44),y1:rnd(68,96),dx:rnd(16,70)});
 function crowdKind(v){
   if(famOf[v.route]?.id!=='Rail')return CROWDS.subway;
   const downtown=stations.some(s=>(s.name==='South Station'||s.name==='North Station')&&Math.hypot(s.x-v.fix.x,s.y-v.fix.y)<400);
@@ -892,8 +892,8 @@ function crowdKind(v){
 }
 function startCrowd(v,now){
   const C=crowdKind(v),people=[];let t=.8; // a beat after the doors open
-  if(C.off){const d=1.2+C.off*.09;for(let i=0;i<C.off;i++)people.push(rider(t+d*Math.pow(i/C.off,1.7)+rnd(0,.2),'off',rnd(1.1,1.7)));t+=d+1.3}
-  if(C.on){const d=1.2+C.on*.09;for(let i=0;i<C.on;i++)people.push(rider(t+d*Math.pow(i/C.on,1.5)+rnd(0,.2),'on',rnd(1.1,1.7)));t+=d+1}
+  if(C.off){const d=1.2+C.off*.09;for(let i=0;i<C.off;i++)people.push(rider(t+d*Math.pow(i/C.off,1.7)+rnd(0,.2),'off',rnd(1.4,2)));t+=d+1.3}
+  if(C.on){const d=1.2+C.on*.09;for(let i=0;i<C.on;i++)people.push(rider(t+d*Math.pow(i/C.on,1.5)+rnd(0,.2),'on',rnd(1.4,2)));t+=d+1}
   return {C,people,since:now,seen:now,next:t+rnd(...C.every)};
 }
 // kept up to date for every stopped train, on screen or not; a gap of a few seconds means a new stop
@@ -905,16 +905,29 @@ function trackStop(v,now){
 function drawCrowd(c,now,bus){ // in the car art's own coordinates
   const t=(now-c.since)/1000,doors=bus?[58,158]:[69,131];
   while(c.next<=t){ // stragglers, one or two at an irregular interval; ones long gone by are skipped
-    if(c.next>t-2){c.people.push(rider(c.next,c.C.late,1.7));if(Math.random()<.35)c.people.push(rider(c.next+rnd(.25,.6),c.C.late,1.7))}
+    if(c.next>t-2){c.people.push(rider(c.next,c.C.late,2.2));if(Math.random()<.35)c.people.push(rider(c.next+rnd(.25,.6),c.C.late,2.2))}
     c.next+=rnd(...c.C.every);
   }
   c.people=c.people.filter(o=>t<o.t+o.dur);
-  const base=ctx.globalAlpha;ctx.strokeStyle='#5d636b';ctx.lineCap='round';ctx.lineWidth=6.5;
+  const base=ctx.globalAlpha,DOOR=.42; // share of each rider's time spent upright in the doorway
+  ctx.lineCap='round';
   for(const o of c.people){
-    let p=(t-o.t)/o.dur;if(p<0)continue;if(o.dir==='on')p=1-p;
-    const at_=q=>[doors[o.door]+o.jx+o.side*o.dx*q*q,o.y0+(o.y1-o.y0)*(1-(1-q)*(1-q))];
-    ctx.globalAlpha=base*.85*Math.max(0,Math.min(1,p*7,(1-p)*1.8));
-    ctx.beginPath();ctx.moveTo(...at_(Math.max(0,p-.16)));ctx.lineTo(...at_(p));ctx.stroke();
+    let p=(t-o.t)/o.dur;if(p<0)continue;if(o.dir==='on')p=1-p; // 0 = inside the car, 1 = gone down the platform
+    const x=doors[o.door]+o.jx,clamp=v=>Math.max(0,Math.min(1,v));
+    if(p<DOOR+.08){ // a head and body near the top of the door, sinking a little as they step down
+      const u=clamp(p/DOOR),top=o.top+u*u*12;
+      ctx.globalAlpha=base*.8*clamp(Math.min(p*9,(DOOR+.08-p)*7));
+      ctx.fillStyle=ctx.strokeStyle='#3a3f47';
+      ctx.beginPath();ctx.arc(x,top+4,4,0,7);ctx.fill();
+      ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,top+13);ctx.lineTo(x,Math.min(46,top+28));ctx.stroke();
+    }
+    const q=(p-DOOR)/(1-DOOR);
+    if(q>-.08){ // then the dash along the platform
+      const at_=v=>[x+o.side*o.dx*v*v,o.y0+(o.y1-o.y0)*(1-(1-v)*(1-v))],head=clamp(q),tail=at_(Math.max(0,q-.16));
+      tail[1]-=14*(1-head); // still reaching up into the doorway as they leave it
+      ctx.globalAlpha=base*.85*clamp(Math.min((q+.08)*9,(1-p)*3));
+      ctx.strokeStyle='#5d636b';ctx.lineWidth=6.5;ctx.beginPath();ctx.moveTo(...tail);ctx.lineTo(...at_(head));ctx.stroke();
+    }
   }
   ctx.globalAlpha=base;
 }
