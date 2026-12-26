@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* app, not a document: no text selection or long-press menu */
@@ -23,7 +23,7 @@ header>*{pointer-events:auto}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px);box-shadow:0 3px 14px #0001}
 .title{padding:9px 14px;width:min(350px,calc(100vw - 24px))} /* fixed width: fits the longest status line */
 h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
-#status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#status{font-size:13px;color:var(--mute);margin-top:3px;display:flex;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 #statusText{overflow:hidden;text-overflow:ellipsis}
 .title.note #status{white-space:normal} /* a longer message wraps */
 .fx{display:inline-block;text-align:right} .n3{width:2.1em} /* numbers right-aligned in fixed slots so digits never shift */
@@ -31,7 +31,26 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 .leaflet-top.leaflet-left .leaflet-control{margin-left:12px;margin-top:8px}
 .leaflet-touch .leaflet-bar,.leaflet-bar{box-shadow:none;border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-bar a{background:var(--panel)}
-#build{white-space:nowrap}
+.trow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#aboutBtn{flex:none;border:0;background:none;font:600 13px "Inter Tight",system-ui,sans-serif;color:var(--mute);text-decoration:underline;cursor:pointer;padding:6px;margin:-6px -6px -6px 0}
+/* panels over the whole map: About and service alerts */
+.veil{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px;background:#16181b59}
+.veil[hidden]{display:none}
+.card{display:flex;flex-direction:column;width:min(380px,100%);max-height:min(82vh,620px);padding:14px 16px;background:#fff;font-size:14px;line-height:1.4}
+.card h2{font-size:17px;margin:0}
+.card .ch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+#aboutClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:40px;margin:-8px -10px -8px 0;cursor:pointer}
+.card .body{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.card p{margin:6px 0}
+.card a{color:inherit}
+.card .credits{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+#build,#alertsLink{border:0;background:none;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;padding:6px 0}
+#build.busy{opacity:.35}
+#alertList{list-style:none;margin:0;padding:0}
+#alertList li{border-top:1px solid var(--line);padding:8px 0}
+#alertList b{display:block;font-weight:600}
+#alertList p{margin:2px 0 0}
+#alertOk{flex:none;margin-top:8px;border:0;border-radius:8px;background:var(--ink);color:#fff;font:600 15px "Inter Tight",system-ui,sans-serif;min-height:44px;cursor:pointer}
 #sys,.filt{display:none} /* Boston only for now: system switch and filters hidden */
 .leaflet-bar a.leaflet-disabled{opacity:.35}
 .leaflet-bar a,.leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px} /* zoom and reset buttons */
@@ -91,6 +110,7 @@ a{color:#3a8bfd}
 #trip .cols p strong{display:inline-block;min-width:3.5em;font-weight:600}
 #trip .cols p small{font-size:13px;color:var(--mute)}
 #trip .cols p em.in{display:inline;margin-left:4px}
+#trip .cols p em.to{white-space:normal} /* a long destination wraps rather than being cut off */
 #trip .cols p em{display:block;font-style:normal;font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:420px){#trip.board #tripStops{scrollbar-gutter:auto} #trip li.cols{gap:8px} #trip .cols p strong{min-width:3.15em} #trip .cols p small{font-size:12px} #trip .cols p em.in{margin-left:2px;font-size:10px}} /* narrow panel: keep "sched" from being cut off */
 #find{position:fixed;left:60px;top:var(--hdr,76px);width:min(340px,calc(100vw - 72px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
@@ -106,6 +126,7 @@ a{color:#3a8bfd}
 #findList b{flex:none;min-width:3em;text-align:center;background:#FFC72C;border:1px solid #6B5100;border-radius:4px;padding:1px 4px;font-weight:600}
 #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);padding:8px 14px;font-size:14px;z-index:1050;white-space:nowrap}
 #toast[hidden]{display:none}
+#retry{border:0;background:none;padding:12px 0;margin:-12px 0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer}
 #msg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 18px;font-size:15px;text-align:center;max-width:calc(100% - 24px);z-index:1000}
 .leaflet-control-container .leaflet-control-attribution{font:7px/1.3 "Inter Tight",system-ui,sans-serif;padding:0 3px;margin:0;background:rgba(255,255,255,.55);color:#8a8f96}
 .leaflet-control-attribution a{color:#8a8f96}
@@ -118,7 +139,7 @@ a{color:#3a8bfd}
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><h1 id="h1">Seattle Service Map</h1>
+  <div class="box title"><div class="trow"><h1 id="h1">Seattle Service Map</h1><button type="button" id="aboutBtn">About</button></div>
     <div class="seg" id="layer" role="group" aria-label="What to show">
       <button type="button" data-l="subway">Link</button><button type="button" data-l="bus">Bus</button>
     </div>
@@ -126,6 +147,27 @@ a{color:#3a8bfd}
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
+<div class="veil" id="about" hidden><div class="box card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="ch"><h2 id="aboutTitle">Seattle Service Map</h2><button type="button" id="aboutClose" aria-label="Close">&times;</button></div>
+  <div class="body">
+    <p>&copy; Mark MacKenzie, 2026&ndash;2027, with help from Claude</p>
+    <p><button type="button" id="alertsLink">Service alerts</button></p>
+    <p><button type="button" id="build" title="Check for a newer build"></button></p>
+    <div class="credits">
+      <p>Train, bus and alert data: Sound Transit and King County Metro, via <a href="https://onebusaway.org" target="_blank" rel="noopener">OneBusAway</a></p>
+      <p>Map tiles: &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></p>
+      <p>Map data: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
+      <p>Map library: <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></p>
+      <p>Typeface: Inter Tight, via Google Fonts</p>
+      <p>Not affiliated with or endorsed by Sound Transit or King County Metro.</p>
+    </div>
+  </div>
+</div></div>
+<div class="veil" id="alerts" hidden><div class="box card" role="alertdialog" aria-modal="true" aria-labelledby="alertTitle">
+  <div class="ch"><h2 id="alertTitle">Service alerts</h2></div>
+  <div class="body"><ul id="alertList"></ul></div>
+  <button type="button" id="alertOk">Dismiss</button>
+</div></div>
 <section class="box" id="trip" aria-label="Trip details" hidden>
   <div class="th"><div><h2 id="tripTitle"></h2><div id="tripFrom"></div></div><button type="button" id="tripClose" aria-label="Close">&times;</button></div>
   <ol id="tripStops"></ol><ol id="tripEnd"></ol><div id="tripNote"></div>
@@ -309,14 +351,27 @@ async function routeVehicles(ids){
   }
   return {data:[...out.values()]};
 }
+// Service alerts ride along in OneBusAway's replies ("situations"), so they cost no extra requests
+let busSituations=[];
+const SEVERITY={severe:3,verySevere:3,normal:2,slight:1,verySlight:1};
+async function alerts(routes,buses){
+  let list=buses?busSituations:[];
+  for(const id of routes)list=list.concat((await cached('trips-for-route/'+q1(id)+'.json?includeStatus=true&includeSchedule=false',60000)).references.situations||[]);
+  const now=Date.now(),want=a=>buses?a.routeId?!RAIL_IDS.includes(a.routeId):BUS_AGENCIES.includes(a.agencyId):routes.includes(a.routeId);
+  const data=list.filter(x=>(x.allAffects||[]).some(want)&&(!x.activeWindows?.length||x.activeWindows.some(w=>(!w.from||w.from<=now)&&(!w.to||w.to>=now))))
+    .map(x=>({id:x.id,attributes:{header:x.summary?.value||x.description?.value||'',severity:SEVERITY[x.severity]||0,service_effect:'Alert'}}));
+  return {data};
+}
 async function busVehicles(){
-  const out=new Map();let ok=0;
+  const out=new Map(),sit=new Map();let ok=0;
   for(const a of BUS_AGENCIES){
     try{
       const d=await oba('vehicles-for-agency/'+a+'.json'),trips=byId(d.references.trips);ok++;
+      for(const x of d.references.situations||[])sit.set(x.id,x);
       for(const x of d.list){const v=vehicleOf(x.tripStatus,trips,null);if(v)out.set(v.id,v)}
     }catch(e){if(a==='1')throw e}
   }
+  busSituations=[...sit.values()];
   return {data:[...out.values()]};
 }
 async function busList(){
@@ -385,6 +440,7 @@ const SEA={
       return {data};
     }
     if(p==='/trips')return trips(f('id'));
+    if(p==='/alerts')return alerts(f('route'),f('route_type').includes('3'));
     if(p==='/predictions'&&f('trip').length)return tripPredictions(f('trip')[0]);
     return arrivals(f('stop'),f('route'),p==='/predictions');
   },
@@ -476,7 +532,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={sea:SEA};
-const BUILD=2; // shown on the status line while builds are being checked
+const BUILD=3,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -526,8 +582,10 @@ function initMap(){
   }else BASES[LOOK.base]?.addTo(map); // other basemaps remain available from the address bar, e.g. ?base=esri
   // home view: the whole subway as large as it goes without hiding any of it behind the title panel or the controls.
   // Clear the panel either from below (narrow screens) or from beside it (wide ones), whichever allows the closer zoom.
+  // "Beside" is skipped when there's no room for it: a negative space there made Leaflet answer with the closest zoom.
   const track=L.latLngBounds(patterns.flatMap(p=>p.pts.map(([x,y])=>unproj(x,y)))); // the subway itself (rail isn't loaded yet), without b's margin
   const fitHome=()=>{
+    refit(); // measure the screen as it is now: after a rotation the remembered size can be out of date
     const r=document.querySelector('header .title').getBoundingClientRect();
     const pads=[[62,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
     const p=pads[1]&&pads[1].z>pads[0].z?pads[1]:pads[0];
@@ -704,14 +762,139 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
   return null;
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
-function drawCar(fam,stopped,X,Y,ang,lw,z,ring){
+// Branch letters, shown from zoom LETTER_Z (13.25):
+//   westbound Green Line, Government Center to Kenmore (E: to Copley): B/C/D/E on the roof
+//   southbound Red Line, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car
+const LETTER_Z=13.25;
+function inSpan(p,fam,from,to){ // is the car between these two stations on the track it is following
+  const P=p.pat,k=from+'|'+to,spans=P.spans||(P.spans={});
+  if(!spans[k]){
+    const ends=[from,to].map(n=>stations.find(s=>s.name===n&&s.fams.includes(fam)));
+    if(!ends[0]||!ends[1])return false;
+    const [a,b]=ends.map(s=>nearest(P,s.x,s.y).s).sort((i,j)=>i-j);spans[k]=[a-60,b+60]; // metres of slack for a car standing at either end
+  }
+  return p.s>=spans[k][0]&&p.s<=spans[k][1];
+}
+// The feed gives both Red Line branches one route id. The next stop settles it once that is on a branch; before then
+// the trip's headsign does, and for added trips (no trip record) the stops it has predictions for. Each trip is
+// looked up once, and only when its letter is about to be drawn, to spare phone data.
+const BRANCH_STOPS={A:['Savin Hill','Fields Corner','Shawmut','Ashmont'],B:['North Quincy','Wollaston','Quincy Center','Quincy Adams','Braintree']};
+const branchOfStop=id=>{const n=stopInfo[id]?.name;return Object.keys(BRANCH_STOPS).find(k=>BRANCH_STOPS[k].includes(n))||''};
+const branches=new Map(); // trip id -> {b:'A'|'B'|'',at:time asked}
+function letterBranch(v){
+  const near=branchOfStop(v.stop);if(near)return near;
+  if(!v.trip)return '';
+  let e=branches.get(v.trip);
+  if(!e||(!e.b&&Date.now()-e.at>60000)){e={b:'',at:Date.now()};branches.set(v.trip,e);lookUpBranch(v.trip,e)}
+  return e.b;
+}
+async function lookUpBranch(trip,e){
+  const id=encodeURIComponent(trip);
+  try{
+    const t=(await S.get('/trips?filter[id]='+id+'&fields[trip]=headsign')).data[0],h=t?.attributes.headsign;
+    e.b=h==='Ashmont'?'A':h==='Braintree'?'B':'';
+    if(!e.b){
+      const r=await S.get('/predictions?filter[trip]='+id+'&fields[prediction]=direction_id');
+      e.b=r.data.map(d=>branchOfStop(d.relationships.stop?.data?.id)).find(Boolean)||'';
+    }
+  }catch(err){} // asked again in a minute
+}
+function carLetter(v,p,z){
+  if(!p.pat||v.dir!==0||z<LETTER_Z)return null;
+  const g=/^Green-([BCDE])$/.exec(v.route);
+  if(g)return inSpan(p,'Green','Government Center',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
+  if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
+  const t=letterBranch(v);return t?{t,left:true}:null;
+}
+// Riders at a station stop: silhouettes in the light of the open doors that turn into short dashes on the platform, drawn only with the largest car art
+// (zoom STEP_Z[CROWD_STEP-1], 16). A rush off, a pause, a rush on, then the odd straggler while the doors stay open.
+// The clock starts when the doors open, so zooming in on a train that has been waiting shows only stragglers.
+const CROWD_STEP=7;
+// off/on: riders in each rush; late: which way stragglers go; every: seconds between stragglers
+const CROWDS={
+  subway:{off:24,on:18,late:'on',every:[2.5,6.5]},
+  outbound:{off:14,on:1,late:'on',every:[8,14]},  // commuter rail, away from town: mostly getting off
+  inbound:{off:1,on:14,late:'on',every:[4,9]},    // toward town: mostly getting on
+  arriving:{off:44,on:0,late:'off',every:[4,8]},  // at South or North Station
+  leaving:{off:0,on:40,late:'on',every:[2,5]}
+};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const rider=(t,dir,dur)=>({t,dir,dur,door:Math.random(),side:Math.random()<.5?-1:1,jx:rnd(-4,4),top:rnd(12,22),y0:rnd(36,44),y1:rnd(68,96),dx:rnd(16,70)});
+function crowdKind(v){
+  if(famOf[v.route]?.id!=='Rail')return CROWDS.subway;
+  const downtown=stations.some(s=>(s.name==='South Station'||s.name==='North Station')&&Math.hypot(s.x-v.fix.x,s.y-v.fix.y)<400);
+  return CROWDS[v.dir===1?(downtown?'arriving':'inbound'):(downtown?'leaving':'outbound')]; // direction 1 is inbound
+}
+function startCrowd(v,now){
+  const C=crowdKind(v),people=[];let t=.8; // a beat after the doors open
+  if(C.off){const d=1.2+C.off*.09;for(let i=0;i<C.off;i++)people.push(rider(t+d*Math.pow(i/C.off,1.7)+rnd(0,.2),'off',rnd(1.4,2)));t+=d+1.3}
+  if(C.on){const d=1.2+C.on*.09;for(let i=0;i<C.on;i++)people.push(rider(t+d*Math.pow(i/C.on,1.5)+rnd(0,.2),'on',rnd(1.4,2)));t+=d+1}
+  return {C,people,since:now,seen:now,next:t+rnd(...C.every)};
+}
+// kept up to date for every stopped train, on screen or not; a gap of a few seconds means a new stop
+function trackStop(v,now){
+  let c=v.crowd;
+  if(!c||now-c.seen>6000)c=v.crowd=startCrowd(v,now);
+  c.seen=now;
+}
+function drawCrowd(c,now,doors){ // in the car art's own coordinates
+  const t=(now-c.since)/1000;
+  while(c.next<=t){ // stragglers, one or two at an irregular interval; ones long gone by are skipped
+    if(c.next>t-2){c.people.push(rider(c.next,c.C.late,2.2));if(Math.random()<.35)c.people.push(rider(c.next+rnd(.25,.6),c.C.late,2.2))}
+    c.next+=rnd(...c.C.every);
+  }
+  c.people=c.people.filter(o=>t<o.t+o.dur);
+  const base=ctx.globalAlpha,DOOR=.42; // share of each rider's time spent upright in the doorway
+  ctx.lineCap='round';
+  for(const o of c.people){
+    let p=(t-o.t)/o.dur;if(p<0)continue;if(o.dir==='on')p=1-p; // 0 = inside the car, 1 = gone down the platform
+    const x=doors[Math.floor(o.door*doors.length)]+o.jx,clamp=v=>Math.max(0,Math.min(1,v));
+    if(p<DOOR+.08){ // a head and body near the top of the door, sinking a little as they step down
+      const u=clamp(p/DOOR),top=o.top+u*u*12;
+      ctx.globalAlpha=base*.8*clamp(Math.min(p*9,(DOOR+.08-p)*7));
+      ctx.fillStyle=ctx.strokeStyle='#3a3f47';
+      ctx.beginPath();ctx.arc(x,top+4,4,0,7);ctx.fill();
+      ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x,top+13);ctx.lineTo(x,Math.min(46,top+28));ctx.stroke();
+    }
+    const q=(p-DOOR)/(1-DOOR);
+    if(q>-.08){ // then the dash along the platform
+      const at_=v=>[x+o.side*o.dx*v*v,o.y0+(o.y1-o.y0)*(1-(1-v)*(1-v))],head=clamp(q),tail=at_(Math.max(0,q-.16));
+      tail[1]-=14*(1-head); // still reaching up into the doorway as they leave it
+      ctx.globalAlpha=base*.85*clamp(Math.min((q+.08)*9,(1-p)*3));
+      ctx.strokeStyle='#5d636b';ctx.lineWidth=6.5;ctx.beginPath();ctx.moveTo(...tail);ctx.lineTo(...at_(head));ctx.stroke();
+    }
+  }
+  ctx.globalAlpha=base;
+}
+function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter,crowd){
   const l=stepFor(z),e=sprite(fam,l,stopped);if(!e)return false;
   const d=lw/2+e.vis/2+1.5+l*.25,left=Math.cos(ang)<0;
   const px=X-Math.sin(ang)*d,py=Y+Math.cos(ang)*d,rot=left?ang+Math.PI:ang;
   const put=(cv,oy)=>{ctx.save();ctx.translate(px,py+oy);ctx.rotate(rot);if(left)ctx.scale(-1,1);ctx.drawImage(cv,-e.w/2,-e.h/2,e.w,e.h);ctx.restore()};
   if(ring){ctx.beginPath();ctx.arc(px,py,Math.max(11,STEP_LEN[l]*.62+6),0,7);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=fam.dark;ctx.stroke()}
   if(LOOK.shadow&&e.sh)put(e.sh,LOOK.shadow); // same direction for every car, whichever way it faces
-  put(e.cv,0);return [px,py];
+  put(e.cv,0);
+  if(crowd&&stopped&&l>=CROWD_STEP){
+    const bus=fam.id==='Silver',k=(bus?Math.round(STEP_LEN[l]*.9):STEP_LEN[l])/192;
+    ctx.save();ctx.translate(px,py);ctx.rotate(rot);if(left)ctx.scale(-1,1);ctx.scale(k,k);ctx.translate(-100,-31);
+    drawCrowd(crowd,performance.now(),bus?[58,158]:isLink(fam)?[42,70,128,156]:[69,131]);ctx.restore();
+  }
+  if(letter){ // sized from the car's length
+    const L=STEP_LEN[l],full=l>=6,size=Math.max(8,Math.round(L/3),l===5?9:0);let x,y; // never under 8 px, so small cars stay legible
+    const top=full?27*L/192:STEP_H[l]/2,lean=full?6*L/192:STEP_H[l]*.1; // the smaller markers are centred on their own height
+    ctx.save();ctx.font=`600 ${size}px "Inter Tight",system-ui,sans-serif`;
+    if(letter.left){ // upright, level with the car's middle, 2 px clear of whatever part of the car is at that height
+      const c=Math.abs(Math.cos(ang)),n=Math.abs(Math.sin(ang)),half=full?26*L/192:top,cap=size*.73;
+      const reach=Math.min(c*L/2+n*half,n>.01?(half+cap/2*c)/n:L/2);
+      x=px-reach-2;y=py+cap/2;ctx.textAlign='right';
+    }else{ // on the roof: 2 px clear of it, turned with the car but never mirrored
+      ctx.translate(px,py);ctx.rotate(rot);
+      x=stopped?0:left?-lean:lean;y=-top-2;ctx.textAlign='center'; // x follows the moving car's lean
+    }
+    ctx.textBaseline='alphabetic';ctx.lineJoin='round';ctx.lineWidth=2.5;ctx.strokeStyle='#fff';ctx.strokeText(letter.t,x,y);
+    ctx.fillStyle=fam.dark;ctx.fillText(letter.t,x,y);ctx.restore();
+  }
+  return [px,py];
 }
 
 // drawing
@@ -831,13 +1014,14 @@ function draw(now){
     if(p.pat){const ppm=K*256/(40075017*Math.cos(LAT0*Math.PI/180)),half=Math.max(12,(S.cars?STEP_LEN[stepFor(z)]:Ln)*.45/ppm);
       const a=at(p.pat,p.s-half),b=at(p.pat,p.s+half);if(a.wx!==b.wx||a.wy!==b.wy)ang=Math.atan2(b.wy-a.wy,b.wx-a.wx)}
     if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(ang)*o;Y+=Math.cos(ang)*o}
-    if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     // doors only open when the marker is actually standing still; while it glides to a new position it shows as moving
     const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
     const atStop=v.stopped&&!gliding;
+    if(atStop&&fam!==BUS)trackStop(v,performance.now());
+    if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     ctx.globalAlpha=Math.max(0,alpha);
     if(fam===BUS){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
-    if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,p.pat&&sharedAt(p.pat,p.s)?lw*2:lw,z,chosen))){ctx.globalAlpha=1;continue}
+    if(S.cars&&(v.hit=drawCar(fam,atStop,X,Y,ang,p.pat&&sharedAt(p.pat,p.s)?lw*2:lw,z,chosen,carLetter(v,p,z),v.crowd))){ctx.globalAlpha=1;continue}
     v.hit=[X,Y];
     const silver=fam.id==='Silver',sc=silver?.8:1,h=Ln/2*sc,a=(silver?lw*.6:lw)/2+1;
     ctx.save();ctx.translate(X,Y);ctx.rotate(ang);
@@ -858,9 +1042,10 @@ const hasFocus=s=>!!board&&!!s.ids?.some(i=>board.ids.includes(i));
 // Bus stops can't be told apart by id: two may borrow the same stop across the street. Match the tapped stop's position.
 const isStop=g=>!!board&&g.ws.some(w=>w[0]===board.w[0]&&w[1]===board.w[1]); // either of a paired stop's two dots
 function drawLabels(z,G,bundled){
-  const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
+  // over the last zoom steps (15.5 to 17) names grow 1 px per half level, turn black and, from 16, a little heavier
+  const big=Math.max(0,Math.min(4,(z-15)*2)),fs=(z<13.5?8:9)+big; // a touch smaller when zoomed out so every name fits
   const dark=z>=NAMES_Z+3; // the detailed map needs more contrast
-  const font=up=>`${dark?400:300} ${fs+.5+up}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
+  const font=up=>`${z>=16?500:dark?400:300} ${fs+.5+up}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
   const vis=stations.filter(s=>onTrip(s)&&stationOn(s)&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
   const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
@@ -888,7 +1073,7 @@ function drawLabels(z,G,bundled){
     if(!best||(best.n&&s.bus&&!up))continue;
     boxes.push([...best.b,null]);s.lbox=best.b;
     ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=up?'#000':dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=up?'#000':big?(s.bus?'#2f3338':'#000'):dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
@@ -1208,8 +1393,10 @@ function column(rows,routes,dir){ // one direction: its end point on top, then t
   return '<div><h4>'+esc(head)+'</h4>'+(rows.map((x,i)=>{
     const min=Math.round((x.t-Date.now())/60000),clock=new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Los_Angeles'}).replace(/ [AP]M/,'');
     const when=min<1?'Now':min<60?min+' min':Math.floor(min/60)+' h '+min%60+' m';
-    const tag=[many?tagOf(x.route):'',tagHead(hs[i])?hs[i]:'',x.live?'':'sched'].filter(Boolean).join(' \u00b7 ');
-    return '<p><strong>'+when+'</strong> <small>'+clock+'</small>'+(tag?'<em'+(tag==='sched'?' class="in"':'')+'>'+esc(tag)+'</em>':'')+'</p>';
+    // Green Line branches sharing a column: letter and final destination, with "sched" up beside the time
+    const green=many&&x.route.startsWith('Green-'),to=green&&(heads[x.trip]||routeMeta[x.route]?.direction_destinations?.[dir]);
+    const tag=green?[tagOf(x.route),to].filter(Boolean).join(' \u00b7 '):[many?tagOf(x.route):'',tagHead(hs[i])?hs[i]:'',x.live?'':'sched'].filter(Boolean).join(' \u00b7 ');
+    return '<p><strong>'+when+'</strong> <small>'+clock+'</small>'+(green&&!x.live?'<em class="in">sched</em>':'')+(tag?'<em'+(tag==='sched'?' class="in"':green?' class="to"':'')+'>'+esc(tag)+'</em>':'')+'</p>';
   }).join('')||'<p>&ndash;</p>')+'</div>';
 }
 function renderBoard(){
@@ -1421,6 +1608,7 @@ function applyLayers(){
   if(on.rail)shown.add('Rail');else for(const v of vehicles.values())if(famOf[v.route]?.id==='Rail')vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
   clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,BUS_MS);pollBuses()}
+  pollAlerts();
   if(on.rail)SEA.loadRail().then(()=>{if(on.rail)poll()}).catch(()=>setNote('Couldn\u2019t load commuter rail; turn it off and on to retry'));
   tickStatus();
 }
@@ -1462,7 +1650,7 @@ function tickStatus(){
   const sec=Math.round((performance.now()-lastPoll)/1000);
   const [v,u]=sec<60?[sec,'second']:sec<6000?[Math.floor(sec/60),'minute']:['99+','minute']; // up to 99 minutes, then 99+
   document.querySelector('header .title').classList.remove('note');
-  $('statusText').textContent=`Build ${BUILD} · ${n} ${S.offsets?'trains (est.)':n===1?'vehicle':'vehicles'} · updated ${v} ${u}${v===1?'':'s'} ago`;
+  $('statusText').textContent=`${n} ${S.offsets?'trains (est.)':n===1?'vehicle':'vehicles'} · updated ${v} ${u}${v===1?'':'s'} ago`;
 }
 $('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;shown.has(f)?shown.delete(f):shown.add(f);store.set(S.hiddenStore,JSON.stringify(FAM.map(x=>x.id).filter(x=>!shown.has(x))));renderChips();tickStatus()});
 const setFilt=open=>{if(open)$('chips').style.top=($('filtBtn').getBoundingClientRect().bottom+6)+'px';$('chips').hidden=!open;$('filtBtn').setAttribute('aria-expanded',open)};
@@ -1472,6 +1660,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setFilt(false)});
 paintStrength();
 $('sys').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&S&&b.dataset.s!==S.id)activate(b.dataset.s)});
 addEventListener('resize',resize);
+// iPhones can report a rotation before the new size has settled, so look again shortly afterwards
+function refit(){scrollTo(0,0);resize();map?.invalidateSize({animate:false})}
+for(const t of ['orientationchange','resize'])addEventListener(t,()=>{clearTimeout(refit.t);refit.t=setTimeout(refit,400)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 $('tripClose').onclick=()=>board?closeBoard():closeTrip();
 $('layer').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&map)toggleLayer(b.dataset.l)});
@@ -1479,18 +1670,87 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollBuses(
 document.addEventListener('keydown',e=>{if(e.key==='Escape')board?closeBoard():closeTrip()});
 // Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Fetch a fresh copy,
 // and if its build is newer, reload from a new address (?v=N) that the cache has never seen.
-async function checkBuild(){
+let checked=0;
+async function checkBuild(tapped){
+  checked=Date.now();
   try{
     const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const n=+((await r.text()).match(/const BUILD=(\d+)/)||[])[1],u=new URL(location.href);
-    if(n>BUILD&&+u.searchParams.get('v')!==n){u.searchParams.set('v',n);location.replace(u)} // once per build, so never a loop
+    if(n>BUILD&&(tapped||+u.searchParams.get('v')!==n)){ // by itself only once per build, so never a loop
+      u.searchParams.set('v',n);if(tapped)u.searchParams.set('t',Date.now());location.replace(u)}
   }catch(e){} // offline: try again later
 }
-checkBuild();setInterval(()=>{if(!document.hidden)checkBuild()},60000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBuild()});
+// On load, then once an hour while on screen (each check downloads the page). Looking once a minute at the time of the
+// last check means an hour spent in the background still counts.
+checkBuild();setInterval(()=>{if(!document.hidden&&Date.now()-checked>=3600000)checkBuild()},60000);
+$('build').addEventListener('click',async e=>{const b=e.currentTarget;b.classList.add('busy'); // dims long enough to see
+  await Promise.all([checkBuild(true),new Promise(r=>setTimeout(r,600))]);b.classList.remove('busy')});
+// About
+const setAbout=open=>{$('about').hidden=!open};
+$('build').textContent=`Build ${BUILD} \u00b7 ${BUILT}`;
+$('aboutBtn').addEventListener('click',()=>setAbout(true));
+$('aboutClose').addEventListener('click',()=>setAbout(false));
+$('about').addEventListener('click',e=>{if(e.target===e.currentTarget)setAbout(false)}); // tap outside the panel
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setAbout(false)});
+
+// Service alerts for whatever is switched on. Each stays up until Dismiss is pressed, then never returns on this device.
+const SEEN='seaAlertsSeen';
+let seenAlerts=[];try{seenAlerts=JSON.parse(store.get(SEEN)||'[]')}catch(e){}
+let alertIds=[],alertSeq=0,reviewing=false; // reviewing: opened from About, so seen ones show too
+const ALERT_WAIT=20000; // let people see the map before any alert comes up; the About link isn't held back
+let alertTimer=null,alertsDue=false;
+async function pollAlerts(){
+  if(document.hidden||S!==SEA||!map)return;
+  alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},ALERT_WAIT);
+  if(!alertsDue&&!reviewing)return;
+  const seq=++alertSeq,q=[];
+  if(on.subway)q.push('filter[route]='+FAM.filter(f=>f.id!=='Rail').flatMap(f=>f.routes).join(','));
+  if(on.bus)q.push('filter[route_type]=3');
+  try{
+    const all=await Promise.all(q.map(f=>S.get('/alerts?'+f+'&filter[datetime]=NOW&fields[alert]=header,severity,service_effect')));
+    if(seq!==alertSeq)return;
+    const fresh=new Map();for(const r of all)for(const a of r.data)if(reviewing||!seenAlerts.includes(a.id))fresh.set(a.id,a.attributes);
+    showAlerts([...fresh].sort((a,b)=>b[1].severity-a[1].severity));
+  }catch(e){if(reviewing&&seq===alertSeq&&!alertIds.length)$('alertList').innerHTML='<li>Can\u2019t reach the data service; retrying.</li>'} // try again in a minute
+}
+function showAlerts(list){
+  const ids=list.map(x=>x[0]),same=ids.join()===alertIds.join();alertIds=ids;
+  $('alerts').hidden=!list.length&&!reviewing;
+  if(!list.length&&reviewing){$('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>No alerts right now.</li>';return}
+  if(!list.length||same)return; // leave the list where it was scrolled to
+  $('alertTitle').textContent=list.length===1?'Service alert':list.length+' service alerts';
+  $('alertList').innerHTML=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
+}
+$('alertOk').addEventListener('click',()=>{
+  seenAlerts=[...seenAlerts,...alertIds].slice(-600);store.set(SEEN,JSON.stringify(seenAlerts));
+  alertSeq++;alertIds=[];reviewing=false;$('alertOk').textContent='Dismiss';$('alerts').hidden=true;pollAlerts(); // anything that arrived meanwhile
+});
+$('alertsLink').addEventListener('click',()=>{
+  setAbout(false);reviewing=true;alertIds=[];
+  $('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>Loading&hellip;</li>';$('alertOk').textContent='Close';$('alerts').hidden=false;
+  pollAlerts();
+});
+setInterval(pollAlerts,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts()});
 addEventListener('hashchange',()=>{const id=location.hash.slice(1);if(SYSTEMS[id]&&id!==S?.id)activate(id)});
 
 // switch systems: tear down the current map and load the other one
+// A failed start-up leaves nothing running, so the word "reload" in its message tries again in place. (Reloading the
+// page itself could strand the home-screen app on an error page if the connection is still down.)
+function loadFailed(text){
+  const b=document.createElement('button');b.id='retry';b.type='button';b.textContent='reload';b.onclick=retryLoad;
+  $('msg').replaceChildren(text+' Check your connection and ',b,'.');
+}
+async function retryLoad(){
+  $('msg').textContent=S.loading;
+  await new Promise(r=>setTimeout(r,600)); // offline, the attempt fails at once: show that it was made
+  if(!window.L)await new Promise(done=>{ // the map library never arrived: ask for it again
+    const css=document.querySelector('link[href*="leaflet"]');if(css)css.replaceWith(css.cloneNode());
+    const js=document.createElement('script');js.src=document.querySelector('script[src*="leaflet"]').src;
+    js.onload=done;js.onerror=()=>{js.remove();done()};document.head.appendChild(js);
+  });
+  activate(S.id);
+}
 async function activate(id){
   const g=++gen;clearTimeout(timer);
   S=SYSTEMS[id];store.set('transitSystem',id);
@@ -1506,8 +1766,8 @@ async function activate(id){
   $('sys').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===id));
   $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
   renderChips();
-  if(!window.L){$('msg').textContent='Could not load the map library. Check your connection and reload.';return}
-  try{await S.load(g)}catch(e){if(g!==gen)return;$('msg').textContent='Could not load the '+S.name+' map data ('+e.message+'). Check your connection and reload.';$('dot').className='err';setNote('Offline');return}
+  if(!window.L){loadFailed('Could not load the map library.');return}
+  try{await S.load(g)}catch(e){if(g!==gen)return;loadFailed('Could not load the '+S.name+' map data ('+e.message+').');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   initMap();$('msg').textContent='Finding trains…';poll();
   if(S===SEA)applyLayers();
