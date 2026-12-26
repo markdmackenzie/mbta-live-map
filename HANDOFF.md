@@ -1,17 +1,29 @@
-# MBTA subway map — handoff
+# MBTA Service Map — handoff
 
-Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line) with animated train markers. Portfolio project by Mark MacKenzie (Marco).
+Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, ferry) and Seattle (Link, bus). Portfolio project by Mark MacKenzie (Marco).
 
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 87 (live), Boston and Seattle in one page.
+- **Branch for current work:** `preview`. The copy of this file on `main` is older.
+
+## Where things stand (2026-12-26)
+
+- **Live: Build 91** (published 2026-12-26).
+  - 88: each city in its own file, loaded on demand; `version.json`
+  - 89: ferry layer for Boston (not yet seen with live boats)
+  - 90: vehicles move only along the track, else fade out and in
+  - 91: half-arrow stand-in and unused code removed
+- **On `preview`, not published:** nothing.
+- **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
 
 | File | Purpose |
 |---|---|
-| `index.html` | The entire current app: one self-contained HTML file (HTML, CSS, JS) |
+| `index.html` | The shared app: HTML, CSS, JS |
+| `cities/*.js` | One file per city, loaded only when chosen |
+| `version.json` | Build number for the update check |
 | `v0.1/index.html` | Original prototype (archive) |
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Original subway-car icon (red car on white). Not the MBTA logo; don't use the MBTA "T" (trademark) |
 | `HANDOFF.md` | This file |
@@ -22,10 +34,11 @@ Marco wants nothing else in the repo: no extra version folders.
 
 - Take change requests as given; keep changes targeted to what he asked. Don't add features or UI he hasn't asked for.
 - **Review first:** push changes to the `preview` branch and give him the link. **Publish only when he says so.**
-- **Build number and date:** `const BUILD=…,BUILT='…'` in `index.html`, shown in the About panel. Bump both on every build and tell Marco the number.
+- **Build number and date:** `const BUILD=…,BUILT='…'` in `index.html`, shown in the About panel. Bump both and `version.json` on every build and tell Marco the number.
 - He tests on **iPhone Safari / home-screen app**, an iPad, and Windows/Chrome, and reports precise discrepancies, often with screenshots. Replies are often read on a phone: keep them short.
 - Direct, technically concrete explanations. **No Macromedia Director/Lingo analogies.**
-- Clean up temporary things once done with them.
+- Clean up temporary things once done with them (scratch files, preview copies).
+- Moving to a new chat: update this file and give him a starter prompt.
 - He cares about phone data use (he runs the map on an iPad over his phone's hotspot). Weigh it for anything that polls.
 - He is credited as **Mark MacKenzie**.
 
@@ -33,7 +46,7 @@ Marco wants nothing else in the repo: no extra version folders.
 
 Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything else is drawn on a full-screen `<canvas id="ov">` overlay every animation frame in `draw()`: lines, station dots, station names, train markers.
 
-- **System adapters:** `MBTA` and `BART` objects (`load`, `fetchLive`, `ingest`) plug into a shared engine; `activate(id)` tears down and loads a system. **The Bay Area (BART) map is parked:** the switch is hidden (`#sys`) and `activate('mbta')` is forced at startup. BART code still works but is untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it.
+- **Bay Area (BART), parked:** `cities/sanfrancisco.js`, not listed in `CITIES`. Untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it. It doesn't set `cars:true`, so taps, layers and alerts are off for it until that's sorted when it's revived.
 - **MBTA data:** V3 API with a built-in key, polls `/vehicles` (revenue only) every 10 s (Build 69, Marco's call to save phone data; was 3 s); drops the key if it is rejected. Silver Line buses off route are drawn where they report; the app reloads itself when a newer `BUILD` is published. Route shapes and stops from `/route_patterns` at load.
 - **Projection:** local metres around `LAT0/LON0` for snapping, web mercator for drawing.
 - **Station dots** are snapped onto their lines (`snapStations()`); where two lines cross within 200 m, the dot sits on the crossing.
@@ -82,10 +95,11 @@ Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd(
 
 ### Layers
 
-Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every load starts with Subway only; the choice is not remembered. The Silver Line shows as part of the subway whenever Subway is on, and as ordinary buses (no lines or stations) when only Bus is on (`lookOf`).
+Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (cities without rail or ferries hide those). Every load starts with Subway only; the choice is not remembered. The Silver Line shows as part of the subway whenever Subway is on, and as ordinary buses (no lines or stations) when only Bus is on (`lookOf`).
 
 - **Bus:** `ingestBuses`, `drawBus`. Vehicles carry `bus:true`, poll every 10 s only while on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the trip view; tapping that highlighted route switches to line view for it (`busLineAt`, `selectBusLine`): all its buses, no panel. Not done: tapping a bus route when no bus is selected (routes aren't drawn then).
-- **Commuter Rail:** `MBTA.loadRail()` runs the first time the layer is turned on (routes of type 2, patterns with typicality 1-3 or canonical, simplified and de-duplicated per route and direction). Its trains join the normal vehicle poll, use the same markers in purple `#80276C`, and support trip and line views. Stations shared with the subway show the subway's dot while Subway is on (`stationOn`). Reset view still frames the subway.
+- **Ferry:** see the Ferry layer section.
+- **Commuter Rail:** Boston's `loadRail()` runs the first time the layer is turned on (routes of type 2, patterns with typicality 1-3 or canonical, simplified and de-duplicated per route and direction). Its trains join the normal vehicle poll, use the same markers in purple `#80276C`, and support trip and line views. Stations shared with the subway show the subway's dot while Subway is on (`stationOn`). Reset view still frames the subway.
 
 ### Stop board and bus search (Build 55)
 
@@ -96,7 +110,7 @@ Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every 
 
 - Preview: push to `preview`, then give a commit-pinned link `https://raw.githack.com/markdmackenzie/mbta-live-map/<shortsha>/index.html`. raw.githack is only a proxy of this repo; nothing is uploaded to it. (GitHub Pages deploys only `main`.)
 - **Seattle is live** (Build 87) on the shared `TEST` key; Marco is fine with that while only he and friends use it. Publishing `index.html` publishes every city.
-- **Don't fast-forward `main` to `preview`.** On `main`: `git checkout preview -- index.html HANDOFF.md`, commit, push, then merge `main` back into `preview`.
+- **Don't fast-forward `main` to `preview`.** On `main`: `git checkout preview -- index.html cities version.json HANDOFF.md`, commit, push, then merge `main` back into `preview`.
 - Verify the deploy: `gh api "repos/markdmackenzie/mbta-live-map/deployments?sha=<full sha>"`, then that deployment's `/statuses` should show `success` (about 1–2 minutes).
 
 ### Stations, search and brightness (Build 57)
@@ -109,7 +123,7 @@ Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every 
 
 ### On-screen UI (Marco wants only this; Build 61)
 
-- **Title module** (top-left): "MBTA Service Map", then the Subway / Bus / Commuter Rail toggles, then "N vehicles · updated N seconds ago" (only the last part changes length). No status dot. "About" sits at the right of the title row (Build 72).
+- **Title module** (top-left): "MBTA Service Map", then the layer toggles, then "N vehicles · updated N seconds ago" (only the last part changes length). No status dot. "About" sits at the right of the title row (Build 72).
 - **One vertical stack under it:** search, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
 - **Never cover the tapped thing:** when a panel opens over the tapped car or stop, `uncover` slides the map up (stops: `showStop`; cars: `showCar`).
 - **Focused name:** the station or stop whose arrivals are showing is one point larger and black (`hasFocus`), at any zoom.
@@ -125,7 +139,7 @@ Subway layer only, default brightness (basemap at 45%), and the whole subway fra
 ## Keys
 
 - **CARTO basemaps key** `CARTO_KEY` in `initMap()`. Public in the page by design (client-side tile URLs). Marco accepted exposure; could restrict to `markdmackenzie.github.io` in CARTO's Basemaps dashboard or swap in a new key later (one line). Free tier 5M requests/month.
-- **MBTA:** `builtInKey` in the `MBTA` object (public in the page, shared rate limit). **BART:** BART's public key `MW9S-E7SL-26DU-VV8V`.
+- **MBTA:** `builtInKey` in `cities/boston.js` (public in the page, shared rate limit). **BART:** BART's public key `MW9S-E7SL-26DU-VV8V`.
 
 ## Alerts, About and update check
 
@@ -147,17 +161,26 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Zoomed all the way out on a phone, the minimum zoom may start at marker step 2 or 3.
 - UI cleanup is ongoing; Marco leads it. Don't add features or UI he hasn't asked for.
 
-## Cities (one page, Build 87)
+## Cities (Build 88: one file per city)
 
-- `index.html` serves every city. `seattle.html` is gone (last copy: commit 3717b12).
-- Address picks the city: no hash is Boston (default), `#seattle` or `#sea` is Seattle. BART code is parked and not reachable; San Francisco is next.
-- Tapping the title opens "Choose a city" (`CITIES`, `#city`). Changing city sets the hash and reloads, so no state carries over. Marco wants a nicer switcher once there are several cities.
-- Adding a city: write an adapter with `get()` returning MBTA V3-shaped JSON and the per-city settings (`city, hash, tz, agency, rail, subwayLabel, busMs, seenStore, dataCredit, notAffiliated, lineName, famName, tagOf, skipBus`, optional `letter`, `tinyDots`, `fam[].link`), then add it to `SYSTEMS` and `CITIES`. Don't branch on the city name in shared code.
-- Seattle: `SEA` is self-contained in an IIFE. Data is OneBusAway Puget Sound with `OBA_KEY='TEST'` (shared, throttled). Marco requested a personal key on 2026-12-24 (up to 20 days); swap the constant when it arrives.
-- Seattle has: 1 and 2 Lines side by side on shared track (`markShared`), Link car art after Marco's photo (`linkSVG`, `linkSmall`; no agency logos), 1/2 labels southbound Lynnwood to International District (`linkNumber`), bus and streetcar vehicles every 30 s (Metro's feed is about 1.7 MB uncompressed). No Sounder.
+- `index.html` is the shared page. Each city is a file in `cities/` that is fetched only when chosen (`loadCity`, tagged `?v=BUILD`): `boston.js`, `seattle.js`, `sanfrancisco.js` (BART, parked, not listed).
+- Address picks the city: no hash is Boston, `#seattle` or `#sea` is Seattle. Tapping the title opens "Choose a city". Changing city reloads the page. Marco wants a nicer switcher once there are several cities.
+- Adding a city: add `cities/<name>.js`, which calls `registerCity(adapter)`, and one line in `CITIES`. The adapter has `get()` returning MBTA V3-shaped JSON plus `id, name, cars, tz, agency, rail, subwayLabel, busMs, seenStore, dataCredit, notAffiliated, lineName, famName, tagOf, skipBus`, and optionally `letter`, `carArt`, `carSmall`, `doors`, `tinyDots`, `shortNames`. City files use the page's top-level helpers and state directly (classic scripts share them). Don't branch on a city name in shared code.
+- Some Boston-only conditions remain in shared code (Red Line branches on boards, Silver and Mattapan styling); they key on route ids and do nothing elsewhere.
+- Seattle: OneBusAway Puget Sound, `OBA_KEY='TEST'` (shared, throttled). Marco requested a personal key on 2026-12-24 (up to 20 days). 1 and 2 Lines side by side on shared track, Link car art after Marco's photo (no agency logos), 1/2 labels southbound Lynnwood to International District, buses every 30 s. No Sounder.
+- **`version.json` must match `BUILD`** on every build (the update check reads it).
+
+## Ferry layer (Build 89, Boston)
+
+- Fourth toggle "Ferry" (`S.ferry`). `loadExtra('Ferry',4)` fetches the routes on first use; dock names drop gate and North/South so Long Wharf is one stop. Dashed teal `#008EAA` routes; boat marker in `cities/boston.js` (`boatMarker`, through the adapter's `markers`). Boats off their drawn route are shown where they report. No riders animation.
+- Built and checked with mock vehicles only; not yet seen with live boats.
+
+## Vehicle movement (Build 90)
+
+`moveAnim()` (shared): a train moves only along its track (up to 4 km, in 1.2-3 s when catching up), otherwise fades out and back in (`warp`). Off-route buses and boats glide only hops under 600 m. Marco's rule: nothing slides across the map where there are no tracks.
 
 ## Open items
 
 - Short landscape screens: the Reset button was cut off at the bottom in simulation. Offered to tighten the stack; no answer yet.
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
-- Later cities: Seattle first, then back to the San Francisco Bay Area (BART code is parked in `index.html`).
+- Later cities: back to the San Francisco Bay Area (BART code is parked in `cities/sanfrancisco.js`).
