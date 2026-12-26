@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 85 (live). Build 87 (Boston and Seattle in one page) is on `preview`.
+- **Latest build at handoff:** Build 87 (live), Boston and Seattle in one page.
 
 ## Repo layout
 
@@ -95,7 +95,7 @@ Three independent toggles in the title panel: Subway, Bus, Commuter Rail. Every 
 ## Previewing and publishing
 
 - Preview: push to `preview`, then give a commit-pinned link `https://raw.githack.com/markdmackenzie/mbta-live-map/<shortsha>/index.html`. raw.githack is only a proxy of this repo; nothing is uploaded to it. (GitHub Pages deploys only `main`.)
-- **Publishing `index.html` now publishes Seattle too** (one page since Build 87). Until Marco says Seattle can go live, check with him before publishing.
+- **Seattle is live** (Build 87) on the shared `TEST` key; Marco is fine with that while only he and friends use it. Publishing `index.html` publishes every city.
 - **Don't fast-forward `main` to `preview`.** On `main`: `git checkout preview -- index.html HANDOFF.md`, commit, push, then merge `main` back into `preview`.
 - Verify the deploy: `gh api "repos/markdmackenzie/mbta-live-map/deployments?sha=<full sha>"`, then that deployment's `/statuses` should show `success` (about 1–2 minutes).
 
@@ -147,7 +147,7 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Zoomed all the way out on a phone, the minimum zoom may start at marker step 2 or 3.
 - UI cleanup is ongoing; Marco leads it. Don't add features or UI he hasn't asked for.
 
-## Cities (one page, Build 87; Seattle not yet published)
+## Cities (one page, Build 87)
 
 - `index.html` serves every city. `seattle.html` is gone (last copy: commit 3717b12).
 - Address picks the city: no hash is Boston (default), `#seattle` or `#sea` is Seattle. BART code is parked and not reachable; San Francisco is next.
