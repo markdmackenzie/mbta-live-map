@@ -14,7 +14,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 89: ferry layer for Boston (not yet seen with live boats)
   - 90: vehicles move only along the track, else fade out and in
   - 91: half-arrow stand-in and unused code removed
-- **On `preview`, not published:** nothing.
+- **On `preview`, not published: Build 92**: Washington State Ferries in Seattle. Tested with mock data only; waiting on Marco to try it.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
@@ -170,10 +170,11 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Seattle: OneBusAway Puget Sound, `OBA_KEY='TEST'` (shared, throttled). Marco requested a personal key on 2026-12-24 (up to 20 days). 1 and 2 Lines side by side on shared track, Link car art after Marco's photo (no agency logos), 1/2 labels southbound Lynnwood to International District, buses every 30 s. No Sounder.
 - **`version.json` must match `BUILD`** on every build (the update check reads it).
 
-## Ferry layer (Build 89, Boston)
+## Ferry layer (Build 89 Boston, Build 92 Seattle)
 
 - Fourth toggle "Ferry" (`S.ferry`). `loadExtra('Ferry',4)` fetches the routes on first use; dock names drop gate and North/South so Long Wharf is one stop. Dashed teal `#008EAA` routes; boat marker in `cities/boston.js` (`boatMarker`, through the adapter's `markers`). Boats off their drawn route are shown where they report. No riders animation.
-- Built and checked with mock vehicles only; not yet seen with live boats.
+- Built and checked with mock vehicles only; not yet seen with live boats. `boatMarker` is in `index.html`, shared.
+- **Seattle (WSF, OBA agency 95):** `loadFerries()` in `cities/seattle.js`. Each direction is its own route (38), so track and docks are fetched once per crossing (19 requests, cached a day) and mirrored, busiest first, drawn as they arrive. Boats: one `vehicles-for-agency/95` request per poll, only those on a predicted trip, at their reported `location` (not `tripStatus.position`, which was kilometres off for some). WSDOT's own vessel API (needs an access code) is not used.
 
 ## Vehicle movement (Build 90)
 

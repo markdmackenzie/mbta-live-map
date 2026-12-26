@@ -188,19 +188,5 @@ function bostonLetter(v,p){
   if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
   const t=letterBranch(v);return t?{t,left:true}:null;
 }
-// Ferry marker, same 8 zoom steps as the trains: a pointed hull, with a white cabin once there's room for it.
-// Under way it trails a wake; at the dock its door is lit.
-function boatMarker(fam,l,st){
-  const L=Math.round(STEP_LEN[l]*.9),h=Math.max(STEP_H[l],L*.34),C=fam.c,DK=fam.dark,LIT='#FFE19A';
-  let g=`<path d="M-100 -4H40Q80 -2 100 8Q84 30 60 32H-86Q-98 30 -100 18Z" fill="${l<2&&st?LIT:C}" stroke="${DK}" stroke-width="${l<4?9:4}"/>`;
-  if(l>=2)g+=`<path d="M-78 -4V-24H30Q46 -22 58 -4Z" fill="#fff" stroke="${DK}" stroke-width="${l<4?8:4}"/>`;
-  if(l>=4){
-    for(let i=0;i<5;i++)g+=`<rect x="${-68+i*21}" y="-18" width="13" height="10" rx="2" fill="#23272B"/>`;
-    g+=`<path d="M-48 -24V-32H-8L2 -24Z" fill="${C}"/><path d="M-96 14H86" stroke="#fff" stroke-width="5"/>`;
-  }
-  if(st&&l>=2)g+=`<rect x="-30" y="-20" width="18" height="24" fill="${LIT}" stroke="#9EA3A9" stroke-width="2"/>`;
-  if(!st&&l>=3)g+=`<path d="M-108 16h-22M-106 30h-32M-104 3h-14" stroke="${C}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
-  return {g:`<g transform="scale(${L/200},${h/64})">${g}</g>`,L,h};
-}
 return MBTA;
 })());
