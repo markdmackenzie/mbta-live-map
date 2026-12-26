@@ -91,6 +91,11 @@ a{color:#3a8bfd}
 #layer{padding:0;gap:6px;margin:7px 0 4px}
 #layer button{min-height:28px;padding:0 11px;font-size:12px;border-radius:6px;border:1px solid var(--line)}
 #layer button[aria-pressed=true]{border-color:var(--ink)}
+#busLoad{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+#busLoad[hidden]{display:none}
+#busLoad i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ink);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#busLoad span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} /* no room beside three buttons */
 #dot{display:none!important}
 .zs{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-container .zs a,.zs a{display:flex;align-items:center;justify-content:center;width:40px;height:36px;color:#3f444b}
@@ -141,7 +146,7 @@ a{color:#3a8bfd}
 <header>
   <div class="box title"><div class="trow"><h1 id="h1">MBTA Service Map</h1><button type="button" id="aboutBtn">About</button></div>
     <div class="seg" id="layer" role="group" aria-label="What to show">
-      <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button>
+      <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button><span id="busLoad" role="status" hidden><i></i><span></span></span>
     </div>
     <div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
   <div class="box seg" id="sys" role="group" aria-label="Transit system"><button type="button" data-s="mbta">Boston</button><button type="button" data-s="bart">Bay Area</button></div>
@@ -626,7 +631,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=85,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=86,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1639,20 +1644,37 @@ function ingestBuses(list,now){
   }
   for(const v of vehicles.values())if(v.bus&&!seen.has(v.id)&&!v.gone)v.gone=now;
 }
+// If the first buses are slow to arrive (over 2 s), show it beside the buttons until they do. Once showing it stays
+// at least 1 s, so it never flashes; turning Bus off clears it at once.
+let busShowTimer=0,busHideTimer=0,busShownAt=0;
+function busLoading(text){
+  const el=$('busLoad'),hide=()=>{el.hidden=true};
+  clearTimeout(busHideTimer);
+  if(!text){
+    clearTimeout(busShowTimer);busShowTimer=0;
+    const left=busShownAt+1000-performance.now();
+    if(el.hidden||!on.bus||left<=0)hide();else busHideTimer=setTimeout(hide,left);
+    return;
+  }
+  el.lastChild.textContent=text;
+  if(el.hidden&&!busShowTimer)busShowTimer=setTimeout(()=>{busShowTimer=0;busShownAt=performance.now();el.hidden=false},2000);
+}
+const awaitingBuses=()=>on.bus&&![...vehicles.values()].some(v=>v.bus);
 async function pollBuses(){
   if(!on.bus||busBusy||document.hidden||!map)return;
   busBusy=true;
   try{
     if(!Object.keys(busNames).length){const r=await MBTA.get('/routes?filter[type]=3&fields[route]=short_name');for(const o of r.data)busNames[o.id]=o.attributes.short_name||o.id}
     const r=await MBTA.get('/vehicles?filter[route_type]=3&filter[revenue]=REVENUE&fields[vehicle]=latitude,longitude,bearing,direction_id');
-    if(on.bus)ingestBuses(r.data,performance.now());
-  }catch(e){} // the status line already reports connection trouble; try again next time
+    if(on.bus){ingestBuses(r.data,performance.now());busLoading()}
+  }catch(e){if(awaitingBuses())busLoading('Slow to respond, retrying\u2026')} // try again next time
   busBusy=false;
 }
 function applyLayers(){
   closeTrip();
   shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>id!=='Rail'):[]);
   if(on.bus)shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
+  busLoading(awaitingBuses()?'Loading buses\u2026':'');
   if(on.rail)shown.add('Rail');else for(const v of vehicles.values())if(famOf[v.route]?.id==='Rail')vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
   clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,10000);pollBuses()}

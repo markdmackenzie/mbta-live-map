@@ -536,7 +536,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={sea:SEA};
-const BUILD=5,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=6,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1606,8 +1606,22 @@ function ingestBuses(list,now){
   }
   for(const v of vehicles.values())if(v.bus&&!seen.has(v.id)&&!v.gone)v.gone=now;
 }
-// the first buses take a few seconds to arrive: say so beside the Bus button until they do
-function busLoading(text){const el=$('busLoad');el.hidden=!text;el.lastChild.textContent=text||''}
+// If the first buses are slow to arrive (over 2 s), show it beside the buttons until they do. Once showing it stays
+// at least 1 s, so it never flashes; turning Bus off clears it at once.
+let busShowTimer=0,busHideTimer=0,busShownAt=0;
+function busLoading(text){
+  const el=$('busLoad'),hide=()=>{el.hidden=true};
+  clearTimeout(busHideTimer);
+  if(!text){
+    clearTimeout(busShowTimer);busShowTimer=0;
+    const left=busShownAt+1000-performance.now();
+    if(el.hidden||!on.bus||left<=0)hide();else busHideTimer=setTimeout(hide,left);
+    return;
+  }
+  el.lastChild.textContent=text;
+  if(el.hidden&&!busShowTimer)busShowTimer=setTimeout(()=>{busShowTimer=0;busShownAt=performance.now();el.hidden=false},2000);
+}
+const awaitingBuses=()=>on.bus&&![...vehicles.values()].some(v=>v.bus);
 async function pollBuses(){
   if(!on.bus||busBusy||document.hidden||!map)return;
   busBusy=true;
@@ -1615,14 +1629,14 @@ async function pollBuses(){
     if(!Object.keys(busNames).length){const r=await SEA.get('/routes?filter[type]=3&fields[route]=short_name');for(const o of r.data)busNames[o.id]=o.attributes.short_name||o.id}
     const r=await SEA.get('/vehicles?filter[route_type]=3&filter[revenue]=REVENUE&fields[vehicle]=latitude,longitude,bearing,direction_id');
     if(on.bus){ingestBuses(r.data,performance.now());busLoading()}
-  }catch(e){if(on.bus&&!$('busLoad').hidden)busLoading('Slow to respond, retrying\u2026')} // try again next time
+  }catch(e){if(awaitingBuses())busLoading('Slow to respond, retrying\u2026')} // try again next time
   busBusy=false;
 }
 function applyLayers(){
   closeTrip();
   shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>id!=='Rail'):[]);
   if(on.bus)shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
-  busLoading(on.bus&&![...vehicles.values()].some(v=>v.bus)?'Loading buses\u2026':'');
+  busLoading(awaitingBuses()?'Loading buses\u2026':'');
   if(on.rail)shown.add('Rail');else for(const v of vehicles.values())if(famOf[v.route]?.id==='Rail')vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
   clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,BUS_MS);pollBuses()}
