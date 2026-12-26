@@ -56,6 +56,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 | Basemap | CARTO Voyager, no labels; Voyager labels layer added from zoom `NAMES_Z + 3` (15.5) | `initMap()` |
 | Map strength | 45% (grayscale + contrast filter on tiles) | `LOOK.map` |
 | Station names appear | zoom ≥ 12.5 (`NAMES_Z`), Inter Tight 300, `#6B6B6B`, 8.5/9.5 px | `drawLabels()` |
+| Station names, close up (Build 84) | from zoom 15.5: 10.5 px growing 1 px per half level to 13.5 at 17, black; weight 500 from 16 | `drawLabels()` |
 | Outlined station markers | zoom ≥ 14 (`DETAIL_Z`); below that, plain white dots inside the line (min 1.4 px radius) | `draw()` |
 | Max zoom | 17 | `initMap()` |
 

@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* app, not a document: no text selection or long-press menu */
@@ -626,7 +626,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={mbta:MBTA,bart:BART};
-const BUILD=83,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=84,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1092,9 +1092,10 @@ const hasFocus=s=>!!board&&!!s.ids?.some(i=>board.ids.includes(i));
 // Bus stops can't be told apart by id: two may borrow the same stop across the street. Match the tapped stop's position.
 const isStop=g=>!!board&&g.ws.some(w=>w[0]===board.w[0]&&w[1]===board.w[1]); // either of a paired stop's two dots
 function drawLabels(z,G,bundled){
-  const fs=z<13.5?8:9; // a touch smaller when zoomed out so every name fits
+  // over the last zoom steps (15.5 to 17) names grow 1 px per half level, turn black and, from 16, a little heavier
+  const big=Math.max(0,Math.min(4,(z-15)*2)),fs=(z<13.5?8:9)+big; // a touch smaller when zoomed out so every name fits
   const dark=z>=NAMES_Z+3; // the detailed map needs more contrast
-  const font=up=>`${dark?400:300} ${fs+.5+up}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
+  const font=up=>`${z>=16?500:dark?400:300} ${fs+.5+up}px "Inter Tight",system-ui,sans-serif`;ctx.textBaseline='alphabetic';
   const vis=stations.filter(s=>onTrip(s)&&stationOn(s)&&s.sx!=null&&s.sx>-40&&s.sy>-40&&s.sx<W+40&&s.sy<H+40);
   const boxes=vis.map(s=>{const r=(s.r||3)+1;return [s.sx-r,s.sy-r,s.sx+r,s.sy+r,s]}); // dots are obstacles too
   const hit=(b,skip)=>boxes.some(o=>o[4]!==skip&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
@@ -1122,7 +1123,7 @@ function drawLabels(z,G,bundled){
     if(!best||(best.n&&s.bus&&!up))continue;
     boxes.push([...best.b,null]);s.lbox=best.b;
     ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=up?'#000':dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=up?'#000':big?(s.bus?'#2f3338':'#000'):dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 
