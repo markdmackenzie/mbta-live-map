@@ -330,7 +330,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=93,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=94,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -902,6 +902,9 @@ function renderTrip(){
   const fam=lookOf(f.route);$('trip').hidden=false;$('trip').style.setProperty('--c',fam.id==='Silver'?'#4A6580':fam.c);
   $('tripTitle').textContent=lineName(f.route)+' to '+(f.headsign||nm(ids[ids.length-1]));
   $('tripFrom').textContent=[S.vehicleName?.(f.vid),ids.length?'From '+nm(ids[0]):''].filter(Boolean).join(' \u00b7 '); // the vehicle's own name, where it has one
+  const late=v&&!v.gone?S.lateness?.(f.vid):null; // whole minutes behind schedule (negative: ahead)
+  if(late!=null){const b=document.createElement('b');b.textContent=late>2?late+' min late':late<-2?-late+' min early':'On time';if(late>2)b.style.color='#B3261E';
+    $('tripFrom').append($('tripFrom').textContent?' \u00b7 ':'',b)}
   const list=$('tripStops'),end=$('tripEnd'),keep=list.scrollTop;
   if(!v||v.gone){list.innerHTML='<li>This vehicle is no longer reporting.</li>';end.innerHTML='';return}
   // start at the stop the car is at or heading to; failing that, the first one with a prediction
