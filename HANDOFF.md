@@ -9,13 +9,12 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 87.** Boston and Seattle in one page.
-- **On `preview`, not published: Build 91** (commit `2a29542`): https://raw.githack.com/markdmackenzie/mbta-live-map/2a29542/index.html
+- **Live: Build 91** (published 2026-12-26).
   - 88: each city in its own file, loaded on demand; `version.json`
   - 89: ferry layer for Boston (not yet seen with live boats)
   - 90: vehicles move only along the track, else fade out and in
   - 91: half-arrow stand-in and unused code removed
-- **Waiting on Marco:** trying 90 and 91 on his devices (background the app for a few minutes; zoom in and out), then saying whether to publish. 88-91 go out together.
+- **On `preview`, not published:** nothing.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
