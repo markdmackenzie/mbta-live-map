@@ -147,13 +147,7 @@ const MBTA={
       }
       const c=curPos(old,now);let anim;
       if(sn&&old.anim.pat===sn.pat&&Math.abs(sn.s-old.anim.s1)<1)anim=old.anim;
-      else if(sn&&c.pat===sn.pat&&Math.abs(sn.s-c.s)<4000){anim={pat:sn.pat,s0:c.s,s1:sn.s,t0:now,dur:Math.min(Math.max(now-(old.changed||0),pollMs),10000)};old.changed=now}
-      else{
-        const tx=sn?at(sn.pat,sn.s):{x,y};
-        const far=Math.hypot(tx.x-c.x,tx.y-c.y)>2500;
-        if(sn)anim={pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0,...(far?{}:{blendFrom:c,blendDur:Math.min(pollMs,4000)})};
-        else anim={x0:far?x:c.x,y0:far?y:c.y,x1:x,y1:y,wang,t0:now,dur:far?0:pollMs};
-      }
+      else{anim=moveAnim(c,sn,x,y,wang,now,now-(old.changed||0),pollMs);old.changed=now}
       Object.assign(old,info,{anim,gone:0});
     }
     for(const [id,v] of vehicles)if(!v.bus&&!seen.has(id)&&!v.gone)v.gone=now;

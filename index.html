@@ -238,12 +238,32 @@ function at(p,s){
   const wa=p.w[lo-1],wb=p.w[lo];
   return {x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,wx:wa[0]+(wb[0]-wa[0])*t,wy:wa[1]+(wb[1]-wa[1])*t,wang:Math.atan2(wb[1]-wa[1],wb[0]-wa[0])};
 }
+// How a vehicle gets from where it's drawn (c) to a new report. A train never cuts across the map: if its line joins
+// the two places it runs along the track (faster when there's a lot to catch up, as after time in the background);
+// if not, or it's too far, it fades out where it was and back in where it is. Off-route buses and boats have no track,
+// so they glide only short hops.
+const FADE_MS=300,RUN_MAX=4000,HOP_MAX=600; // metres along the track; metres off it
+function moveAnim(c,sn,x,y,wang,now,since,every){
+  if(sn){
+    let s0=null;
+    if(c.pat===sn.pat)s0=c.s;else{const n=nearest(sn.pat,c.x,c.y);if(n.d<60)s0=n.s}
+    const run=s0==null?Infinity:Math.abs(sn.s-s0);
+    if(run<RUN_MAX){
+      let dur=Math.min(Math.max(since,every),Math.max(10000,every));
+      if(run/dur>.035)dur=Math.min(3000,Math.max(1200,run)); // faster than any train (35 m/s): catching up
+      return {pat:sn.pat,s0,s1:sn.s,t0:now,dur};
+    }
+    return {pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0,warp:c};
+  }
+  const hop=Math.hypot(x-c.x,y-c.y)<HOP_MAX;
+  return {x0:hop?c.x:x,y0:hop?c.y:y,x1:x,y1:y,wang,t0:now,dur:hop?every:0,...(hop?{}:{warp:c})};
+}
 function curPos(v,now){
-  const a=v.anim;const t=a.dur?Math.min(1,(now-a.t0)/a.dur):1;
+  const a=v.anim;if(a.warp&&now-a.t0<FADE_MS)return a.warp; // still fading out at the old spot
+  const t=a.dur?Math.min(1,(now-a.t0)/a.dur):1;
   let r;
   if(a.pat){const s=a.s0+(a.s1-a.s0)*t;const q=at(a.pat,s);r={x:q.x,y:q.y,wx:q.wx,wy:q.wy,wang:q.wang,s,pat:a.pat}}
   else{const x=a.x0+(a.x1-a.x0)*t,y=a.y0+(a.y1-a.y0)*t,w=mercM(x,y);r={x,y,wx:w[0],wy:w[1],wang:a.wang,pat:null}}
-  if(a.blendFrom){const b=Math.min(1,(now-a.t0)/a.blendDur);if(b<1){r.wx=a.blendFrom.wx+(r.wx-a.blendFrom.wx)*b;r.wy=a.blendFrom.wy+(r.wy-a.blendFrom.wy)*b;r.x=a.blendFrom.x+(r.x-a.blendFrom.x)*b;r.y=a.blendFrom.y+(r.y-a.blendFrom.y)*b}}
   return r;
 }
 // shared finishing: label-avoidance segments and the 2-mile frame
@@ -312,7 +332,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=89,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=90,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -728,6 +748,8 @@ function draw(now){
     const fam=lookOf(v.route);if(!fam||!shown.has(fam.id))continue;
     let alpha=Math.min(1,(now-v.born)/600);
     if(v.gone){alpha*=1-(now-v.gone)/1500;if(alpha<=0){vehicles.delete(v.id);continue}}
+    const an=v.anim,warping=an.warp&&now-an.t0<2*FADE_MS;
+    if(warping){const k=(now-an.t0)/FADE_MS;alpha*=k<1?1-k:k-1} // out at the old spot, then in at the new one
     const chosen=focus&&v.id===focus.vid;
     if(focus?.pats){if(!onLine(v))continue}
     else if(focus&&!chosen){if(!alongside(v))continue;alpha*=.5} // only cars on the same service, faded
@@ -739,7 +761,7 @@ function draw(now){
       const a=at(p.pat,p.s-half),b=at(p.pat,p.s+half);if(a.wx!==b.wx||a.wy!==b.wy)ang=Math.atan2(b.wy-a.wy,b.wx-a.wx)}
     if(bundled&&p.pat){const o=p.pat.off[segIndex(p.pat,p.s)]*lw;X+=-Math.sin(ang)*o;Y+=Math.cos(ang)*o}
     // doors only open when the marker is actually standing still; while it glides to a new position it shows as moving
-    const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
+    const gliding=warping||(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3));
     const atStop=v.stopped&&!gliding;
     if(atStop&&fam!==BUS&&!S.markers?.[fam.id])trackStop(v,performance.now());
     if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
@@ -1298,7 +1320,7 @@ function ingestBuses(list,now){
     // one wild reading is ignored; a jump that repeats is believed
     if(Math.hypot(x-old.fix.x,y-old.fix.y)>300+.035*(now-old.fix.t)&&!old.bad){old.bad=1;old.gone=0;continue}
     let anim=old.anim;
-    if(Math.hypot(x-anim.x1,y-anim.y1)>1){const c=curPos(old,now),far=Math.hypot(x-c.x,y-c.y)>2500;anim={x0:far?x:c.x,y0:far?y:c.y,x1:x,y1:y,wang,t0:now,dur:far?0:S.busMs}}
+    if(Math.hypot(x-anim.x1,y-anim.y1)>1){anim=moveAnim(curPos(old,now),null,x,y,wang,now,0,S.busMs)}
     Object.assign(old,info,{anim,fix:{x,y,t:now},bad:0,gone:0});
   }
   for(const v of vehicles.values())if(v.bus&&!seen.has(v.id)&&!v.gone)v.gone=now;

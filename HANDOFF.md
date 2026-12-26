@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 87 (live). Builds 88 (a file per city) and 89 (ferries) are on `preview`.
+- **Latest build at handoff:** Build 87 (live). Builds 88 (a file per city), 89 (ferries) and 90 (vehicle movement) are on `preview`.
 
 ## Repo layout
 
@@ -160,6 +160,10 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 
 - Fourth toggle "Ferry" (`S.ferry`). `loadExtra('Ferry',4)` fetches the routes on first use; dock names drop gate and North/South so Long Wharf is one stop. Dashed teal `#008EAA` routes; boat marker in `cities/boston.js` (`boatMarker`, through the adapter's `markers`). Boats off their drawn route are shown where they report. No riders animation.
 - Built and checked with mock vehicles only; not yet seen with live boats.
+
+## Vehicle movement (Build 90)
+
+`moveAnim()` (shared): a train moves only along its track (up to 4 km, in 1.2-3 s when catching up), otherwise fades out and back in (`warp`). Off-route buses and boats glide only hops under 600 m. Marco's rule: nothing slides across the map where there are no tracks.
 
 ## Open items
 
