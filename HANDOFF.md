@@ -148,12 +148,13 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 
 ## Seattle proof of concept (`seattle.html`, preview branch only)
 
-- A separate page copied from `index.html` before Build 67, with its own `BUILD` (3). Edit it directly.
+- A separate page copied from `index.html` before Build 67, with its own `BUILD` (4). Edit it directly.
 - Data: OneBusAway Puget Sound REST API. `SEA.get()` takes the same request paths as the MBTA object and returns the same JSON shapes.
 - Key: `OBA_KEY='TEST'` (shared, throttled, requests are paced). Marco requested a personal key on 2026-12-24; the reply said up to 20 days. When it arrives, swap the constant.
 - Link markers (Build 2): `linkSVG` (steps 7-8) and `linkSmall` (5-6), drawn after a photo Marco supplied; line colour on the roof edge; no agency logos.
 - Has: 1 and 2 Lines (side by side on shared track); King County Metro, Sound Transit and streetcar vehicles, refreshed every 30 s (King County Metro's feed alone is about 1.7 MB uncompressed per refresh).
 - Build 3 caught up with Boston Build 85 by a three-way merge (base: `index.html` just before `seattle.html` was added). Alerts come from OneBusAway `situations`; riders use the four Link doors.
+- Build 4: `linkNumber()` puts 1 or 2, upright left of the car, on southbound Link cars from Lynnwood City Center to International District, from zoom 13.25.
 - Missing: Sounder, T Line, Community Transit, Pierce Transit; testing on a real iPhone.
 
 ## Open items

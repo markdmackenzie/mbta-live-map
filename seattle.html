@@ -532,7 +532,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 }
 
 const SYSTEMS={sea:SEA};
-const BUILD=3,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=4,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -799,7 +799,18 @@ async function lookUpBranch(trip,e){
     }
   }catch(err){} // asked again in a minute
 }
+// Seattle: southbound Link cars wear their line number where the 1 and 2 Lines share track, from the north end to
+// International District. "Southbound" is read from the order of the track's stops, not from the feed's direction number.
+function linkNumber(v,p){
+  const P=p.pat;if(!P)return null;
+  if(P.southbound===undefined){
+    const names=(P.stopIds||[]).map(i=>stopInfo[i]?.name),a=names.indexOf('Westlake'),b=names.indexOf("Int'l Dist/Chinatown");
+    P.southbound=a>=0&&b>a;
+  }
+  return P.southbound&&inSpan(p,v.route===RAIL_IDS[1]?'L2':'L1','Lynnwood City Center',"Int'l Dist/Chinatown")?{t:v.route===RAIL_IDS[1]?'2':'1',left:true}:null;
+}
 function carLetter(v,p,z){
+  if(RAIL_IDS.includes(v.route))return z<LETTER_Z?null:linkNumber(v,p);
   if(!p.pat||v.dir!==0||z<LETTER_Z)return null;
   const g=/^Green-([BCDE])$/.exec(v.route);
   if(g)return inSpan(p,'Green','Government Center',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
