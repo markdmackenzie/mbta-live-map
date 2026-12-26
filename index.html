@@ -152,7 +152,7 @@ a{color:#3a8bfd}
 <header>
   <div class="box title"><div class="trow"><h1 id="h1"><button type="button" id="cityBtn" aria-haspopup="dialog">MBTA Service Map</button></h1><button type="button" id="aboutBtn">About</button></div>
     <div class="seg" id="layer" role="group" aria-label="What to show">
-      <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button><span id="busLoad" role="status" hidden><i></i><span></span></span>
+      <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button><button type="button" data-l="ferry" hidden>Ferry</button><span id="busLoad" role="status" hidden><i></i><span></span></span>
     </div>
     <div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
@@ -312,7 +312,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=88,BUILT='December 25, 2026'; // shown in About; change both together
+const BUILD=89,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -410,7 +410,7 @@ function initMap(){
     get:()=>strength,set:setStrength,step:.07}));
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
     button(bar,'Reset to the starting view',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
-      ()=>{closeFind();on.subway=true;on.bus=on.rail=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
+      ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
@@ -473,6 +473,7 @@ function busMarker(fam,l,st){ // same 8 steps as the trains, about 10% shorter, 
 }
 function markerSVG(fam,l,st){
   if(fam.id==='Silver'){const m=busMarker(fam,l,st);return wrapMarker(m.g,m.L,m.h)}
+  if(S.markers?.[fam.id]){const m=S.markers[fam.id](fam,l,st);return wrapMarker(m.g,m.L,m.h)} // a city's own vehicle art
   const L=STEP_LEN[l],h=STEP_H[l],C=fam.c,DK=fam.dark,LIT='#FFE19A',DARK='#23272B',SIL='#C8CBCF',GRAY='#9EA3A9';
   const D=(L,h,fill,stroke,sw)=>{const r=h/2;return `<path d="M${-L/2} ${-r}H${L/2-r}A${r} ${r} 0 0 1 ${L/2-r} ${r}H${-L/2}Z" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="${sw}"`:''}/>`};
   let g;
@@ -674,12 +675,13 @@ function draw(now){
   if(focus)ctx.globalAlpha=.18; // trip view: everything else steps back
   for(const p of patterns){
     if(!shown.has(p.fam.id))continue;
-    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'||p.fam.id==='Rail'?lw*.7:p.route==='Mattapan'?lw*.75:lw;
+    ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'||p.fam.id==='Rail'?lw*.7:p.fam.id==='Ferry'?lw*.55:p.route==='Mattapan'?lw*.75:lw;
+    ctx.setLineDash(p.fam.id==='Ferry'?[lw*1.2,lw*1.2]:[]); // boat routes are dashed: there's no track
     ctx.beginPath();
     if(bundled)for(let i=1;i<p.stops.length;i++)offsetPath(p,p.stopV[i-1],p.stopV[i],p.off[i]*lw);
     else if(p.runs)for(const r of p.runs)offsetPath(p,r.a,r.b,r.off*lw);
     else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));
-    ctx.stroke();
+    ctx.stroke();ctx.setLineDash([]);
   }
   ctx.globalAlpha=1;
   if(focus?.pats){ // a tapped line: every service through that spot, end to end
@@ -739,7 +741,7 @@ function draw(now){
     // doors only open when the marker is actually standing still; while it glides to a new position it shows as moving
     const an=v.anim,gliding=(an.dur>0&&now-an.t0<an.dur&&(an.pat?Math.abs(an.s1-an.s0)>3:Math.hypot(an.x1-an.x0,an.y1-an.y0)>3))||(an.blendFrom&&now-an.t0<an.blendDur);
     const atStop=v.stopped&&!gliding;
-    if(atStop&&fam!==BUS)trackStop(v,performance.now());
+    if(atStop&&fam!==BUS&&!S.markers?.[fam.id])trackStop(v,performance.now());
     if(X<-30||Y<-30||X>W+30||Y>H+30)continue;
     ctx.globalAlpha=Math.max(0,alpha);
     if(fam===BUS){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
@@ -1003,7 +1005,7 @@ function stationAt(pt,namesOnly){ // subway and rail stations: the printed name 
     if(inBox(s.lbox,pt))return hit;
     if(namesOnly||(s.bus&&z<13))continue;
     // zoomed out, subway dots crowd their lines, so their target shrinks to leave the track tappable; rail stops are far apart
-    const reach=z>=NAMES_Z?12:s.fams.every(f=>f==='Rail')?14:8;
+    const reach=z>=NAMES_Z?12:s.fams.every(isExtra)?14:8;
     const d=Math.hypot(tx(s.w)-pt.x,ty(s.w)-pt.y);if(d<reach&&d<bd){bd=d;best=hit}
   }
   return best;
@@ -1111,7 +1113,7 @@ function renderBoard(){
   const b=board;if(!b)return;
   const el=$('trip'),bus=lookOf(focus.route)===BUS,groups={};
   for(const id of b.routes)(groups[bus?'Bus':famOf[id]?.id]||=[]).push(id);
-  const keys=Object.keys(groups).sort((a,c)=>(a==='Rail')-(c==='Rail')),one=keys.length===1?lookOf(groups[keys[0]][0]):null;
+  const keys=Object.keys(groups).sort((a,c)=>isExtra(a)-isExtra(c)),one=keys.length===1?lookOf(groups[keys[0]][0]):null;
   el.hidden=false;el.classList.add('board');el.style.setProperty('--c',!one?'#3f444b':one.id==='Silver'?'#4A6580':one.c);
   $('tripTitle').textContent=b.name;
   $('tripFrom').textContent=bus?'Bus '+busName(b.routes[0]):keys.length>1?keys.map(famName).join(', '):b.routes.length>1?famName(keys[0])+' '+b.routes.map(tagOf).join(', '):lineName(b.routes[0]);
@@ -1201,6 +1203,7 @@ async function openFind(){
   $('find').style.top=findBtn.getBoundingClientRect().top+'px'; // beside its button, right under the title panel
   $('find').hidden=false;$('findQ').value='';findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
   S.loadRail().then(findRender).catch(()=>{}); // rail stations are searchable even with that layer off
+  if(S.ferry)S.loadFerry().then(findRender).catch(()=>{}); // and so are ferry docks
   if(allRoutes)return;
   try{
     const r=await S.get('/routes?filter[type]=3&fields[route]=short_name,long_name,direction_destinations');
@@ -1239,8 +1242,9 @@ function findRender(){
 function showStation(name){
   const e=stationMatches(name).find(x=>x.name===name);if(!e)return;
   closeFind();closeTrip();
-  if([...e.fams].some(f=>f!=='Rail')&&!on.subway)toggleLayer('subway');
+  if([...e.fams].some(f=>!isExtra(f))&&!on.subway)toggleLayer('subway');
   if(e.fams.has('Rail')&&!on.rail)toggleLayer('rail');
+  if(e.fams.has('Ferry')&&!on.ferry)toggleLayer('ferry');
   map.setView(map.unproject(L.point(e.w[0],e.w[1]),0),Math.max(map.getZoom(),14),{animate:false});camera();
   if(!isolateStation(e.ids)){toast('No lines found for '+name);return}
   openBoard(e);
@@ -1275,7 +1279,8 @@ $('findClose').onclick=closeFind;
 const BUS={id:'Bus',name:'Bus',c:'#C99700',lc:'#C99700',dark:'#6B5100',routes:[]};
 const busNames={}; // route id -> the number riders know
 const railNames={},railStops={}; // commuter rail route id -> name, and the stations it serves
-const on={subway:true,bus:false,rail:false}; // three independent layers
+const on={subway:true,bus:false,rail:false,ferry:false}; // independent layers
+const isExtra=id=>id==='Rail'||id==='Ferry'; // families with their own layer button, loaded when first wanted
 let busTimer=null,busBusy=false;
 // With the subway off, the Silver Line is just more buses; with it on, it looks like part of the subway
 const lookOf=r=>!on.subway&&on.bus&&famOf[r]?.id==='Silver'?BUS:famOf[r];
@@ -1326,14 +1331,15 @@ async function pollBuses(){
 }
 function applyLayers(){
   closeTrip();
-  shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>id!=='Rail'):[]);
+  shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>!isExtra(id)):[]);
   if(on.bus)shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
   busLoading(awaitingBuses()?'Loading buses\u2026':'');
-  if(on.rail)shown.add('Rail');else for(const v of vehicles.values())if(famOf[v.route]?.id==='Rail')vehicles.delete(v.id);
+  for(const [layer,fam] of [['rail','Rail'],['ferry','Ferry']])if(on[layer])shown.add(fam);else for(const v of vehicles.values())if(famOf[v.route]?.id===fam)vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
   clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,S.busMs);pollBuses()}
   pollAlerts();
   if(on.rail)S.loadRail().then(()=>{if(on.rail)poll()}).catch(()=>setNote('Couldn\u2019t load commuter rail; turn it off and on to retry'));
+  if(on.ferry)S.loadFerry().then(()=>{if(on.ferry)poll()}).catch(()=>setNote('Couldn\u2019t load ferries; turn it off and on to retry'));
   tickStatus();
 }
 function toggleLayer(k){on[k]=!on[k];applyLayers()} // not remembered: every load starts with just the subway
@@ -1426,8 +1432,9 @@ async function pollAlerts(){
   alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},ALERT_WAIT);
   if(!alertsDue&&!reviewing)return;
   const seq=++alertSeq,q=[];
-  if(on.subway)q.push('filter[route]='+FAM.filter(f=>f.id!=='Rail').flatMap(f=>f.routes).join(','));
+  if(on.subway)q.push('filter[route]='+FAM.filter(f=>!isExtra(f.id)).flatMap(f=>f.routes).join(','));
   if(on.rail)q.push('filter[route_type]=2');
+  if(on.ferry)q.push('filter[route_type]=4');
   if(on.bus)q.push('filter[route_type]=3');
   try{
     const all=await Promise.all(q.map(f=>S.get('/alerts?'+f+'&filter[datetime]=NOW&fields[alert]=header,severity,service_effect')));
@@ -1503,7 +1510,7 @@ async function activate(){
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
   if(map){map.remove();map=null}
   $('dataCredit').innerHTML=S.dataCredit;$('notAff').textContent=S.notAffiliated;
-  $('layer').querySelector('[data-l=subway]').textContent=S.subwayLabel;$('layer').querySelector('[data-l=rail]').hidden=!S.rail;
+  $('layer').querySelector('[data-l=subway]').textContent=S.subwayLabel;$('layer').querySelector('[data-l=rail]').hidden=!S.rail;$('layer').querySelector('[data-l=ferry]').hidden=!S.ferry;
   $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
   renderChips();
   if(!window.L){loadFailed('Could not load the map library.');return}

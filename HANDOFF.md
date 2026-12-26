@@ -5,7 +5,7 @@ Live map of MBTA rapid transit (Red, Mattapan, Orange, Blue, Green, Silver Line)
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Latest build at handoff:** Build 87 (live). Build 88 (a file per city) is on `preview`.
+- **Latest build at handoff:** Build 87 (live). Builds 88 (a file per city) and 89 (ferries) are on `preview`.
 
 ## Repo layout
 
@@ -155,6 +155,11 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Some Boston-only conditions remain in shared code (Red Line branches on boards, Silver and Mattapan styling); they key on route ids and do nothing elsewhere.
 - Seattle: OneBusAway Puget Sound, `OBA_KEY='TEST'` (shared, throttled). Marco requested a personal key on 2026-12-24 (up to 20 days). 1 and 2 Lines side by side on shared track, Link car art after Marco's photo (no agency logos), 1/2 labels southbound Lynnwood to International District, buses every 30 s. No Sounder.
 - **`version.json` must match `BUILD`** on every build (the update check reads it).
+
+## Ferry layer (Build 89, Boston)
+
+- Fourth toggle "Ferry" (`S.ferry`). `loadExtra('Ferry',4)` fetches the routes on first use; dock names drop gate and North/South so Long Wharf is one stop. Dashed teal `#008EAA` routes; boat marker in `cities/boston.js` (`boatMarker`, through the adapter's `markers`). Boats off their drawn route are shown where they report. No riders animation.
+- Built and checked with mock vehicles only; not yet seen with live boats.
 
 ## Open items
 

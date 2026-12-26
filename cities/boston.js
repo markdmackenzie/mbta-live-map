@@ -4,12 +4,12 @@ registerCity((()=>{
 /* ================= MBTA ================= */
 const MBTA_API='https://api-v3.mbta.com';
 const MBTA={
-  id:'mbta',name:'MBTA',cars:true,tz:'America/New_York',agency:'the MBTA',rail:true,subwayLabel:'Subway',busMs:10000,seenStore:'mbtaAlertsSeen',
+  id:'mbta',name:'MBTA',cars:true,tz:'America/New_York',agency:'the MBTA',rail:true,ferry:true,markers:{Ferry:boatMarker},subwayLabel:'Subway',busMs:10000,seenStore:'mbtaAlertsSeen',
   dataCredit:'Train, bus and alert data: <a href="https://www.mbta.com/developers" target="_blank" rel="noopener">MBTA</a>',
   notAffiliated:'Not affiliated with or endorsed by the MBTA.',
   lineName:r=>railNames[r]?railNames[r]:famOf[r]===BUS?(r.startsWith('Shuttle')?'Shuttle bus':'Bus '+busName(r)):SL[r]?'Silver Line '+SL[r]:r.startsWith('Green-')?'Green Line '+r.slice(6):r==='Mattapan'?'Mattapan Line':r+' Line',
-  famName:id=>id==='Green'?'Green Line':id==='Silver'?'Silver Line':id==='Rail'?'Commuter Rail':id==='Mattapan'?'Mattapan Line':id+' Line',
-  tagOf:r=>r.startsWith('Green-')?r.slice(6):SL[r]||(railNames[r]||'').replace(/ Line$/,''),
+  famName:id=>id==='Green'?'Green Line':id==='Silver'?'Silver Line':id==='Rail'?'Commuter Rail':id==='Ferry'?'Ferry':id==='Mattapan'?'Mattapan Line':id+' Line',
+  tagOf:r=>r.startsWith('Green-')?r.slice(6):SL[r]||(railNames[r]||'').replace(/ (Line|Ferry)$/,''),
   shortNames:{741:'SL1',742:'SL2',743:'SL3',751:'SL4',749:'SL5',746:'Waterfront'},
   letter:bostonLetter,
   skipBus:r=>famOf[r]?.id==='Silver', // the Silver Line belongs to the subway layer
@@ -25,16 +25,19 @@ const MBTA={
     {id:'Blue',name:'Blue',c:'#003DA5',routes:['Blue']},
     {id:'Green',name:'Green',c:'#00843D',routes:['Green-B','Green-C','Green-D','Green-E']},
     {id:'Silver',name:'Silver',c:'#7C878E',routes:['741','742','743','751','749','746']},
-    {id:'Rail',name:'Commuter Rail',c:'#80276C',routes:[]} // routes come from the MBTA when the layer is first turned on
+    {id:'Rail',name:'Commuter Rail',c:'#80276C',routes:[]}, // routes come from the MBTA when the layer is first turned on
+    {id:'Ferry',name:'Ferry',c:'#008EAA',routes:[]} // likewise
   ],
   pollMs:()=>10000, // 10 s even with a key: 3 s used over three times the data for little new
   url(path){return MBTA_API+path+(key?(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key):'')},
   async get(path){const r=await fetch(this.url(path));if(key&&(r.status===400||r.status===403)){key='';pollMs=this.pollMs();return this.get(path)} // key rejected
     if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},
-  all(){return FAM.filter(f=>f.id!=='Rail'||shown.has('Rail')).flatMap(f=>f.routes).join(',')},
-  async loadRail(){
-    const fam=FAM.find(f=>f.id==='Rail');if(fam.routes.length)return;
-    const rr=await this.get('/routes?filter[type]=2&fields[route]=long_name');
+  all(){return FAM.filter(f=>f.id!=='Rail'&&f.id!=='Ferry'||shown.has(f.id)).flatMap(f=>f.routes).join(',')},
+  loadRail(){return this.loadExtra('Rail',2)},
+  loadFerry(){return this.loadExtra('Ferry',4)},
+  async loadExtra(famId,type){ // Commuter Rail and ferries: fetched the first time they're wanted
+    const fam=FAM.find(f=>f.id===famId),ferry=famId==='Ferry';if(fam.routes.length)return;
+    const rr=await this.get('/routes?filter[type]='+type+'&fields[route]=long_name');
     const ids=rr.data.map(o=>o.id);rr.data.forEach(o=>railNames[o.id]=o.attributes.long_name);
     const rp=await this.get('/route_patterns?filter[route]='+ids.join(',')+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
     if(fam.routes.length)return;
@@ -49,9 +52,10 @@ const MBTA={
       for(const id of stopIds){
         const so=inc['stop:'+id];if(!so)continue;
         const pid=so.relationships?.parent_station?.data?.id||id;
-        stopInfo[id]={pid,name:so.attributes.name};
+        const name=ferry?so.attributes.name.replace(/ - Gate .*$| \((North|South)\)/g,''):so.attributes.name;
+        stopInfo[id]={pid,name};
         (railStops[route]||=new Set()).add(pid);
-        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0});
+        const e=st[pid]||(st[pid]={name,la:0,lo:0,n:0});
         e.la+=so.attributes.latitude;e.lo+=so.attributes.longitude;e.n++;
       }
       // many patterns repeat the same track: keep one only if it adds track for its route and direction
@@ -63,10 +67,12 @@ const MBTA={
     const sts=Object.entries(st).map(([pid,e])=>{
       const la=e.la/e.n,lo=e.lo/e.n,[x,y]=proj(la,lo);
       // a station shared with the subway keeps the subway's dot and name while the subway is showing
-      return {name:e.name,ids:[pid],x,y,w:merc(la,lo),fams:['Rail'],bus:false,xfer:false,shared:stations.some(o=>o.ids.includes(pid))};
+      return {name:e.name,ids:[pid],x,y,w:merc(la,lo),fams:[famId],bus:false,xfer:false,shared:stations.some(o=>o.ids.includes(pid))};
     });
+    // docks that now share a name and sit close together become one
+    const one=[];for(const s of sts){const m=ferry&&one.find(o=>o.name===s.name&&Math.hypot(o.x-s.x,o.y-s.y)<250);if(m)m.ids.push(...s.ids);else one.push(s)}
     fam.routes=ids;
-    patterns=[...pats,...patterns];stations=[...stations,...sts];finishStatic(); // rail first, so it draws underneath
+    patterns=[...pats,...patterns];stations=[...stations,...one];finishStatic(); // added first, so it draws underneath
   },
   async load(){
     const rp=await this.get('/route_patterns?filter[route]='+this.all()+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
@@ -103,7 +109,7 @@ const MBTA={
     let best=null;
     for(const p of cands){const r=nearest(p,x,y);if(!best||r.d<best.d)best={pat:p,...r}}
     if(prevPat&&best&&prevPat!==best.pat&&cands.includes(prevPat)){const r=nearest(prevPat,x,y);if(r.d<best.d+20)best={pat:prevPat,...r}}
-    const lim=famOf[route]?.id==='Silver'?80:400; // farther than this, a bus is drawn where it reports
+    const lim=famOf[route]?.id==='Silver'?80:famOf[route]?.id==='Ferry'?150:400; // farther than this, a bus or boat is drawn where it reports
     return best&&best.d<lim?best:null;
   },
   ingest(list,now){
@@ -116,8 +122,8 @@ const MBTA={
       // Guard against momentary bad GPS. A reading is suspect if it is farther from the last good one than 300 m plus
       // 35 m/s, or newly off the route. A vehicle already on screen stays put until that repeats. Buses can detour, so
       // one that stays off route is drawn where it reports. Trains can't, so theirs fades out on the 3rd reading.
-      const bus=famOf[route].id==='Silver';
-      const rail=famOf[route].id==='Rail';
+      const ferry=famOf[route].id==='Ferry',bus=famOf[route].id==='Silver'||ferry; // like a bus, a boat may leave its drawn route
+      const rail=famOf[route].id==='Rail'||ferry;
       const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>(rail?600+.045*(now-old.fix.t):300+.035*(now-old.fix.t));
       if(old&&!old.gone&&(jump||(!sn&&!(bus&&old.off)))){
         old.badSince=old.badSince||now;
@@ -187,6 +193,20 @@ function bostonLetter(v,p){
   if(g)return inSpan(p,'Green','Government Center',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
   if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
   const t=letterBranch(v);return t?{t,left:true}:null;
+}
+// Ferry marker, same 8 zoom steps as the trains: a pointed hull, with a white cabin once there's room for it.
+// Under way it trails a wake; at the dock its door is lit.
+function boatMarker(fam,l,st){
+  const L=Math.round(STEP_LEN[l]*.9),h=Math.max(STEP_H[l],L*.34),C=fam.c,DK=fam.dark,LIT='#FFE19A';
+  let g=`<path d="M-100 -4H40Q80 -2 100 8Q84 30 60 32H-86Q-98 30 -100 18Z" fill="${l<2&&st?LIT:C}" stroke="${DK}" stroke-width="${l<4?9:4}"/>`;
+  if(l>=2)g+=`<path d="M-78 -4V-24H30Q46 -22 58 -4Z" fill="#fff" stroke="${DK}" stroke-width="${l<4?8:4}"/>`;
+  if(l>=4){
+    for(let i=0;i<5;i++)g+=`<rect x="${-68+i*21}" y="-18" width="13" height="10" rx="2" fill="#23272B"/>`;
+    g+=`<path d="M-48 -24V-32H-8L2 -24Z" fill="${C}"/><path d="M-96 14H86" stroke="#fff" stroke-width="5"/>`;
+  }
+  if(st&&l>=2)g+=`<rect x="-30" y="-20" width="18" height="24" fill="${LIT}" stroke="#9EA3A9" stroke-width="2"/>`;
+  if(!st&&l>=3)g+=`<path d="M-108 16h-22M-106 30h-32M-104 3h-14" stroke="${C}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+  return {g:`<g transform="scale(${L/200},${h/64})">${g}</g>`,L,h};
 }
 return MBTA;
 })());
