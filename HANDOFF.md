@@ -14,7 +14,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 89: ferry layer for Boston (not yet seen with live boats)
   - 90: vehicles move only along the track, else fade out and in
   - 91: half-arrow stand-in and unused code removed
-- **On `preview`, not published: Build 94** (92: Washington State Ferries in Seattle; 93: larger boat markers, boat names in the trip panel; 94: late / on time in a ferry's trip panel, from `scheduleDeviation`; within 2 min counts as on time). Tested with mock data only; waiting on Marco to try it.
+- **On `preview`, not published: Build 95** (95: current-location dot, all cities). Also unpublished (92: Washington State Ferries in Seattle; 93: larger boat markers, boat names in the trip panel; 94: late / on time in a ferry's trip panel, from `scheduleDeviation`; within 2 min counts as on time). Tested with mock data only; waiting on Marco to try it.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
@@ -124,13 +124,17 @@ Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (
 ### On-screen UI (Marco wants only this; Build 61)
 
 - **Title module** (top-left): "MBTA Service Map", then the layer toggles, then "N vehicles · updated N seconds ago" (only the last part changes length). No status dot. "About" sits at the right of the title row (Build 72).
-- **One vertical stack under it:** search, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
+- **One vertical stack under it:** search, locate, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
 - **Never cover the tapped thing:** when a panel opens over the tapped car or stop, `uncover` slides the map up (stops: `showStop`; cars: `showCar`).
 - **Focused name:** the station or stop whose arrivals are showing is one point larger and black (`hasFocus`), at any zoom.
 - **Arrivals / trip panel:** bottom right; on phones it fills the width right of the stack.
 - **Brightness** (`setStrength`, 0 to 1): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Not saved between loads. Default is `LOOK.map * .7`.
 - **Credits:** bottom-right.
 - Hidden: Filters. City popup on the title (Build 87).
+
+### Current location (Build 95)
+
+Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities get it with no work. Location is asked for on load; the dot (`#0A7CFF`, grows with the zoom steps, drawn last) doesn't move the map. The locate button under Search centres on it (not if more than 120 km from the city) and, where the browser requires a tap (iPhone, iPad), asks for compass access for the pointer. Position is not stored or sent. Not yet tried on a real device.
 
 ### Every load starts the same (Marco's rule, Build 64)
 

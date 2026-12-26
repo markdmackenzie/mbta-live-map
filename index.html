@@ -330,7 +330,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=94,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=95,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -415,6 +415,7 @@ function initMap(){
   };
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar');
     findBtn=button(bar,'Search stations and bus lines',icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20'),openFind);
+    button(bar,'Show my location',icon('M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 2v4M12 18v4M2 12h4M18 12h4'),locate);
     return bar});
   const Z0=map.getMinZoom(),Z1=map.getMaxZoom();
   control(()=>{const el=stepper({names:['Zoom in','Zoom out','Zoom level'],icons:[icon('M5 12H19M12 5V19'),icon('M5 12H19')],
@@ -429,7 +430,61 @@ function initMap(){
       ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);
+  watchPlace();if(!compassNeedsTap())listenCompass();
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
+}
+// Current location: a blue dot, with a triangle for the way the device is pointing. Shared by every city. The browser is
+// asked for location on load. The compass needs a tap first on iPhone and iPad, so the locate button asks for it.
+// The position is only drawn: it isn't stored or sent anywhere.
+const ME_BLUE='#0A7CFF',ME_FAR=120000; // metres from the city's centre beyond which the button doesn't move the map
+const me={lat:null,lon:null,watch:null,heading:null,shown:null,center:false,compass:false};
+function watchPlace(){
+  if(me.watch!=null||!navigator.geolocation)return;
+  me.watch=navigator.geolocation.watchPosition(p=>{
+    me.lat=p.coords.latitude;me.lon=p.coords.longitude;
+    if(me.center){me.center=false;goToMe()}
+  },e=>{
+    if(e.code!==1)return; // no fix yet, or a passing failure: the watch carries on
+    navigator.geolocation.clearWatch(me.watch);me.watch=null;me.lat=null;
+    if(me.center){me.center=false;toast('Location access is off')}
+  },{enableHighAccuracy:true,maximumAge:5000});
+}
+function onTurn(e){ // degrees clockwise from north, for the top of the screen as it is now held
+  const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);
+  if(h!=null)me.heading=(h+(screen.orientation?.angle??window.orientation??0)+360)%360;
+}
+function listenCompass(){
+  if(me.compass)return;me.compass=true;
+  addEventListener('deviceorientationabsolute',onTurn);addEventListener('deviceorientation',onTurn);
+}
+const compassNeedsTap=()=>typeof window.DeviceOrientationEvent?.requestPermission==='function';
+function goToMe(){
+  if(Math.hypot(...proj(me.lat,me.lon))>ME_FAR){toast('You\u2019re outside this map\u2019s area');return}
+  map.setView([me.lat,me.lon],Math.max(map.getZoom(),15),{animate:false});camera();
+}
+function locate(){ // the locate button
+  if(compassNeedsTap())DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')listenCompass()}).catch(()=>{}); // must be called from the tap itself
+  if(!navigator.geolocation){toast('Location isn\u2019t available here');return}
+  if(me.lat!=null){goToMe();return}
+  me.center=true;watchPlace();
+}
+function drawMe(z){ // drawn last, so nothing covers it
+  if(me.lat==null)return;
+  const w=merc(me.lat,me.lon),X=tx(w),Y=ty(w);if(X<-40||Y<-40||X>W+40||Y>H+40)return;
+  const r=6.5+stepFor(z)*.5; // grows with the zoom steps, like the trains
+  const disc=(R,fill)=>{ctx.beginPath();ctx.arc(X,Y,R,0,7);ctx.fillStyle=fill;ctx.fill()};
+  ctx.save();ctx.globalAlpha=1;
+  disc(r*2.3,'rgba(10,124,255,.16)');
+  if(me.heading!=null){
+    if(me.shown==null)me.shown=me.heading;
+    me.shown+=(((me.heading-me.shown)%360+540)%360-180)*.2; // eased, the short way round
+    ctx.save();ctx.translate(X,Y);ctx.rotate(me.shown*Math.PI/180);
+    ctx.beginPath();ctx.moveTo(0,-r*2.8-4);ctx.lineTo(r*.65,-r-4);ctx.quadraticCurveTo(0,-r*1.35-4,-r*.65,-r-4);ctx.closePath(); // long and notched, so the point is unmistakable
+    ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle=ME_BLUE;ctx.fill();ctx.restore();
+  }
+  ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=5;ctx.shadowOffsetY=1;disc(r+2.5,'#fff');
+  ctx.shadowColor='transparent';disc(r,ME_BLUE);
+  ctx.restore();
 }
 function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px')}
 function resize(){placeControls();DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
@@ -784,6 +839,7 @@ function draw(now){
     if(fam===BUS){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
     v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:p.pat&&sharedAt(p.pat,p.s)?lw*2:lw,z,chosen,carLetter(v,p,z),v.crowd);ctx.globalAlpha=1;
   }
+  drawMe(z);
   hoverCursor();
 }
 // Station names sit right next to their dot. They keep clear of the lines themselves, other names and
