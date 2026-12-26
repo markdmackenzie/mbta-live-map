@@ -14,7 +14,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 89: ferry layer for Boston (not yet seen with live boats)
   - 90: vehicles move only along the track, else fade out and in
   - 91: half-arrow stand-in and unused code removed
-- **On `preview`, not published: Build 92**: Washington State Ferries in Seattle. Tested with mock data only; waiting on Marco to try it.
+- **On `preview`, not published: Build 93** (92: Washington State Ferries in Seattle; 93: larger boat markers, boat names in the trip panel). Tested with mock data only; waiting on Marco to try it.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
@@ -174,7 +174,8 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 
 - Fourth toggle "Ferry" (`S.ferry`). `loadExtra('Ferry',4)` fetches the routes on first use; dock names drop gate and North/South so Long Wharf is one stop. Dashed teal `#008EAA` routes; boat marker in `cities/boston.js` (`boatMarker`, through the adapter's `markers`). Boats off their drawn route are shown where they report. No riders animation.
 - Built and checked with mock vehicles only; not yet seen with live boats. `boatMarker` is in `index.html`, shared.
-- **Seattle (WSF, OBA agency 95):** `loadFerries()` in `cities/seattle.js`. Each direction is its own route (38), so track and docks are fetched once per crossing (19 requests, cached a day) and mirrored, busiest first, drawn as they arrive. Boats: one `vehicles-for-agency/95` request per poll, only those on a predicted trip, at their reported `location` (not `tripStatus.position`, which was kilometres off for some). WSDOT's own vessel API (needs an access code) is not used.
+- **Seattle (WSF, OBA agency 95):** `loadFerries()` in `cities/seattle.js`. Each direction is its own route (38), so track and docks are fetched once per crossing (19 requests, cached a day) and mirrored, busiest first, drawn as they arrive. Boats: one `vehicles-for-agency/95` request per poll, only those on a predicted trip, at their reported `location` (not `tripStatus.position`, which was kilometres off for some). WSDOT's own vessel API (needs an access code) is not used. Boat names: `BOATS` maps WSF vessel numbers (the number in the OBA vehicle id) to names, shown in the trip panel through the adapter's `vehicleName`.
+- `boatMarker` (Build 93): as long as a train at every step, a quarter taller than a train at steps 1-6 (Marco wants boats to look as large as trains).
 
 ## Vehicle movement (Build 90)
 

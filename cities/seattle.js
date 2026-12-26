@@ -93,6 +93,9 @@ async function alerts(routes,buses){
 // "B - A"), so track and docks are fetched once per crossing and mirrored. Loaded the first time they're wanted, busiest
 // first, and each crossing is drawn as it arrives (the shared key allows about one request a second).
 const FERRY='95',BUSY=['Seattle','Edmonds','Mukilteo','Fauntleroy'];
+// The feed names boats only by number. These are WSF's vessel numbers (wsdot.com/ferries/vesselwatch).
+const BOATS={1:'Cathlamet',2:'Chelan',15:'Issaquah',17:'Kaleetan',18:'Kitsap',19:'Kittitas',25:'Puyallup',28:'Sealth',30:'Spokane',32:'Tacoma',
+  33:'Tillikum',36:'Walla Walla',37:'Wenatchee',38:'Yakima',52:'Kennewick',65:'Chetzemoka',66:'Salish',68:'Tokitae',69:'Samish',74:'Chimacum',75:'Suquamish'};
 const ferry={}; // route id -> {from, to, dir, names}
 const docks={}; // stop id -> [x, y]
 const drawn=new Set(); // ferry route ids already on the map
@@ -270,7 +273,7 @@ const SEA={
   famName:id=>FAM.find(f=>f.id===id)?.name||id,
   tagOf:r=>ferry[r]?ferry[r].to:famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
   skipBus:r=>!busNames[r], // the bus feed includes Link trains
-  letter:linkNumber,tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
+  letter:linkNumber,vehicleName:id=>id.startsWith(FERRY+'_')?BOATS[id.slice(FERRY.length+1)]:'',tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
   credit:'Transit data: Sound Transit and King County Metro via OneBusAway; ferries: WSF',loading:'Loading Link lines and stations…',
   noTrains:'No trains are reporting right now. Link runs from about 5 AM to 1 AM.',
   fam:[

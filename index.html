@@ -330,7 +330,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=92,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=93,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -489,7 +489,9 @@ function busMarker(fam,l,st){ // same 8 steps as the trains, about 10% shorter, 
 // Ferry marker, same 8 zoom steps as the trains: a pointed hull, with a white cabin once there's room for it.
 // Under way it trails a wake; at the dock its door is lit.
 function boatMarker(fam,l,st){
-  const L=Math.round(STEP_LEN[l]*.9),h=Math.max(STEP_H[l],L*.34),C=fam.c,DK=fam.dark,LIT='#FFE19A';
+  // As long as a train. What's drawn (hull alone, then cabin, then funnel) fills the height, a quarter taller than a train
+  // at the smaller steps: the pointed bow and white cabin otherwise make a boat look the smaller of the two.
+  const L=STEP_LEN[l],h=l<6?STEP_H[l]*1.25:L*.34,top=l<2?-4:l<4?-24:-32,C=fam.c,DK=fam.dark,LIT='#FFE19A';
   let g=`<path d="M-100 -4H40Q80 -2 100 8Q84 30 60 32H-86Q-98 30 -100 18Z" fill="${l<2&&st?LIT:C}" stroke="${DK}" stroke-width="${l<4?9:4}"/>`;
   if(l>=2)g+=`<path d="M-78 -4V-24H30Q46 -22 58 -4Z" fill="#fff" stroke="${DK}" stroke-width="${l<4?8:4}"/>`;
   if(l>=4){
@@ -498,7 +500,7 @@ function boatMarker(fam,l,st){
   }
   if(st&&l>=2)g+=`<rect x="-30" y="-20" width="18" height="24" fill="${LIT}" stroke="#9EA3A9" stroke-width="2"/>`;
   if(!st&&l>=3)g+=`<path d="M-108 16h-22M-106 30h-32M-104 3h-14" stroke="${C}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
-  return {g:`<g transform="scale(${L/200},${h/64})">${g}</g>`,L,h};
+  return {g:`<g transform="scale(${L/200},${h/(32-top)}) translate(0 ${-(32+top)/2})">${g}</g>`,L,h};
 }
 function markerSVG(fam,l,st){
   if(fam.id==='Silver'){const m=busMarker(fam,l,st);return wrapMarker(m.g,m.L,m.h)}
@@ -899,7 +901,7 @@ function renderTrip(){
   const v=vehicles.get(f.vid),ids=f.stopIds,nm=id=>stopInfo[id]?.name||'';
   const fam=lookOf(f.route);$('trip').hidden=false;$('trip').style.setProperty('--c',fam.id==='Silver'?'#4A6580':fam.c);
   $('tripTitle').textContent=lineName(f.route)+' to '+(f.headsign||nm(ids[ids.length-1]));
-  $('tripFrom').textContent=ids.length?'From '+nm(ids[0]):'';
+  $('tripFrom').textContent=[S.vehicleName?.(f.vid),ids.length?'From '+nm(ids[0]):''].filter(Boolean).join(' \u00b7 '); // the vehicle's own name, where it has one
   const list=$('tripStops'),end=$('tripEnd'),keep=list.scrollTop;
   if(!v||v.gone){list.innerHTML='<li>This vehicle is no longer reporting.</li>';end.innerHTML='';return}
   // start at the stop the car is at or heading to; failing that, the first one with a prediction
