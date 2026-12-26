@@ -14,7 +14,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 89: ferry layer for Boston (not yet seen with live boats)
   - 90: vehicles move only along the track, else fade out and in
   - 91: half-arrow stand-in and unused code removed
-- **On `preview`, not published: Build 95** (95: current-location dot, all cities). Also unpublished (92: Washington State Ferries in Seattle; 93: larger boat markers, boat names in the trip panel; 94: late / on time in a ferry's trip panel, from `scheduleDeviation`; within 2 min counts as on time). Tested with mock data only; waiting on Marco to try it.
+- **On `preview`, not published: Build 96** (95: current-location dot, all cities; 96: left stack fits short screens; compass asked on first tap). Also unpublished (92: Washington State Ferries in Seattle; 93: larger boat markers, boat names in the trip panel; 94: late / on time in a ferry's trip panel, from `scheduleDeviation`; within 2 min counts as on time). Tested with mock data only; waiting on Marco to try it.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
@@ -134,7 +134,9 @@ Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (
 
 ### Current location (Build 95)
 
-Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities get it with no work. Location is asked for on load; the dot (`#0A7CFF`, grows with the zoom steps, drawn last) doesn't move the map. The locate button under Search centres on it (not if more than 120 km from the city) and, where the browser requires a tap (iPhone, iPad), asks for compass access for the pointer. Position is not stored or sent. Not yet tried on a real device.
+Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities get it with no work. Location is asked for on load; the dot (`#0A7CFF`, grows with the zoom steps, drawn last) doesn't move the map. The locate button under Search centres on it (not if more than 120 km from the city) and, where the browser requires a tap (iPhone, iPad), asks for compass access for the pointer. Position is not stored or sent. From Build 96 the first tap anywhere also asks for the compass; Marco saw the dot but no pointer on Build 95, so confirm on his device (a toast says if access is off or no reading arrives).
+
+**Left stack (Build 96, Marco's order):** as the screen gets shorter, `fitStack()` shrinks the two sliders (min 44 px), then drops them for plus and minus only, then goes to two columns (`--side` moves the panels beside it).
 
 ### Every load starts the same (Marco's rule, Build 64)
 
@@ -187,6 +189,5 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 
 ## Open items
 
-- Short landscape screens: the Reset button was cut off at the bottom in simulation. Offered to tighten the stack; no answer yet.
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
 - Later cities: back to the San Francisco Bay Area (BART code is parked in `cities/sanfrancisco.js`).

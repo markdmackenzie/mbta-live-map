@@ -104,11 +104,12 @@ a{color:#3a8bfd}
 .zs{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-container .zs a,.zs a{display:flex;align-items:center;justify-content:center;width:40px;height:36px;color:#3f444b}
 .zs a.leaflet-disabled{opacity:.35;cursor:default}
-.track{position:relative;width:40px;height:clamp(44px,11vh,104px);cursor:pointer;touch-action:none} /* touch-action: a drag moves the knob, not the page */
+.track{position:relative;width:40px;height:var(--track,clamp(44px,11vh,104px));cursor:pointer;touch-action:none} /* touch-action: a drag moves the knob, not the page */
 .track::before{content:"";position:absolute;left:18.5px;top:7px;bottom:7px;width:3px;border-radius:2px;background:#c9cbc8}
 .track i{position:absolute;left:11px;width:18px;height:14px;margin-top:-7px;border-radius:4px;background:#fff;border:1px solid #8a8f96;box-shadow:0 1px 3px #0002;top:calc(7px + (1 - var(--v,0)) * (100% - 14px))}
-@media(max-height:520px){.track{display:none}} /* short screens keep just the buttons */
-@media(max-width:599px){#trip{left:60px;right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
+.noslide .track{display:none} /* set by fitStack() when the screen is too short for the sliders */
+.leaflet-top.leaflet-left.two{display:grid;grid-template-columns:auto auto;align-items:start} /* and, shorter still, two columns */
+@media(max-width:599px){#trip{left:var(--side,60px);right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
 #trip.board #tripStops{max-height:min(46vh,330px)}
 #trip.board #tripEnd{display:none}
 #trip li.dirh{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;line-height:18px;border-bottom:1px solid var(--line);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -122,7 +123,7 @@ a{color:#3a8bfd}
 #trip .cols p em.to{white-space:normal} /* a long destination wraps rather than being cut off */
 #trip .cols p em{display:block;font-style:normal;font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:420px){#trip.board #tripStops{scrollbar-gutter:auto} #trip li.cols{gap:8px} #trip .cols p strong{min-width:3.15em} #trip .cols p small{font-size:12px} #trip .cols p em.in{margin-left:2px;font-size:10px}} /* narrow panel: keep "sched" from being cut off */
-#find{position:fixed;left:60px;top:var(--hdr,76px);width:min(340px,calc(100vw - 72px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
+#find{position:fixed;left:var(--side,60px);top:var(--hdr,76px);width:min(340px,calc(100vw - var(--side,60px) - 12px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
 #find[hidden]{display:none}
 .fh{display:flex;gap:4px;align-items:center}
 #findQ{flex:1;font:16px "Inter Tight",system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text} /* 16px stops iPhone zooming in */
@@ -330,7 +331,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=95,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=96,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -353,6 +354,7 @@ async function poll(){
 }
 
 // map
+let stackWatch=null;
 function initMap(){
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,minZoom:1,worldCopyJump:true,attributionControl:true});
   const icon=(d,box='0 0 24 24')=>`<svg width="24" height="24" viewBox="${box}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -383,7 +385,8 @@ function initMap(){
   const fitHome=()=>{
     refit(); // measure the screen as it is now: after a rotation the remembered size can be out of date
     const r=document.querySelector('header .title').getBoundingClientRect();
-    const pads=[[62,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
+    const side=parseFloat(document.documentElement.style.getPropertyValue('--side'))||60;
+    const pads=[[side+2,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
     const p=pads[1]&&pads[1].z>pads[0].z?pads[1]:pads[0];
     map.fitBounds(track,{paddingTopLeft:p.tl,paddingBottomRight:[12,20],animate:false});
   };
@@ -430,7 +433,11 @@ function initMap(){
       ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);
-  watchPlace();if(!compassNeedsTap())listenCompass();
+  placeControls();fitHome(); // again, now that the stack is there to be kept clear of
+  stackWatch??=new ResizeObserver(placeControls);stackWatch.observe(document.querySelector('header .title')); // the panel above can grow
+  watchPlace();
+  if(compassNeedsTap())document.addEventListener('click',()=>askCompass(),{once:true,capture:true}); // the first tap anywhere turns the pointer on
+  else listenCompass();
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
 }
 // Current location: a blue dot, with a triangle for the way the device is pointing. Shared by every city. The browser is
@@ -458,12 +465,20 @@ function listenCompass(){
   addEventListener('deviceorientationabsolute',onTurn);addEventListener('deviceorientation',onTurn);
 }
 const compassNeedsTap=()=>typeof window.DeviceOrientationEvent?.requestPermission==='function';
+// Asks for the compass where the browser requires it (only allowed from a tap). Resolves to whether it may be read.
+let compassAsk=null;
+function askCompass(){
+  if(!compassNeedsTap())return Promise.resolve(true);
+  return compassAsk||=DeviceOrientationEvent.requestPermission().then(r=>r==='granted',()=>false).then(ok=>{if(ok)listenCompass();compassAsk=null;return ok});
+}
 function goToMe(){
   if(Math.hypot(...proj(me.lat,me.lon))>ME_FAR){toast('You\u2019re outside this map\u2019s area');return}
   map.setView([me.lat,me.lon],Math.max(map.getZoom(),15),{animate:false});camera();
 }
 function locate(){ // the locate button
-  if(compassNeedsTap())DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')listenCompass()}).catch(()=>{}); // must be called from the tap itself
+  askCompass().then(ok=>{ // says why, if there is going to be no pointer
+    if(!ok)toast('Compass access is off');else setTimeout(()=>{if(me.heading==null)toast('No compass reading from this device')},2000);
+  });
   if(!navigator.geolocation){toast('Location isn\u2019t available here');return}
   if(me.lat!=null){goToMe();return}
   me.center=true;watchPlace();
@@ -486,7 +501,23 @@ function drawMe(z){ // drawn last, so nothing covers it
   ctx.shadowColor='transparent';disc(r,ME_BLUE);
   ctx.restore();
 }
-function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px')}
+function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px');fitStack()}
+// Every control in the left stack must stay reachable. As the screen gets shorter the two sliders shrink, then give way
+// to their plus and minus buttons, then the stack goes to two columns.
+const TRACK_MIN=44,STACK_FOOT=16; // shortest usable slider; room left under the stack for the credits
+function fitStack(){
+  const el=document.querySelector('.leaflet-top.leaflet-left');if(!el?.lastElementChild)return;
+  const css=document.documentElement.style,room=innerHeight-el.getBoundingClientRect().top-STACK_FOOT;
+  const height=()=>Math.max(...[...el.children].map(c=>c.getBoundingClientRect().bottom))-el.getBoundingClientRect().top;
+  el.classList.remove('noslide','two');css.removeProperty('--track');
+  let over=height()-room;
+  if(over>0){
+    const t=Math.floor(el.querySelector('.track').getBoundingClientRect().height-over/2); // two sliders share the cut
+    if(t>=TRACK_MIN)css.setProperty('--track',t+'px');
+    else{el.classList.add('noslide');if(height()>room)el.classList.add('two')}
+  }
+  css.setProperty('--side',el.classList.contains('two')?'112px':'60px');
+}
 function resize(){placeControls();DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
 
 // side-view car sprites (MBTA): leaning with speed lines when moving, doors open and lights on when stopped
