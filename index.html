@@ -195,9 +195,7 @@ a{color:#3a8bfd}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-{
 const $=id=>document.getElementById(id);
-const asArr=x=>x==null?[]:Array.isArray(x)?x:[x];
 const PAD_M=3219; // 2 miles of map around the system
 
 // projection: local metres around the system's origin (for snapping), web mercator (for drawing)
@@ -288,356 +286,6 @@ function finishStatic(){
   frameBox={sw,ne,w0:merc(ne[0],sw[1]),w1:merc(sw[0],ne[1])};
 }
 
-/* ================= MBTA ================= */
-const MBTA_API='https://api-v3.mbta.com';
-const MBTA={
-  id:'mbta',name:'MBTA',city:'Boston',hash:'',cars:true,tz:'America/New_York',agency:'the MBTA',rail:true,subwayLabel:'Subway',busMs:10000,seenStore:'mbtaAlertsSeen',
-  dataCredit:'Train, bus and alert data: <a href="https://www.mbta.com/developers" target="_blank" rel="noopener">MBTA</a>',
-  notAffiliated:'Not affiliated with or endorsed by the MBTA.',
-  lineName:r=>railNames[r]?railNames[r]:famOf[r]===BUS?(r.startsWith('Shuttle')?'Shuttle bus':'Bus '+busName(r)):SL[r]?'Silver Line '+SL[r]:r.startsWith('Green-')?'Green Line '+r.slice(6):r==='Mattapan'?'Mattapan Line':r+' Line',
-  famName:id=>id==='Green'?'Green Line':id==='Silver'?'Silver Line':id==='Rail'?'Commuter Rail':id==='Mattapan'?'Mattapan Line':id+' Line',
-  tagOf:r=>r.startsWith('Green-')?r.slice(6):SL[r]||(railNames[r]||'').replace(/ Line$/,''),
-  skipBus:r=>famOf[r]?.id==='Silver', // the Silver Line belongs to the subway layer
-  title:'MBTA Service Map',lat0:42.35,lon0:-71.08,keyStore:'mbtaKey',builtInKey:'79472ca8b4cb4831a0da32d5b361642f',hiddenStore:'mbtaHidden2',
-  credit:'Train data: MBTA',loading:'Loading lines and stations from the MBTA…',
-  noTrains:'No trains are reporting right now. Service runs from about 5 AM to 1 AM.',
-  keyTitle:'MBTA API key (optional)',
-  keyText:'Without a key the MBTA allows 20 requests a minute, so you can run out. A free key raises the limit; trains refresh every 10 seconds either way. Get one at <a href="https://api-v3.mbta.com/register" target="_blank" rel="noopener">api-v3.mbta.com/register</a>. It is kept only in this browser.',
-  fam:[
-    {id:'Red',name:'Red',c:'#DA291C',routes:['Red']},
-    {id:'Mattapan',name:'Mattapan',c:'#DA291C',routes:['Mattapan']},
-    {id:'Orange',name:'Orange',c:'#ED8B00',routes:['Orange']},
-    {id:'Blue',name:'Blue',c:'#003DA5',routes:['Blue']},
-    {id:'Green',name:'Green',c:'#00843D',routes:['Green-B','Green-C','Green-D','Green-E']},
-    {id:'Silver',name:'Silver',c:'#7C878E',routes:['741','742','743','751','749','746']},
-    {id:'Rail',name:'Commuter Rail',c:'#80276C',routes:[]} // routes come from the MBTA when the layer is first turned on
-  ],
-  pollMs:()=>10000, // 10 s even with a key: 3 s used over three times the data for little new
-  url(path){return MBTA_API+path+(key?(path.includes('?')?'&':'?')+'api_key='+encodeURIComponent(key):'')},
-  async get(path){const r=await fetch(this.url(path));if(key&&(r.status===400||r.status===403)){key='';pollMs=this.pollMs();return this.get(path)} // key rejected
-    if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);return r.json()},
-  all(){return FAM.filter(f=>f.id!=='Rail'||shown.has('Rail')).flatMap(f=>f.routes).join(',')},
-  async loadRail(){
-    const fam=FAM.find(f=>f.id==='Rail');if(fam.routes.length)return;
-    const rr=await this.get('/routes?filter[type]=2&fields[route]=long_name');
-    const ids=rr.data.map(o=>o.id);rr.data.forEach(o=>railNames[o.id]=o.attributes.long_name);
-    const rp=await this.get('/route_patterns?filter[route]='+ids.join(',')+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
-    if(fam.routes.length)return;
-    const inc={};(rp.included||[]).forEach(o=>inc[o.type+':'+o.id]=o);
-    ids.forEach(r=>famOf[r]=fam);
-    const st={},pats=[],rank=p=>p.attributes.canonical?0:p.attributes.typicality;
-    for(const p of rp.data.filter(p=>p.attributes.canonical||p.attributes.typicality<=3).sort((a,b)=>rank(a)-rank(b))){
-      const route=p.relationships.route.data.id,dir=p.attributes.direction_id;
-      const trip=inc['trip:'+p.relationships.representative_trip.data.id];if(!trip)continue;
-      const sh=inc['shape:'+trip.relationships.shape?.data?.id];if(!sh)continue;
-      const stopIds=(trip.relationships.stops?.data||[]).map(x=>x.id);
-      for(const id of stopIds){
-        const so=inc['stop:'+id];if(!so)continue;
-        const pid=so.relationships?.parent_station?.data?.id||id;
-        stopInfo[id]={pid,name:so.attributes.name};
-        (railStops[route]||=new Set()).add(pid);
-        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0});
-        e.la+=so.attributes.latitude;e.lo+=so.attributes.longitude;e.n++;
-      }
-      // many patterns repeat the same track: keep one only if it adds track for its route and direction
-      const pts=simplify(decode(sh.attributes.polyline).map(([a,b])=>proj(a,b)),8);
-      const kept=pats.filter(k=>k.route===route&&k.dir===dir),has=(x,y)=>kept.some(k=>nearest(k,x,y).d<150);
-      if(kept.length&&pts.every((q,i)=>has(q[0],q[1])&&(!i||has((q[0]+pts[i-1][0])/2,(q[1]+pts[i-1][1])/2))))continue;
-      pats.push(Object.assign(makePattern(route,dir,pts.map(([x,y])=>unproj(x,y))),{stopIds}));
-    }
-    const sts=Object.entries(st).map(([pid,e])=>{
-      const la=e.la/e.n,lo=e.lo/e.n,[x,y]=proj(la,lo);
-      // a station shared with the subway keeps the subway's dot and name while the subway is showing
-      return {name:e.name,ids:[pid],x,y,w:merc(la,lo),fams:['Rail'],bus:false,xfer:false,shared:stations.some(o=>o.ids.includes(pid))};
-    });
-    fam.routes=ids;
-    patterns=[...pats,...patterns];stations=[...stations,...sts];finishStatic(); // rail first, so it draws underneath
-  },
-  async load(){
-    const rp=await this.get('/route_patterns?filter[route]='+this.all()+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality,canonical&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
-    const inc={};(rp.included||[]).forEach(o=>inc[o.type+':'+o.id]=o);
-    const st={},pats=[];
-    for(const p of rp.data){
-      const route=p.relationships.route.data.id,fam=famOf[route],A=p.attributes;
-      if(!fam)continue;
-      if(!(fam.id==='Silver'?A.typicality===1:A.canonical))continue;
-      const trip=inc['trip:'+p.relationships.representative_trip.data.id];if(!trip)continue;
-      const sh=inc['shape:'+trip.relationships.shape?.data?.id];if(!sh)continue;
-      pats.push(Object.assign(makePattern(route,A.direction_id,decode(sh.attributes.polyline)),{stopIds:(trip.relationships.stops?.data||[]).map(s=>s.id)}));
-      for(const s of trip.relationships.stops?.data||[]){
-        const so=inc['stop:'+s.id];if(!so)continue;
-        const pid=so.relationships?.parent_station?.data?.id||so.id;
-        stopInfo[so.id]={pid,name:so.attributes.name};
-        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0,fams:new Set(),ids:new Set()});e.ids.add(pid);
-        e.la+=so.attributes.latitude;e.lo+=so.attributes.longitude;e.n++;e.fams.add(fam.id);
-      }
-    }
-    let sts=Object.values(st).map(e=>{
-      const f=[...e.fams],la=e.la/e.n,lo=e.lo/e.n,[x,y]=proj(la,lo);
-      return {name:e.name,ids:[...e.ids],x,y,w:merc(la,lo),fams:f,bus:f.every(k=>k==='Silver'),xfer:new Set(f.map(k=>k==='Mattapan'?'Red':k)).size>1};
-    });
-    // collapse stations that share a name and sit close together (e.g. separate platforms)
-    const merged=[];for(const s of sts){const m=merged.find(o=>o.name===s.name&&Math.hypot(o.x-s.x,o.y-s.y)<250);if(m){m.ids.push(...s.ids);m.fams=[...new Set([...m.fams,...s.fams])];m.bus=m.bus&&s.bus}else merged.push(s)}
-    merged.sort((a,b)=>(b.xfer-a.xfer)||(a.bus-b.bus));
-    patterns=pats;stations=merged;finishStatic();
-  },
-  async fetchLive(){return (await this.get('/vehicles?filter[route]='+this.all()+'&filter[revenue]=REVENUE'+'&fields[vehicle]=latitude,longitude,bearing,current_status,direction_id')).data},
-  snap(route,dir,x,y,prevPat){
-    let cands=patterns.filter(p=>p.route===route&&p.dir===dir);
-    if(!cands.length)cands=patterns.filter(p=>p.route===route);
-    let best=null;
-    for(const p of cands){const r=nearest(p,x,y);if(!best||r.d<best.d)best={pat:p,...r}}
-    if(prevPat&&best&&prevPat!==best.pat&&cands.includes(prevPat)){const r=nearest(prevPat,x,y);if(r.d<best.d+20)best={pat:prevPat,...r}}
-    const lim=famOf[route]?.id==='Silver'?80:400; // farther than this, a bus is drawn where it reports
-    return best&&best.d<lim?best:null;
-  },
-  ingest(list,now){
-    const seen=new Set();
-    for(const d of list){
-      const A=d.attributes,route=d.relationships.route?.data?.id;if(!famOf[route]||A.latitude==null)continue;
-      const [x,y]=proj(A.latitude,A.longitude);
-      const old=vehicles.get(d.id);
-      const sn=this.snap(route,A.direction_id,x,y,old?.anim?.pat);
-      // Guard against momentary bad GPS. A reading is suspect if it is farther from the last good one than 300 m plus
-      // 35 m/s, or newly off the route. A vehicle already on screen stays put until that repeats. Buses can detour, so
-      // one that stays off route is drawn where it reports. Trains can't, so theirs fades out on the 3rd reading.
-      const bus=famOf[route].id==='Silver';
-      const rail=famOf[route].id==='Rail';
-      const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>(rail?600+.045*(now-old.fix.t):300+.035*(now-old.fix.t));
-      if(old&&!old.gone&&(jump||(!sn&&!(bus&&old.off)))){
-        old.badSince=old.badSince||now;
-        if(now-old.badSince<(!sn&&!bus?19000:8000)){seen.add(d.id);continue}
-      }else if(old)old.badSince=0;
-      if(!sn&&!bus)continue; // a train off its track (bad GPS or a yard move): not drawn
-      seen.add(d.id);
-      const wang=((A.bearing||0)-90)*Math.PI/180;
-      // The feed's STOPPED_AT often lags behind a departing train, so doors open only when the
-      // train is reported stopped, is within a platform length of one of its stations, and its
-      // reported position hasn't moved since the last update.
-      let moved=false;
-      let ref=old?.ref||{x,y},movedAt=old?.movedAt||0;
-      if(Math.hypot(x-ref.x,y-ref.y)>15){ref={x,y};movedAt=now}
-      moved=movedAt>0&&now-movedAt<9000;
-      const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<(rail?250:150));
-      const info={id:d.id,route,dir:A.direction_id,trip:d.relationships.trip?.data?.id,stop:d.relationships.stop?.data?.id,ref,movedAt,badSince:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
-      if(!old){
-        const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
-        vehicles.set(d.id,{...info,anim,born:now,changed:now,gone:0});continue;
-      }
-      const c=curPos(old,now);let anim;
-      if(sn&&old.anim.pat===sn.pat&&Math.abs(sn.s-old.anim.s1)<1)anim=old.anim;
-      else if(sn&&c.pat===sn.pat&&Math.abs(sn.s-c.s)<4000){anim={pat:sn.pat,s0:c.s,s1:sn.s,t0:now,dur:Math.min(Math.max(now-(old.changed||0),pollMs),10000)};old.changed=now}
-      else{
-        const tx=sn?at(sn.pat,sn.s):{x,y};
-        const far=Math.hypot(tx.x-c.x,tx.y-c.y)>2500;
-        if(sn)anim={pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0,...(far?{}:{blendFrom:c,blendDur:Math.min(pollMs,4000)})};
-        else anim={x0:far?x:c.x,y0:far?y:c.y,x1:x,y1:y,wang,t0:now,dur:far?0:pollMs};
-      }
-      Object.assign(old,info,{anim,gone:0});
-    }
-    for(const [id,v] of vehicles)if(!v.bus&&!seen.has(id)&&!v.gone)v.gone=now;
-  }
-};
-
-/* ================= BART ================= */
-// BART publishes arrival estimates per station, not train locations,
-// so each train's position is worked out from its next-station estimate.
-const BART_API='https://api.bart.gov/api/';
-const BART_PUBLIC='MW9S-E7SL-26DU-VV8V'; // BART's published public key
-const BART_ORDER=['Yellow','Orange','Red','Green','Blue','Beige']; // left-to-right order inside shared corridors
-const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-const SHAPE_STORE='bartShapes1',SHAPE_DAYS=30;
-const BART={
-  id:'bart',name:'BART',city:'San Francisco',hash:'sanfrancisco',agency:'BART',seenStore:'bartAlertsSeen',rail:false,subwayLabel:'BART',title:'Bay Area BART, live',lat0:37.80,lon0:-122.27,keyStore:'bartKey',hiddenStore:'bartHidden1',
-  credit:'Train data: BART &middot; Track shapes: &copy; OpenStreetMap',loading:'Loading lines and stations from BART…',
-  noTrains:'No trains are reporting right now. BART runs from early morning until about midnight.',
-  keyTitle:'BART API key (optional)',
-  keyText:'The map uses BART’s public key, so no setup is needed. If you have your own key from <a href="https://api.bart.gov/api/register.aspx" target="_blank" rel="noopener">api.bart.gov</a>, paste it here. BART publishes arrival times rather than train locations, so each train’s position is estimated from when it is due at its next station.',
-  fam:[
-    {id:'Yellow',name:'Yellow',c:'#F2C500',routes:[]},
-    {id:'Orange',name:'Orange',c:'#F7941D',routes:[]},
-    {id:'Red',name:'Red',c:'#ED1C24',routes:[]},
-    {id:'Green',name:'Green',c:'#4DB848',routes:[]},
-    {id:'Blue',name:'Blue',c:'#00A6E9',routes:[]},
-    {id:'Beige',name:'Airport',c:'#B3A97E',routes:[]}
-  ],
-  offsets:true,
-  pollMs:()=>15000,
-  async get(path){
-    const r=await fetch(BART_API+path+'&key='+encodeURIComponent(key||BART_PUBLIC)+'&json=y');
-    if(r.status===429)throw new Error('rate');if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json(),err=j?.root?.message?.error;
-    if(err)throw new Error(typeof err==='string'?err:(err.text||'BART error'));
-    return j.root;
-  },
-  async load(g){
-    const [st,rl]=await Promise.all([this.get('stn.aspx?cmd=stns'),this.get('route.aspx?cmd=routes')]);
-    const stns={};
-    for(const s of asArr(st.stations?.station))stns[s.abbr]={abbr:s.abbr,name:s.name,la:+s.gtfs_latitude,lo:+s.gtfs_longitude};
-    const list=asArr(rl.routes?.route),meta={};list.forEach(r=>meta[r.number]=r);
-    const info=await Promise.all(list.map(r=>this.get('route.aspx?cmd=routeinfo&route='+encodeURIComponent(r.number)).then(x=>asArr(x.routes?.route)[0]).catch(()=>null)));
-    const byName={};FAM.forEach(f=>byName[f.id.toUpperCase()]=f);
-    this.routes=[];
-    for(const r of info){
-      if(!r)continue;
-      const m=meta[r.number]||{},cname=String(r.color||m.color||'').toUpperCase();
-      let fam=byName[cname];
-      if(!fam){fam=FAM.find(f=>f.c.toLowerCase()===String(r.hexcolor||m.hexcolor||'').toLowerCase());}
-      if(!fam)continue;
-      const stops=asArr(r.config?.station).filter(a=>stns[a]);if(stops.length<2)continue;
-      const id=String(r.number);
-      fam.routes.push(id);famOf[id]=fam;
-      this.routes.push({id,fam,stops,idx:Object.fromEntries(stops.map((a,i)=>[a,i]))});
-    }
-    if(!this.routes.length)throw new Error('no routes');
-    this.stns=stns;
-    let shapes=null;
-    try{const c=JSON.parse(store.get(SHAPE_STORE)||'null');if(c&&c.v===1&&Date.now()-c.t<SHAPE_DAYS*864e5)shapes=c.shapes}catch(e){}
-    this.build(shapes||{});
-    if(!shapes)this.refine(g); // fetch real track shapes in the background
-  },
-  pairs(){const set=new Set();for(const r of this.routes)for(let i=1;i<r.stops.length;i++){const a=r.stops[i-1],b=r.stops[i];set.add(a<b?a+'|'+b:b+'|'+a)}return [...set]},
-  shape(shapes,a,b){
-    const k=a<b?a+'|'+b:b+'|'+a,sh=shapes[k],A=this.stns[a],B=this.stns[b];
-    if(!sh)return [[A.la,A.lo],[B.la,B.lo]];
-    return a<b?sh:sh.slice().reverse();
-  },
-  build(shapes){
-    const pats=[],seg={};
-    for(const r of this.routes)for(let i=1;i<r.stops.length;i++){const a=r.stops[i-1],b=r.stops[i];(seg[a<b?a+'|'+b:b+'|'+a]||=new Set()).add(r.fam.id)}
-    for(const r of this.routes){
-      const ll=[],stopV=[];
-      r.stops.forEach((a,i)=>{
-        if(!i){const A=this.stns[a];ll.push([A.la,A.lo]);stopV.push(0);return}
-        const sh=this.shape(shapes,r.stops[i-1],a);
-        for(let k=0;k<sh.length;k++){const q=sh[k],l=ll[ll.length-1];if(Math.abs(q[0]-l[0])+Math.abs(q[1]-l[1])>1e-6)ll.push(q)}
-        stopV.push(ll.length-1);
-      });
-      const p=makePattern(r.id,0,ll);
-      p.stops=r.stops;p.stopV=stopV;p.stopS=stopV.map(v=>p.cum[v]);
-      p.T=p.stopS.map((s,i)=>i?.6+(s-p.stopS[i-1])/1150:0); // minutes between stations (about 69 km/h including dwell)
-      p.off=r.stops.map((a,i)=>{
-        if(!i)return 0;const b=r.stops[i-1],f=BART_ORDER.filter(x=>seg[a<b?a+'|'+b:b+'|'+a].has(x)),k=f.indexOf(r.fam.id)-(f.length-1)/2;
-        return b<a?k:-k; // same side of the corridor whichever way the train runs
-      });
-      pats.push(p);
-    }
-    const st={};
-    for(const p of pats)p.stops.forEach((a,i)=>{
-      const e=st[a]||(st[a]={a,fams:new Set(),nb:new Set(),term:false,n:1});
-      e.fams.add(p.fam.id);if(i)e.nb.add(p.stops[i-1]);if(i<p.stops.length-1)e.nb.add(p.stops[i+1]);
-      if(i===0||i===p.stops.length-1)e.term=true;
-      const k=x=>{const b=p.stops[x];return a<b?a+'|'+b:b+'|'+a};
-      if(i)e.n=Math.max(e.n,seg[k(i-1)].size);if(i<p.stops.length-1)e.n=Math.max(e.n,seg[k(i+1)].size);
-    });
-    const sts=Object.values(st).map(e=>{
-      const A=this.stns[e.a],[x,y]=proj(A.la,A.lo),f=[...e.fams];
-      return {name:A.name,x,y,w:merc(A.la,A.lo),fams:f,bus:false,n:e.n,xfer:f.length>1&&(e.nb.size>2||e.term)};
-    });
-    sts.sort((a,b)=>b.xfer-a.xfer);
-    patterns=pats;stations=sts;finishStatic();
-  },
-  // real track geometry from OpenStreetMap, routed station to station along BART's mapped track
-  async refine(g){
-    const q='[out:json][timeout:90];(relation["type"="route"]["route"~"^(subway|train|light_rail|monorail)$"]["network"~"BART|Bay Area Rapid Transit"](37.2,-122.7,38.2,-121.6);relation["type"="route"]["route"~"^(subway|train|light_rail|monorail)$"]["operator"~"BART|Bay Area Rapid Transit"](37.2,-122.7,38.2,-121.6););out geom;';
-    let j=null;
-    for(const u of OVERPASS){try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(r.ok){j=await r.json();break}}catch(e){}}
-    if(!j||g!==gen)return;
-    const id=new Map(),P=[],adj=[],done=new Set();
-    const vid=(la,lo)=>{const k=la.toFixed(6)+','+lo.toFixed(6);let i=id.get(k);if(i==null){i=P.length;id.set(k,i);P.push(proj(la,lo));adj.push([])}return i};
-    for(const rel of j.elements||[])for(const m of rel.members||[]){
-      if(m.type!=='way'||/platform|stop|station/.test(m.role||'')||done.has(m.ref)||!m.geometry)continue;done.add(m.ref);
-      let prev=-1;for(const n of m.geometry){if(!n){prev=-1;continue}const v=vid(n.lat,n.lon);if(prev>=0&&prev!==v){const d=Math.hypot(P[v][0]-P[prev][0],P[v][1]-P[prev][1]);adj[prev].push(v,d);adj[v].push(prev,d)}prev=v}
-    }
-    if(P.length<100)return;
-    const snapV={};
-    for(const a in this.stns){const A=this.stns[a],[x,y]=proj(A.la,A.lo);let b=-1,bd=1e18;for(let i=0;i<P.length;i++){const d=(P[i][0]-x)**2+(P[i][1]-y)**2;if(d<bd){bd=d;b=i}}if(bd<300*300)snapV[a]=b}
-    const shapes={};let got=0;
-    for(const k of this.pairs()){
-      const [a,b]=k.split('|');if(snapV[a]==null||snapV[b]==null)continue;
-      const path=route(P,adj,snapV[a],snapV[b]);if(!path)continue;
-      const A=this.stns[a],B=this.stns[b],[ax,ay]=proj(A.la,A.lo),[bx,by]=proj(B.la,B.lo),straight=Math.hypot(bx-ax,by-ay);
-      let len=0;for(let i=1;i<path.length;i++)len+=Math.hypot(P[path[i]][0]-P[path[i-1]][0],P[path[i]][1]-P[path[i-1]][1]);
-      if(len>straight*1.6+600)continue; // routed the long way round: keep the straight line
-      const pts=simplify(path.map(i=>P[i]),3);
-      shapes[k]=[[A.la,A.lo],...pts.map(([x,y])=>unproj(x,y).map(v=>+v.toFixed(6))),[B.la,B.lo]];got++;
-    }
-    if(!got||g!==gen)return;
-    store.set(SHAPE_STORE,JSON.stringify({v:1,t:Date.now(),shapes}));
-    this.build(shapes);vehicles.clear();poll();
-  },
-  async fetchLive(){return asArr((await this.get('etd.aspx?cmd=etd&orig=ALL')).station)},
-  match(station,dest,color){
-    const fam=FAM.find(f=>f.id.toUpperCase()===color);
-    for(const r of this.routes){if(fam&&r.fam!==fam)continue;const i=r.idx[station],d=r.idx[dest];if(i!=null&&d!=null&&d>i)return r}
-    return null;
-  },
-  ingest(list,now){
-    // minutes until departure, per route and station
-    const est={};
-    for(const st of list)for(const e of asArr(st.etd))for(const x of asArr(e.estimate)){
-      if(x.cancelflag==='1')continue;
-      const m=x.minutes==='Leaving'?0:parseFloat(x.minutes);if(!isFinite(m))continue;
-      const r=this.match(st.abbr,e.abbreviation,String(x.color||'').toUpperCase());if(!r)continue;
-      ((est[r.id]||={})[st.abbr]||=[]).push(m);
-    }
-    const trains=[];
-    for(const p of patterns){
-      const E=est[p.route];if(!E)continue;
-      let leftPrev=false;
-      for(let i=0;i<p.stops.length;i++){
-        const ms=(E[p.stops[i]]||[]).slice().sort((a,b)=>a-b);
-        let leaving=false;
-        if(!i){if(ms[0]===0){trains.push({p,k:0,s:p.stopS[0],stopped:true});leaving=true}leftPrev=leaving;continue}
-        const T=p.T[i],len=p.stopS[i]-p.stopS[i-1];
-        const cand=ms.filter(m=>m<=T+.5);
-        // the train shown leaving the previous station also shows up here, about one hop away
-        if(leftPrev){const j=cand.findLastIndex(m=>m>=T-1.5);if(j>=0)cand.splice(j,1)}
-        for(const m of cand){
-          if(m===0){trains.push({p,k:i,s:p.stopS[i],stopped:true});leaving=true}
-          else{const f=Math.min(1,(m+.3)/T);trains.push({p,k:i,s:p.stopS[i]-f*len,v:len/(T*60000),stopped:false})}
-        }
-        leftPrev=leaving;
-      }
-    }
-    // keep each train's identity from one update to the next so it glides instead of jumping
-    const claimed=new Set();
-    trains.sort((a,b)=>b.s-a.s);
-    for(const t of trains){
-      let best=null,bd=1e9;
-      for(const v of vehicles.values()){
-        if(v.gone||claimed.has(v)||v.route!==t.p.route)continue;
-        const c=curPos(v,now),d=t.s-c.s;
-        if(d>-500&&d<3500&&Math.abs(d)<bd){bd=Math.abs(d);best={v,c}}
-      }
-      const end=t.p.stopS[t.k],s1=t.stopped?t.s:Math.min(end,t.s+t.v*pollMs);
-      if(best){
-        claimed.add(best.v);const s0=best.c.s;
-        // never slide backwards for a small correction; a big one is a real re-estimate
-        const hold=s1<s0&&s0-s1<800;
-        best.v.anim={pat:t.p,s0,s1:hold?s0:s1,t0:now,dur:pollMs};
-        best.v.stopped=t.stopped;
-      }else{
-        const v={id:'b'+(++this.seq),route:t.p.route,stopped:t.stopped,anim:{pat:t.p,s0:t.s,s1,t0:now,dur:pollMs},born:now,gone:0};
-        vehicles.set(v.id,v);claimed.add(v);
-      }
-    }
-    for(const v of vehicles.values())if(!claimed.has(v)&&!v.gone)v.gone=now;
-  },
-  seq:0
-};
-function route(P,adj,s,t){ // A* along the track graph
-  const n=P.length,g=new Float64Array(n).fill(Infinity),from=new Int32Array(n).fill(-1),h=i=>Math.hypot(P[i][0]-P[t][0],P[i][1]-P[t][1]);
-  const heap=[[h(s),s]];g[s]=0;
-  const push=x=>{heap.push(x);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
-  const pop=()=>{const top=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top};
-  while(heap.length){
-    const [f,u]=pop();if(u===t)break;if(f-h(u)>g[u]+1e-6)continue;
-    const A=adj[u];for(let k=0;k<A.length;k+=2){const v=A[k],nd=g[u]+A[k+1];if(nd<g[v]){g[v]=nd;from[v]=u;push([nd+h(v),v])}}
-  }
-  if(!isFinite(g[t]))return null;
-  const path=[];for(let u=t;u!==-1;u=from[u])path.push(u);return path.reverse();
-}
 function simplify(pts,tol){ // Douglas-Peucker
   if(pts.length<3)return pts;const keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;const st=[[0,pts.length-1]];
   while(st.length){const [a,b]=st.pop();const [ax,ay]=pts[a],[bx,by]=pts[b],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1;let m=-1,md=tol;
@@ -646,289 +294,25 @@ function simplify(pts,tol){ // Douglas-Peucker
   return pts.filter((_,i)=>keep[i]);
 }
 
-/* ================= Seattle ================= */
-// Data: OneBusAway Puget Sound. The rest of the app was written against the MBTA's JSON format, so get() takes the
-// same request paths and returns the same shapes, built from OneBusAway responses.
-const SEA=(()=>{
-const OBA='https://api.pugetsound.onebusaway.org/api/where/';
-const OBA_KEY='TEST'; // shared public test key, heavily throttled; replace with a personal key
-const RAIL_IDS=['40_100479','40_2LINE'],BUS_AGENCIES=['1','23','40']; // King County Metro, Seattle Streetcar, Sound Transit
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let obaGate=Promise.resolve();
-async function oba(path){
-  for(let tries=0;;tries++){
-    const turn=obaGate;obaGate=turn.then(()=>sleep(OBA_KEY==='TEST'?1100:100));await turn; // requests leave one at a time
-    let r=null;try{r=await fetch(OBA+path+(path.includes('?')?'&':'?')+'key='+OBA_KEY)}catch(e){} // a throttled reply can arrive unreadable
-    let j=null;if(r?.ok)j=await r.json();
-    const code=j?j.code:r?r.status:429;
-    if(code===429){if(tries>=5)throw new Error('rate');await sleep(1500+tries*1000);continue}
-    if(code!==200||!j?.data)throw new Error('HTTP '+code);
-    return j.data;
-  }
-}
-const platforms={}; // station id -> its platform ids
-const memo=new Map(); // path -> {t, p}
-function cached(path,ms){
-  const c=memo.get(path);if(c&&performance.now()-c.t<ms)return c.p;
-  const p=oba(path);memo.set(path,{t:performance.now(),p});p.catch(()=>memo.delete(path));return p;
-}
-const byId=list=>Object.fromEntries((list||[]).map(o=>[o.id,o]));
-const q1=id=>encodeURIComponent(id);
-// route shapes and stops change rarely: keep them for a day so a reload costs no requests
-async function routeStops(id){
-  const k='seaRoute1:'+id;
-  try{const c=JSON.parse(store.get(k)||'null');if(c&&Date.now()-c.at<864e5)return c.d}catch(e){}
-  const data=await cached('stops-for-route/'+q1(id)+'.json?includePolylines=true',36e5);
-  const stops=byId(data.references.stops);
-  const d=(data.entry.stopGroupings[0]?.stopGroups||[]).map(g=>({dir:+g.id||0,name:g.name.name,
-    lines:g.polylines.map(p=>p.points),
-    stops:g.stopIds.map(i=>stops[i]).filter(Boolean).map(s=>({id:s.id,pid:s.parent||s.id,name:s.name,lat:s.lat,lon:s.lon}))}));
-  store.set(k,JSON.stringify({at:Date.now(),d}));return d;
-}
-function encode(ll){let pa=0,po=0,o='';const put=v=>{v=v<0?~(v<<1):v<<1;while(v>=32){o+=String.fromCharCode((32|(v&31))+63);v>>=5}o+=String.fromCharCode(v+63)};
-  for(const[a,b]of ll){const x=Math.round(a*1e5),y=Math.round(b*1e5);put(x-pa);put(y-po);pa=x;po=y}return o}
-const longest=lines=>lines.map(decode).sort((a,b)=>b.length-a.length)[0];
-const stopObj=s=>({type:'stop',id:s.id,attributes:{name:s.name,latitude:s.lat,longitude:s.lon},relationships:{parent_station:{data:{id:s.pid||s.parent||s.id}}}});
-async function routePatterns(ids){
-  const data=[],included=[];
-  for(const id of ids){
-    const groups=await routeStops(id);
-    // Link's direction 0 comes as one clean line; direction 1 comes in pieces, so it is direction 0 reversed
-    const main=RAIL_IDS.includes(id)?longest(groups.find(g=>g.dir===0).lines):null;
-    for(const g of groups){
-      const shapes=main?[g.dir===0?main:[...main].reverse()]:g.lines.map(decode);
-      shapes.forEach((ll,n)=>{
-        const key=id+'|'+g.dir+'|'+n;
-        data.push({relationships:{route:{data:{id}},representative_trip:{data:{id:key}}},attributes:{direction_id:g.dir,typicality:1,canonical:true}});
-        included.push({type:'trip',id:key,relationships:{shape:{data:{id:key}},stops:{data:g.stops.map(s=>({id:s.id}))}}},
-          {type:'shape',id:key,attributes:{polyline:encode(ll)}});
-      });
-      included.push(...g.stops.map(stopObj));
-    }
-  }
-  return {data,included};
-}
-function vehicleOf(st,trips,fallbackRoute){
-  if(!st||!st.predicted||!st.vehicleId||!st.position)return null; // scheduled-only trips have no real position
-  const t=trips[st.activeTripId],route=t?.routeId||fallbackRoute;if(!route)return null;
-  const stopped=st.nextStopTimeOffset===0||Math.abs(st.closestStopTimeOffset)<=5;
-  return {id:st.vehicleId,attributes:{latitude:st.position.lat,longitude:st.position.lon,bearing:(450-(st.orientation||0))%360,
-      direction_id:t?+t.directionId:0,current_status:stopped?'STOPPED_AT':'IN_TRANSIT_TO'},
-    relationships:{route:{data:{id:route}},trip:{data:{id:st.activeTripId}},stop:{data:{id:st.nextStop}}}};
-}
-async function routeVehicles(ids){
-  const out=new Map();
-  for(const id of ids){
-    const d=await cached('trips-for-route/'+q1(id)+'.json?includeStatus=true&includeSchedule=false',5000),trips=byId(d.references.trips);
-    for(const x of d.list){const v=vehicleOf(x.status,trips,x.status?.activeTripId===x.tripId?id:null);if(v)out.set(v.id,v)}
-  }
-  return {data:[...out.values()]};
-}
-// Service alerts ride along in OneBusAway's replies ("situations"), so they cost no extra requests
-let busSituations=[];
-const SEVERITY={severe:3,verySevere:3,normal:2,slight:1,verySlight:1};
-async function alerts(routes,buses){
-  let list=buses?busSituations:[];
-  for(const id of routes)list=list.concat((await cached('trips-for-route/'+q1(id)+'.json?includeStatus=true&includeSchedule=false',60000)).references.situations||[]);
-  const now=Date.now(),want=a=>buses?a.routeId?!RAIL_IDS.includes(a.routeId):BUS_AGENCIES.includes(a.agencyId):routes.includes(a.routeId);
-  const data=list.filter(x=>(x.allAffects||[]).some(want)&&(!x.activeWindows?.length||x.activeWindows.some(w=>(!w.from||w.from<=now)&&(!w.to||w.to>=now))))
-    .map(x=>({id:x.id,attributes:{header:x.summary?.value||x.description?.value||'',severity:SEVERITY[x.severity]||0,service_effect:'Alert'}}));
-  return {data};
-}
-async function busVehicles(){
-  const out=new Map(),sit=new Map();let ok=0;
-  for(const a of BUS_AGENCIES){
-    try{
-      const d=await oba('vehicles-for-agency/'+a+'.json'),trips=byId(d.references.trips);ok++;
-      for(const x of d.references.situations||[])sit.set(x.id,x);
-      for(const x of d.list){const v=vehicleOf(x.tripStatus,trips,null);if(v)out.set(v.id,v)}
-    }catch(e){if(a==='1')throw e}
-  }
-  busSituations=[...sit.values()];
-  return {data:[...out.values()]};
-}
-async function busList(){
-  const data=[];
-  for(const a of BUS_AGENCIES){
-    const d=await cached('routes-for-agency/'+a+'.json',36e5);
-    for(const r of d.list){
-      if(!(r.type===3||a==='23'))continue;
-      const short=a==='23'?(r.id==='23_100340'?'SLU':r.id==='23_102638'?'FH':r.shortName):r.shortName;
-      data.push({id:r.id,attributes:{short_name:short,long_name:a==='23'?r.shortName:r.longName||r.description||'',direction_destinations:[]}});
-    }
-  }
-  return {data};
-}
-const iso=ms=>ms?new Date(ms).toISOString():null;
-async function tripPredictions(id){
-  const d=await cached('trip-details/'+q1(id)+'.json',8000),e=d.entry,st=e.status,dev=st?.predicted?st.scheduleDeviation:0;
-  const day=e.serviceDate||st?.serviceDate;
-  const data=(e.schedule?.stopTimes||[]).map(s=>({attributes:{arrival_time:iso(day+(s.arrivalTime+dev)*1000),departure_time:iso(day+(s.departureTime+dev)*1000),schedule_relationship:''},relationships:{stop:{data:{id:s.stopId}}}}));
-  return {data,included:d.references.stops.map(stopObj)};
-}
-async function trips(ids){
-  const data=[],included=[];
-  for(const id of ids){
-    let d;try{d=await cached('trip-details/'+q1(id)+'.json',8000)}catch(e){if(e.message==='rate')throw e;continue}
-    const t=d.references.trips.find(x=>x.id===id),times=d.entry.schedule?.stopTimes||[];if(!t?.shapeId||!times.length)continue;
-    const shape=await cached('shape/'+q1(t.shapeId)+'.json',36e5);
-    data.push({id,attributes:{headsign:t.tripHeadsign,direction_id:+t.directionId},relationships:{route:{data:{id:t.routeId}},shape:{data:{id:t.shapeId}},stops:{data:times.map(s=>({id:s.stopId}))}}});
-    included.push({type:'shape',id:t.shapeId,attributes:{polyline:shape.entry.points}},...d.references.stops.map(stopObj));
-  }
-  return {data,included};
-}
-// next arrivals at some platforms: live ones for /predictions, the timetable for /schedules
-async function arrivals(stopIds,routes,live){
-  const want=new Set(routes),data=[],included=[];
-  for(const stop of stopIds.flatMap(i=>platforms[i]?[...platforms[i]]:[i])){
-    const d=await cached('arrivals-and-departures-for-stop/'+q1(stop)+'.json?minutesBefore=2&minutesAfter=180',9000),refs=byId(d.references.trips);
-    for(const a of d.entry.arrivalsAndDepartures){
-      if(!want.has(a.routeId)||(live&&!a.predicted))continue;
-      const arr=live?a.predictedArrivalTime||a.scheduledArrivalTime:a.scheduledArrivalTime,
-        dep=live?a.predictedDepartureTime||a.scheduledDepartureTime:a.scheduledDepartureTime;
-      const ends=a.totalStopsInTrip&&a.stopSequence>=a.totalStopsInTrip-1;
-      data.push({attributes:{arrival_time:iso(arr),departure_time:ends?null:iso(dep),direction_id:+(refs[a.tripId]?.directionId||0),schedule_relationship:''},
-        relationships:{route:{data:{id:a.routeId}},trip:{data:{id:a.tripId}}}});
-      included.push({type:'trip',id:a.tripId,attributes:{headsign:a.tripHeadsign}});
-    }
-  }
-  return {data,included};
-}
-// Seattle: southbound Link cars wear their line number where the 1 and 2 Lines share track, from the north end to
-// International District. "Southbound" is read from the order of the track's stops, not from the feed's direction number.
-function linkNumber(v,p){
-  const P=p.pat;if(!P)return null;
-  if(P.southbound===undefined){
-    const names=(P.stopIds||[]).map(i=>stopInfo[i]?.name),a=names.indexOf('Westlake'),b=names.indexOf("Int'l Dist/Chinatown");
-    P.southbound=a>=0&&b>a;
-  }
-  return P.southbound&&inSpan(p,v.route===RAIL_IDS[1]?'L2':'L1','Lynnwood City Center',"Int'l Dist/Chinatown")?{t:v.route===RAIL_IDS[1]?'2':'1',left:true}:null;
-}
-const SEA={
-  id:'sea',name:'Sound Transit',city:'Seattle',hash:'seattle',tz:'America/Los_Angeles',agency:'the data feed',rail:false,subwayLabel:'Link',busMs:30000,seenStore:'seaAlertsSeen',
-  dataCredit:'Train, bus and alert data: Sound Transit and King County Metro, via <a href="https://onebusaway.org" target="_blank" rel="noopener">OneBusAway</a>',
-  notAffiliated:'Not affiliated with or endorsed by Sound Transit or King County Metro.',
-  lineName:r=>famOf[r]&&famOf[r]!==BUS?famOf[r].name:'Bus '+busName(r),
-  famName:id=>FAM.find(f=>f.id===id)?.name||id,
-  tagOf:r=>famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
-  skipBus:r=>!busNames[r], // the bus feed includes Link trains
-  letter:linkNumber,tinyDots:true,cars:true,title:'Seattle Service Map',lat0:47.6,lon0:-122.32,keyStore:'seaKey',builtInKey:'',hiddenStore:'seaHidden',
-  credit:'Transit data: Sound Transit and King County Metro via OneBusAway',loading:'Loading Link lines and stations…',
-  noTrains:'No trains are reporting right now. Link runs from about 5 AM to 1 AM.',
-  fam:[
-    {id:'L1',name:'1 Line',c:'#28813F',link:true,routes:['40_100479']},
-    {id:'L2',name:'2 Line',c:'#007CAD',link:true,routes:['40_2LINE']}
-  ],
-  pollMs:()=>10000,
-  async get(path){
-    const u=new URL(path,'https://x/'),p=u.pathname,f=n=>(u.searchParams.get('filter['+n+']')||'').split(',').filter(Boolean);
-    if(p==='/route_patterns')return routePatterns(f('route'));
-    if(p==='/vehicles')return f('route_type').length?busVehicles():routeVehicles(f('route'));
-    if(p==='/routes'){
-      if(f('type').length)return busList();
-      const data=[];for(const id of f('id')){const g=await routeStops(id),to=[];g.forEach(x=>to[x.dir]=x.name);data.push({id,attributes:{direction_names:[],direction_destinations:to}})}
-      return {data};
-    }
-    if(p==='/trips')return trips(f('id'));
-    if(p==='/alerts')return alerts(f('route'),f('route_type').includes('3'));
-    if(p==='/predictions'&&f('trip').length)return tripPredictions(f('trip')[0]);
-    return arrivals(f('stop'),f('route'),p==='/predictions');
-  },
-  all(){return FAM.flatMap(f=>f.routes).join(',')},
-  async loadRail(){},
-  async load(){
-    const rp=await this.get('/route_patterns?filter[route]='+this.all());
-    const inc={};rp.included.forEach(o=>inc[o.type+':'+o.id]=o);
-    const st={},pats=[];
-    for(const p of rp.data){
-      const route=p.relationships.route.data.id,fam=famOf[route],trip=inc['trip:'+p.relationships.representative_trip.data.id];
-      pats.push(Object.assign(makePattern(route,p.attributes.direction_id,decode(inc['shape:'+trip.relationships.shape.data.id].attributes.polyline)),{stopIds:trip.relationships.stops.data.map(s=>s.id)}));
-      for(const s of trip.relationships.stops.data){
-        const so=inc['stop:'+s.id],pid=so.relationships.parent_station.data.id;
-        stopInfo[so.id]={pid,name:so.attributes.name};
-        const e=st[pid]||(st[pid]={name:so.attributes.name,la:0,lo:0,n:0,fams:new Set(),ids:new Set()});e.ids.add(pid);(platforms[pid]||=new Set()).add(so.id);
-        e.la+=so.attributes.latitude;e.lo+=so.attributes.longitude;e.n++;e.fams.add(fam.id);
-      }
-    }
-    const sts=Object.values(st).map(e=>{const la=e.la/e.n,lo=e.lo/e.n,[x,y]=proj(la,lo);return {name:e.name,ids:[...e.ids],x,y,w:merc(la,lo),fams:[...e.fams],bus:false,xfer:false}});
-    const merged=[];for(const s of sts){const m=merged.find(o=>o.name===s.name&&Math.hypot(o.x-s.x,o.y-s.y)<250);if(m){m.ids.push(...s.ids);m.fams=[...new Set([...m.fams,...s.fams])]}else merged.push(s)}
-    merged.forEach(s=>s.both=s.fams.length>1);
-    patterns=pats;stations=merged;finishStatic();markShared();
-  },
-  async fetchLive(){return (await this.get('/vehicles?filter[route]='+this.all())).data},
-  snap(route,dir,x,y,prevPat){
-    let cands=patterns.filter(p=>p.route===route&&p.dir===dir);
-    if(!cands.length)cands=patterns.filter(p=>p.route===route);
-    let best=null;
-    for(const p of cands){const r=nearest(p,x,y);if(!best||r.d<best.d)best={pat:p,...r}}
-    if(prevPat&&best&&prevPat!==best.pat&&cands.includes(prevPat)){const r=nearest(prevPat,x,y);if(r.d<best.d+20)best={pat:prevPat,...r}}
-    const lim=famOf[route]?.id==='Silver'?80:400; // farther than this, a bus is drawn where it reports
-    return best&&best.d<lim?best:null;
-  },
-  ingest(list,now){
-    const seen=new Set();
-    for(const d of list){
-      const A=d.attributes,route=d.relationships.route?.data?.id;if(!famOf[route]||A.latitude==null)continue;
-      const [x,y]=proj(A.latitude,A.longitude);
-      const old=vehicles.get(d.id);
-      const sn=this.snap(route,A.direction_id,x,y,old?.anim?.pat);
-      // Guard against momentary bad GPS. A reading is suspect if it is farther from the last good one than 300 m plus
-      // 35 m/s, or newly off the route. A vehicle already on screen stays put until that repeats. Buses can detour, so
-      // one that stays off route is drawn where it reports. Trains can't, so theirs fades out on the 3rd reading.
-      const bus=famOf[route].id==='Silver';
-      const rail=famOf[route].id==='Rail';
-      const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>(rail?600+.045*(now-old.fix.t):300+.035*(now-old.fix.t));
-      if(old&&!old.gone&&(jump||(!sn&&!(bus&&old.off)))){
-        old.badSince=old.badSince||now;
-        if(now-old.badSince<(!sn&&!bus?19000:8000)){seen.add(d.id);continue}
-      }else if(old)old.badSince=0;
-      if(!sn&&!bus)continue; // a train off its track (bad GPS or a yard move): not drawn
-      seen.add(d.id);
-      const wang=((A.bearing||0)-90)*Math.PI/180;
-      // The feed's STOPPED_AT often lags behind a departing train, so doors open only when the
-      // train is reported stopped, is within a platform length of one of its stations, and its
-      // reported position hasn't moved since the last update.
-      let moved=false;
-      let ref=old?.ref||{x,y},movedAt=old?.movedAt||0;
-      if(Math.hypot(x-ref.x,y-ref.y)>15){ref={x,y};movedAt=now}
-      moved=movedAt>0&&now-movedAt<9000;
-      const famId=famOf[route].id,near=stations.some(s=>s.fams.includes(famId)&&Math.hypot(s.x-x,s.y-y)<(rail?250:150));
-      const info={id:d.id,route,dir:A.direction_id,trip:d.relationships.trip?.data?.id,stop:d.relationships.stop?.data?.id,ref,movedAt,badSince:0,off:!sn,fix:{x,y,t:now},stopped:A.current_status==='STOPPED_AT'&&near&&!moved};
-      if(!old){
-        const anim=sn?{pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0}:{x0:x,y0:y,x1:x,y1:y,wang,t0:now,dur:0};
-        vehicles.set(d.id,{...info,anim,born:now,changed:now,gone:0});continue;
-      }
-      const c=curPos(old,now);let anim;
-      if(sn&&old.anim.pat===sn.pat&&Math.abs(sn.s-old.anim.s1)<1)anim=old.anim;
-      else if(sn&&c.pat===sn.pat&&Math.abs(sn.s-c.s)<4000){anim={pat:sn.pat,s0:c.s,s1:sn.s,t0:now,dur:Math.min(Math.max(now-(old.changed||0),pollMs),10000)};old.changed=now}
-      else{
-        const tx=sn?at(sn.pat,sn.s):{x,y};
-        const far=Math.hypot(tx.x-c.x,tx.y-c.y)>2500;
-        if(sn)anim={pat:sn.pat,s0:sn.s,s1:sn.s,t0:now,dur:0,...(far?{}:{blendFrom:c,blendDur:Math.min(pollMs,4000)})};
-        else anim={x0:far?x:c.x,y0:far?y:c.y,x1:x,y1:y,wang,t0:now,dur:far?0:pollMs};
-      }
-      Object.assign(old,info,{anim,gone:0});
-    }
-    for(const [id,v] of vehicles)if(!v.bus&&!seen.has(id)&&!v.gone)v.gone=now;
-  }
-};
-
-function simplify(pts,tol){ // Douglas-Peucker
-  if(pts.length<3)return pts;const keep=new Uint8Array(pts.length);keep[0]=keep[pts.length-1]=1;const st=[[0,pts.length-1]];
-  while(st.length){const [a,b]=st.pop();const [ax,ay]=pts[a],[bx,by]=pts[b],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1;let m=-1,md=tol;
-    for(let i=a+1;i<b;i++){const d=Math.abs((pts[i][0]-ax)*dy-(pts[i][1]-ay)*dx)/L;if(d>md){md=d;m=i}}
-    if(m>0){keep[m]=1;st.push([a,m],[m,b])}}
-  return pts.filter((_,i)=>keep[i]);
-}
-return SEA;
-})();
-
-const SYSTEMS={mbta:MBTA,sea:SEA,bart:BART};
-// The city comes from the address: no hash is Boston. BART is parked, so it is neither listed nor reachable yet.
-const CITIES=[MBTA,SEA];
-const cityFor=hash=>{const h=hash.slice(1).toLowerCase();return CITIES.find(c=>h===c.hash||h===c.id)||MBTA};
+// Each city is its own file in cities/, fetched only when that city is chosen. The file calls registerCity with its
+// adapter. To add a city: add its file and one line here. The address picks the city; no hash is Boston.
+const CITIES=[
+  {id:'mbta',name:'Boston',hash:'',file:'boston',title:'MBTA Service Map'},
+  {id:'sea',name:'Seattle',hash:'seattle',file:'seattle',title:'Seattle Service Map'}
+];
+const SYSTEMS={}; // adapters that have arrived
+function registerCity(c){SYSTEMS[c.id]=c}
+const cityFor=hash=>{const h=hash.slice(1).toLowerCase();return CITIES.find(c=>h===c.hash||h===c.id)||CITIES[0]};
 const START=cityFor(location.hash);
-const BUILD=87,BUILT='December 25, 2026'; // shown in About; change both together
+function loadCity(){ // tagged with the build, so an older cached city file is never paired with a newer page
+  if(SYSTEMS[START.id])return Promise.resolve();
+  return new Promise((done,fail)=>{
+    const js=document.createElement('script');js.src='cities/'+START.file+'.js?v='+BUILD;
+    const bad=()=>{js.remove();fail(new Error('city file'))};
+    js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
+  });
+}
+const BUILD=88,BUILT='December 25, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1098,7 +482,7 @@ function markerSVG(fam,l,st){
     if(!st&&l===3)g+=`<rect x="${-L/2+L*.12}" y="${-h*.2}" width="${L*.6}" height="${h*.32}" fill="${SIL}"/>`;
     g+=`<circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="${st?'#C99A00':'#FFF4C2'}"/>`;
     if(!st)g=`<g transform="skewX(-12)">${g}</g>`;
-  }else if(l<=5&&isLink(fam))g=linkSmall(fam,L,h,st);
+  }else if(l<=5&&S.carSmall)g=S.carSmall(fam,L,h,st);
   else if(l<=5){
     g=`<path d="M${-L/2} ${-h/2}H${L/2-h*.35}L${L/2} ${-h/2+h*.35}V${h/2}H${-L/2}Z" fill="${C}"/><rect x="${-L/2+L*.08}" y="${-h/2+h*.2}" width="${L*.78}" height="${h*.32}" rx="${h*.08}" fill="${SIL}"/>`;
     for(let i=0;i<4;i++)g+=`<rect x="${-L/2+L*.12+i*L*.19}" y="${-h/2+h*.24}" width="${L*.11}" height="${h*.24}" fill="${DARK}"/>`;
@@ -1106,38 +490,10 @@ function markerSVG(fam,l,st){
     g+=`<circle cx="${L/2-h*.18}" cy="${h*.22}" r="${Math.max(.6,h*.09)}" fill="#FFF4C2"/>`;
     if(!st)g=`<g transform="skewX(-9)">${g}</g>`;
   }else{
-    const k=L/192,inner=(isLink(fam)?linkSVG(C,st):carSVG(C,st)).replace(/^<svg[^>]*>|<\/svg>$/g,'');
+    const k=L/192,inner=(S.carArt||carSVG)(C,st).replace(/^<svg[^>]*>|<\/svg>$/g,'');
     g=`<g transform="scale(${k}) translate(-100 -31)">${inner}</g>`;
   }
   return wrapMarker(g,L,h);
-}
-// Link light rail car, drawn after a photo of the real thing: white body, black windows, two dark articulation joints
-// around a short middle section, navy skirt with a teal wave. Both lines share the livery, so the roof edge carries the
-// line colour. No Sound Transit or Link logos. Same 236x62 box and body position as carSVG.
-const isLink=fam=>!!fam.link;
-function linkSVG(line,stopped){
-  const WHITE='#FAFBFC',NAVY='#0E3A6B',TEAL='#14918F',D='#1C2228',G='#B9BFC5',LIT='#FFE19A',J='#2B3036',EDGE='#59626B';
-  const body='M26 6H180Q190 7 196 26V46Q196 50 192 50H8Q4 50 4 46V26Q10 7 26 6Z';
-  let b=`<defs><clipPath id="c"><path d="${body}"/></clipPath></defs><path d="M34 6V1H66V6ZM92 6V2H108V6ZM134 6V1H172V6Z" fill="#4A5158"/><g clip-path="url(#c)"><rect x="0" y="4" width="200" height="48" fill="${WHITE}"/><rect x="0" y="4" width="200" height="8" fill="${line}"/>`;
-  // wave: a teal crest with navy under it
-  b+=`<path d="M0 34Q12 41 24 37T50 36T76 35T102 37T128 35T154 36T180 34T200 34V52H0Z" fill="${TEAL}"/><path d="M0 41Q14 47 28 43T56 42T84 41T112 43T140 41T168 42T200 40V52H0Z" fill="${NAVY}"/>`;
-  for(const [x,w] of [[23,11],[52,10],[93,14],[138,10],[166,11]])b+=`<rect x="${x}" y="16" width="${w}" height="15" rx="1.5" fill="${D}"/>`;
-  b+=`<path d="M9 27Q11 18 18 16V31H9Z" fill="${D}"/><path d="M182 16Q189 18 192 30H182Z" fill="${D}"/>`; // cab windows
-  for(const d of [36,64,122,150])b+=stopped?`<rect x="${d-2}" y="14" width="16" height="36" fill="${LIT}"/><path d="M${d-4} 14h4v36h-4zM${d+12} 14h4v36h-4z" fill="${G}" stroke="${EDGE}" stroke-width="1"/>`
-    :`<rect x="${d}" y="14" width="13" height="36" fill="none" stroke="${G}" stroke-width="2"/><path d="M${d+2} 17h3.5v17h-3.5zM${d+7.5} 17h3.5v17h-3.5z" fill="${D}"/>`;
-  b+=`<path d="M80 4h8v48h-8zM112 4h8v48h-8z" fill="${J}"/></g><path d="${body}" fill="none" stroke="${EDGE}" stroke-width="2.5"/><rect x="188" y="37" width="6" height="5" rx="1.5" fill="#FFF4C2" stroke="${EDGE}" stroke-width="1"/>`;
-  if(!stopped)b=`<g transform="translate(7 0) skewX(-8)">${b}</g><g stroke="#8A8F96" stroke-width="4" stroke-linecap="round"><path d="M-14 17H-2M-16 27H-2M-12 37H-2"/></g>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 0 236 62" width="236" height="62"><path d="M24 50a8 8 0 0 0 16 0zM42 50a8 8 0 0 0 16 0zM92 50a8 8 0 0 0 16 0zM142 50a8 8 0 0 0 16 0zM160 50a8 8 0 0 0 16 0z" fill="#1d1f22"/>${b}</svg>`;
-}
-function linkSmall(fam,L,h,st){ // the same livery reduced for marker steps 5 and 6
-  const x=f=>-L/2+L*f,y=f=>-h/2+h*f,r=h*.45;
-  const body=`M${x(0)+r} ${y(0)}H${L/2-r}Q${L/2} ${y(0)} ${L/2} ${y(.55)}V${y(1)}H${x(0)}V${y(.55)}Q${x(0)} ${y(0)} ${x(0)+r} ${y(0)}Z`;
-  let g=`<path d="${body}" fill="#FAFBFC"/><rect x="${x(.06)}" y="${y(0)}" width="${L*.88}" height="${h*.2}" fill="${fam.c}"/><rect x="${x(0)}" y="${y(.66)}" width="${L}" height="${h*.12}" fill="#14918F"/><rect x="${x(0)}" y="${y(.76)}" width="${L}" height="${h*.24}" fill="#0E3A6B"/>`;
-  for(const [a,w] of [[.1,.26],[.46,.08],[.64,.26]])g+=`<rect x="${x(a)}" y="${y(.3)}" width="${L*w}" height="${h*.3}" fill="#1C2228"/>`;
-  for(const a of [.39,.58])g+=`<rect x="${x(a)}" y="${y(0)}" width="${L*.035}" height="${h}" fill="#2B3036"/>`;
-  if(st)for(const a of [.2,.74])g+=`<rect x="${x(a)}" y="${y(.25)}" width="${L*.08}" height="${h*.75}" fill="#FFE19A" stroke="#59626B" stroke-width="${Math.max(.4,h*.05)}"/>`;
-  g+=`<path d="${body}" fill="none" stroke="#59626B" stroke-width="${Math.max(.6,h*.06)}"/><circle cx="${L/2-h*.15}" cy="${h*.25}" r="${Math.max(.6,h*.09)}" fill="#FFF4C2"/>`;
-  return st?g:`<g transform="skewX(-9)">${g}</g>`;
 }
 function wrapMarker(g,L,h){
   const blur=1.25*LOOK.shadow,pad=2.5+3*blur,hw=L*.62+pad,hh=h/2+pad;
@@ -1158,9 +514,6 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
   return null;
 }
 // beside the track on the right-hand side of travel with a small gap, always upright, nose pointing the way it is going
-// Branch letters, shown from zoom LETTER_Z (13.25):
-//   westbound Green Line, Government Center to Kenmore (E: to Copley): B/C/D/E on the roof
-//   southbound Red Line, Downtown Crossing to Savin Hill: A (Ashmont) or B (Braintree), upright, left of the car
 const LETTER_Z=13.25;
 function inSpan(p,fam,from,to){ // is the car between these two stations on the track it is following
   const P=p.pat,k=from+'|'+to,spans=P.spans||(P.spans={});
@@ -1171,38 +524,8 @@ function inSpan(p,fam,from,to){ // is the car between these two stations on the 
   }
   return p.s>=spans[k][0]&&p.s<=spans[k][1];
 }
-// The feed gives both Red Line branches one route id. The next stop settles it once that is on a branch; before then
-// the trip's headsign does, and for added trips (no trip record) the stops it has predictions for. Each trip is
-// looked up once, and only when its letter is about to be drawn, to spare phone data.
-const BRANCH_STOPS={A:['Savin Hill','Fields Corner','Shawmut','Ashmont'],B:['North Quincy','Wollaston','Quincy Center','Quincy Adams','Braintree']};
-const branchOfStop=id=>{const n=stopInfo[id]?.name;return Object.keys(BRANCH_STOPS).find(k=>BRANCH_STOPS[k].includes(n))||''};
-const branches=new Map(); // trip id -> {b:'A'|'B'|'',at:time asked}
-function letterBranch(v){
-  const near=branchOfStop(v.stop);if(near)return near;
-  if(!v.trip)return '';
-  let e=branches.get(v.trip);
-  if(!e||(!e.b&&Date.now()-e.at>60000)){e={b:'',at:Date.now()};branches.set(v.trip,e);lookUpBranch(v.trip,e)}
-  return e.b;
-}
-async function lookUpBranch(trip,e){
-  const id=encodeURIComponent(trip);
-  try{
-    const t=(await S.get('/trips?filter[id]='+id+'&fields[trip]=headsign')).data[0],h=t?.attributes.headsign;
-    e.b=h==='Ashmont'?'A':h==='Braintree'?'B':'';
-    if(!e.b){
-      const r=await S.get('/predictions?filter[trip]='+id+'&fields[prediction]=direction_id');
-      e.b=r.data.map(d=>branchOfStop(d.relationships.stop?.data?.id)).find(Boolean)||'';
-    }
-  }catch(err){} // asked again in a minute
-}
-function carLetter(v,p,z){
-  if(S.letter)return z<LETTER_Z?null:S.letter(v,p);
-  if(!p.pat||v.dir!==0||z<LETTER_Z)return null;
-  const g=/^Green-([BCDE])$/.exec(v.route);
-  if(g)return inSpan(p,'Green','Government Center',g[1]==='E'?'Copley':'Kenmore')?{t:g[1]}:null;
-  if(v.route!=='Red'||!inSpan(p,'Red','Downtown Crossing','Savin Hill'))return null;
-  const t=letterBranch(v);return t?{t,left:true}:null;
-}
+// A city's letter or number on a car, from the zoom LETTER_Z
+function carLetter(v,p,z){return S.letter&&z>=LETTER_Z?S.letter(v,p):null}
 // Riders at a station stop: silhouettes in the light of the open doors that turn into short dashes on the platform, drawn only with the largest car art
 // (zoom STEP_Z[CROWD_STEP-1], 16). A rush off, a pause, a rush on, then the odd straggler while the doors stay open.
 // The clock starts when the doors open, so zooming in on a train that has been waiting shows only stragglers.
@@ -1274,7 +597,7 @@ function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter,crowd){
   if(crowd&&stopped&&l>=CROWD_STEP){
     const bus=fam.id==='Silver',k=(bus?Math.round(STEP_LEN[l]*.9):STEP_LEN[l])/192;
     ctx.save();ctx.translate(px,py);ctx.rotate(rot);if(left)ctx.scale(-1,1);ctx.scale(k,k);ctx.translate(-100,-31);
-    drawCrowd(crowd,performance.now(),bus?[58,158]:isLink(fam)?[42,70,128,156]:[69,131]);ctx.restore();
+    drawCrowd(crowd,performance.now(),bus?[58,158]:S.doors||[69,131]);ctx.restore();
   }
   if(letter){ // sized from the car's length
     const L=STEP_LEN[l],full=l>=6,size=Math.max(8,Math.round(L/3),l===5?9:0);let x,y; // never under 8 px, so small cars stay legible
@@ -1307,18 +630,6 @@ function segRect(ax,ay,bx,by,x0,y0,x1,y1){ // does segment touch rectangle
     if(p===0){if(q<0)return false}else{const r=q/p;if(p<0){if(r>t1)return false;if(r>t0)t0=r}else{if(r<t0)return false;if(r<t1)t1=r}}
   }
   return true;
-}
-// Where the two Link lines share track, each is drawn half a line width to its own side: 1 Line west, 2 Line east.
-function markShared(){
-  for(const p of patterns){
-    const others=patterns.filter(o=>o.fam!==p.fam),side=p.fam.id==='L1'?-1:1;
-    const near=p.pts.map(([x,y])=>others.some(o=>nearest(o,x,y).d<40));
-    p.runs=[];
-    for(let a=0,i=1;i<p.pts.length;i++){
-      const sh=near[i-1]&&near[i];
-      if(i===p.pts.length-1||(near[i]&&near[i+1])!==sh){p.runs.push({a,b:i,off:sh?side*(p.pts[i][1]>p.pts[a][1]?1:-1)*.65:0});a=i}
-    }
-  }
 }
 const sharedAt=(p,s)=>p.runs?.some(r=>r.off&&s>=p.cum[r.a]&&s<=p.cum[r.b]);
 
@@ -1551,7 +862,7 @@ async function refreshTrip(f){
   }catch(e){f.failed=true}
   const first=f.loading;f.loading=false;if(f===focus){renderTrip();if(first)showCar(f)} // the panel grows once the stops are in
 }
-const SL={741:'SL1',742:'SL2',743:'SL3',751:'SL4',749:'SL5',746:'Waterfront'};
+let SL={}; // route id -> short name, for cities whose feed uses numbers (set from the city's shortNames)
 const lineName=r=>S.lineName(r);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function renderTrip(){
@@ -2080,19 +1391,19 @@ $('tripClose').onclick=()=>board?closeBoard():closeTrip();
 $('layer').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&map)toggleLayer(b.dataset.l)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollBuses()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')board?closeBoard():closeTrip()});
-// Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Fetch a fresh copy,
-// and if its build is newer, reload from a new address (?v=N) that the cache has never seen.
+// Self-update: iOS (especially from the Home Screen) can keep showing a cached copy of this page. Ask for the latest
+// build number (version.json, which must match BUILD), and if it is newer, reload from a new address (?v=N) that the cache has never seen.
 let checked=0;
 async function checkBuild(tapped){
   checked=Date.now();
   try{
-    const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
-    const n=+((await r.text()).match(/const BUILD=(\d+)/)||[])[1],u=new URL(location.href);
+    const r=await fetch('version.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const n=+(await r.json()).build,u=new URL(location.href);
     if(n>BUILD&&(tapped||+u.searchParams.get('v')!==n)){ // by itself only once per build, so never a loop
       u.searchParams.set('v',n);if(tapped)u.searchParams.set('t',Date.now());location.replace(u)}
   }catch(e){} // offline: try again later
 }
-// On load, then once an hour while on screen (each check downloads the page). Looking once a minute at the time of the
+// On load, then once an hour while on screen (each check downloads only version.json). Looking once a minute at the time of the
 // last check means an hour spent in the background still counts.
 checkBuild();setInterval(()=>{if(!document.hidden&&Date.now()-checked>=3600000)checkBuild()},60000);
 $('build').addEventListener('click',async e=>{const b=e.currentTarget;b.classList.add('busy'); // dims long enough to see
@@ -2106,8 +1417,7 @@ $('about').addEventListener('click',e=>{if(e.target===e.currentTarget)setAbout(f
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setAbout(false)});
 
 // Service alerts for whatever is switched on. Each stays up until Dismiss is pressed, then never returns on this device.
-const SEEN=START.seenStore;
-let seenAlerts=[];try{seenAlerts=JSON.parse(store.get(SEEN)||'[]')}catch(e){}
+let seenAlerts=[]; // read once the city has loaded
 let alertIds=[],alertSeq=0,reviewing=false; // reviewing: opened from About, so seen ones show too
 const ALERT_WAIT=20000; // let people see the map before any alert comes up; the About link isn't held back
 let alertTimer=null,alertsDue=false;
@@ -2135,7 +1445,7 @@ function showAlerts(list){
   $('alertList').innerHTML=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
 }
 $('alertOk').addEventListener('click',()=>{
-  seenAlerts=[...seenAlerts,...alertIds].slice(-600);store.set(SEEN,JSON.stringify(seenAlerts));
+  seenAlerts=[...seenAlerts,...alertIds].slice(-600);if(S)store.set(S.seenStore,JSON.stringify(seenAlerts));
   alertSeq++;alertIds=[];reviewing=false;$('alertOk').textContent='Dismiss';$('alerts').hidden=true;pollAlerts(); // anything that arrived meanwhile
 });
 $('alertsLink').addEventListener('click',()=>{
@@ -2146,15 +1456,15 @@ $('alertsLink').addEventListener('click',()=>{
 setInterval(pollAlerts,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts()});
 // Changing city reloads the page, so nothing from one city (vehicles, stops, alerts, open panels) carries into another
-addEventListener('hashchange',()=>{if(cityFor(location.hash)!==S)location.reload()});
+addEventListener('hashchange',()=>{if(cityFor(location.hash)!==START)location.reload()});
 const setCity=open=>{$('city').hidden=!open;$('cityNote').hidden=true};
-$('cities').innerHTML=CITIES.map(c=>'<button type="button" data-c="'+c.id+'" aria-pressed="'+(c===START)+'">'+c.city+'</button>').join('');
+$('cities').innerHTML=CITIES.map(c=>'<button type="button" data-c="'+c.id+'" aria-pressed="'+(c===START)+'">'+c.name+'</button>').join('');
 $('cityBtn').addEventListener('click',()=>setCity(true));
 $('cityClose').addEventListener('click',()=>setCity(false));
 $('city').addEventListener('click',e=>{
   if(e.target===e.currentTarget)return setCity(false); // tap outside the panel
   const b=e.target.closest('[data-c]');if(!b)return;
-  const c=SYSTEMS[b.dataset.c];if(c===S)return setCity(false);
+  const c=CITIES.find(c=>c.id===b.dataset.c);if(c===START)return setCity(false);
   if(!navigator.onLine){$('cityNote').textContent='No connection. Reconnect to change city.';$('cityNote').hidden=false;return} // a reload now could strand the app
   history.replaceState(null,'',location.pathname+location.search+(c.hash?'#'+c.hash:''));location.reload();
 });
@@ -2168,18 +1478,23 @@ function loadFailed(text){
   $('msg').replaceChildren(text+' Check your connection and ',b,'.');
 }
 async function retryLoad(){
-  $('msg').textContent=S.loading;
+  $('msg').textContent=S?S.loading:'Loading\u2026';
   await new Promise(r=>setTimeout(r,600)); // offline, the attempt fails at once: show that it was made
   if(!window.L)await new Promise(done=>{ // the map library never arrived: ask for it again
     const css=document.querySelector('link[href*="leaflet"]');if(css)css.replaceWith(css.cloneNode());
     const js=document.createElement('script');js.src=document.querySelector('script[src*="leaflet"]').src;
     js.onload=done;js.onerror=()=>{js.remove();done()};document.head.appendChild(js);
   });
-  activate(S.id);
+  activate();
 }
-async function activate(id){
+async function activate(){
   const g=++gen;clearTimeout(timer);
-  S=SYSTEMS[id];
+  document.title=$('cityBtn').textContent=$('aboutTitle').textContent=START.title;
+  setNote('Loading map\u2026');$('msg').style.display='block';
+  try{await loadCity()}catch(e){if(g!==gen)return;loadFailed('Could not load the '+START.name+' map.');$('dot').className='err';setNote('Offline');return}
+  if(g!==gen)return;
+  S=SYSTEMS[START.id];SL=S.shortNames||{};
+  try{seenAlerts=JSON.parse(store.get(S.seenStore)||'[]')}catch(e){}
   LAT0=S.lat0;LON0=S.lon0;KX=Math.cos(LAT0*Math.PI/180)*111320;
   FAM=S.fam;famOf={};
   FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
@@ -2187,7 +1502,6 @@ async function activate(id){
   key=S.builtInKey||store.get(S.keyStore)||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
   if(map){map.remove();map=null}
-  document.title=S.title;$('cityBtn').textContent=$('aboutTitle').textContent=S.title;
   $('dataCredit').innerHTML=S.dataCredit;$('notAff').textContent=S.notAffiliated;
   $('layer').querySelector('[data-l=subway]').textContent=S.subwayLabel;$('layer').querySelector('[data-l=rail]').hidden=!S.rail;
   $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
@@ -2201,8 +1515,7 @@ async function activate(id){
 
 function frame(t){draw(t);requestAnimationFrame(frame)}
 resize();requestAnimationFrame(frame);setInterval(tickStatus,1000);
-activate(START.id);
-}
+activate();
 </script>
 </body>
 </html>
