@@ -9,13 +9,14 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 103** (published 2026-12-26). Since Build 96:
+- **Live: Build 104** (published 2026-12-26). Since Build 96:
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
   - 101: "Loading ferries…" beside the toggles; Seattle asks for boat positions before the ferry tracks
   - 102: every loading message waits 2 s and stays at least 1 s (see Working agreement)
   - 103: default brightness raised to Marco's screenshot setting (`LOOK.map` .75)
+  - 104: darker station names (`#4A4A4A`, bus stops `#7A7A7A`)
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
