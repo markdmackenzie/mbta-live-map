@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Oswald:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* app, not a document: no text selection or long-press menu */
@@ -149,6 +149,37 @@ a{color:#3a8bfd}
 </style>
 </head>
 <body>
+<!-- splash, styled like Sky Clock's: up 3 s (a tap ends it sooner), the card fades, then the whole screen -->
+<style>
+#intro{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Oswald,sans-serif;color:#f2f2f2;background:#f4f4f2;transition:opacity .7s ease}
+#intro.gone{opacity:0;pointer-events:none}
+#intro.leaving #inCard{opacity:0}
+#inCard{box-sizing:border-box;width:min(100%,340px);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:18px;background:#262a31;border:2px solid #000;border-radius:16px;box-shadow:0 14px 44px rgba(0,0,0,.55);transition:opacity .5s ease}
+#inTop{display:flex;align-items:flex-start;gap:12px}
+#inIcon{width:96px;height:96px;flex:none;border-radius:22px;overflow:hidden;background:#fff}
+#inIcon img{display:block;width:100%;height:100%}
+#inName{font-size:28px;font-weight:500;line-height:1.1;letter-spacing:.03em;text-wrap:balance;min-height:2.2em}
+#inCopy{margin-top:6px;font-size:9.5px;font-weight:300;color:rgba(255,255,255,.55);letter-spacing:.03em}
+#inBlurb{font-size:19px;font-weight:300;line-height:1.4;text-wrap:balance}
+</style>
+<div id="intro">
+  <div id="inCard">
+    <div id="inTop"><div id="inIcon"><img alt="" src="favicon.svg?v=3"></div><div><div id="inName"></div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
+    <div id="inBlurb">Live transit, moving on the map as it moves in the city.</div>
+  </div>
+</div>
+<script>
+// resolves when the screen starts to clear, so the run-in animation isn't spent behind the card
+const splashLeft=new Promise(done=>{
+  const el=document.getElementById('intro');
+  let skip=false;try{skip=sessionStorage.getItem('noSplash')==='1';sessionStorage.removeItem('noSplash')}catch(e){} // a change of city reloads: no splash then
+  if(skip){el.remove();done();return}
+  let left=false;
+  const leave=()=>{if(left)return;left=true;el.classList.add('leaving');
+    setTimeout(()=>{el.classList.add('gone');done();setTimeout(()=>el.remove(),700)},500)};
+  setTimeout(leave,3000);el.addEventListener('click',leave);
+});
+</script>
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
@@ -170,7 +201,7 @@ a{color:#3a8bfd}
       <p>Map tiles: &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></p>
       <p>Map data: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
       <p>Map library: <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></p>
-      <p>Typeface: Inter Tight, via Google Fonts</p>
+      <p>Typefaces: Inter Tight and Oswald, via Google Fonts</p>
       <p id="notAff"></p>
     </div>
   </div>
@@ -345,7 +376,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=117,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=118,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -397,7 +428,7 @@ async function poll(){
   if(document.hidden){timer=setTimeout(poll,2000);return}
   try{
     const list=await S.fetchLive();if(g!==gen)return;
-    const first=!lastPoll;lastPoll=performance.now();S.ingest(list,lastPoll);if(first)runIn(lastPoll);errCount=0;$('dot').className='ok';
+    const first=!lastPoll;lastPoll=performance.now();S.ingest(list,lastPoll);if(first)splashLeft.then(()=>runIn(performance.now()));errCount=0;$('dot').className='ok';
     const finish=()=>{
       const any=[...vehicles.values()].some(v=>!v.gone);
       $('msg').style.display=any?'none':'block';
@@ -1753,7 +1784,8 @@ $('alertsLink').addEventListener('click',()=>{
 setInterval(pollAlerts,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts()});
 // Changing city reloads the page, so nothing from one city (vehicles, stops, alerts, open panels) carries into another
-addEventListener('hashchange',()=>{if(cityFor(location.hash)!==START){leaveCity();location.reload()}});
+const noSplash=()=>{try{sessionStorage.setItem('noSplash','1')}catch(e){}};
+addEventListener('hashchange',()=>{if(cityFor(location.hash)!==START){leaveCity();noSplash();location.reload()}});
 const setCity=open=>{$('city').hidden=!open;$('cityNote').hidden=true};
 $('cities').innerHTML=CITIES.map(c=>'<button type="button" data-c="'+c.id+'" aria-pressed="'+(c===START)+'">'+c.name+'</button>').join('');
 $('cityBtn').addEventListener('click',()=>setCity(true));
@@ -1763,7 +1795,7 @@ $('city').addEventListener('click',e=>{
   const b=e.target.closest('[data-c]');if(!b)return;
   const c=CITIES.find(c=>c.id===b.dataset.c);if(c===START)return setCity(false);
   if(!navigator.onLine){$('cityNote').textContent='No connection. Reconnect to change city.';$('cityNote').hidden=false;return} // a reload now could strand the app
-  leaveCity();history.replaceState(null,'',location.pathname+location.search+(c.hash?'#'+c.hash:''));location.reload();
+  leaveCity();history.replaceState(null,'',location.pathname+location.search+(c.hash?'#'+c.hash:''));noSplash();location.reload();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setCity(false)});
 
@@ -1788,6 +1820,7 @@ async function retryLoad(){
 async function activate(){
   const g=++gen;clearTimeout(timer);
   document.title=$('cityBtn').textContent=$('aboutTitle').textContent=START.title;
+  const inName=$('inName');if(inName)inName.textContent=START.title;
   setNote('\u00a0');starting={text:S?S.loading:'Loading\u2026',busy:true};startNote();
   try{await loadCity()}catch(e){if(g!==gen)return;loadFailed('Could not load the '+START.name+' map.');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
