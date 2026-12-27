@@ -6,6 +6,7 @@ registerCity((()=>{
 // same request paths and returns the same shapes, built from OneBusAway responses.
 const OBA='https://api.pugetsound.onebusaway.org/api/where/';
 const OBA_KEY='TEST'; // shared public test key, heavily throttled; replace with a personal key
+const WSF_CODE=''; // Marco: your WSDOT access code goes between the quotes. Blank: boats come from OneBusAway.
 const RAIL_IDS=['40_100479','40_2LINE'];
 // Bus agencies and where each runs [south, west, north, east], from the feed's agencies-with-coverage. A company's buses
 // are only downloaded while the map view reaches its area, to save phone data. Kitsap's east edge is pulled back from
@@ -116,7 +117,7 @@ const behind={}; // boat id -> seconds behind its timetable, from the latest rep
 const ferry={}; // route id -> {from, to, dir, names}
 const docks={}; // stop id -> [x, y]
 const drawn=new Set(); // ferry route ids already on the map
-let ferryLoad=null,ferrySituations=[],lastBoats=[];
+let ferryLoad=null,ferrySituations=[],lastBoats=[],boatsAt=0;
 async function loadFerries(){
   const fam=FAM.find(f=>f.id==='Ferry');
   const list=(await cached('routes-for-agency/'+FERRY+'.json',36e5)).list;
@@ -154,9 +155,50 @@ async function loadFerries(){
     patterns=[...added,...patterns];stations=[...stations,...sts];finishStatic(); // added first, so it draws underneath
   }
 }
+// WSF's own vessel positions. It answers as JSONP (a script that calls us back), so no relay is needed.
+function wsfLocations(){
+  return new Promise((done,fail)=>{
+    const name='wsf'+Date.now()+Math.floor(Math.random()*1e4),js=document.createElement('script');
+    const end=()=>{clearTimeout(t);js.remove();window[name]=()=>{delete window[name]}}; // a late reply is ignored
+    const t=setTimeout(()=>{end();fail(new Error('WSF timed out'))},10000);
+    window[name]=d=>{end();done(d)};
+    js.onerror=()=>{end();fail(new Error('WSF unreachable'))};
+    js.src='https://www.wsdot.wa.gov/Ferries/API/Vessels/rest/vessellocations?apiaccesscode='+encodeURIComponent(WSF_CODE)+'&callback='+name;
+    document.head.appendChild(js);
+  });
+}
+const plain=n=>String(n||'').toLowerCase().replace(/[^a-z]/g,'');
+const sameDock=(a,b)=>{a=plain(a);b=plain(b);return !!a&&!!b&&(a.startsWith(b)||b.startsWith(a))};
+// the feed's route for the crossing a boat is on: both docks if it names both, else one it is leaving or touching
+function crossing(from,to){
+  const ids=Object.keys(ferry);
+  return ids.find(id=>sameDock(ferry[id].from,from)&&sameDock(ferry[id].to,to))
+    ||ids.find(id=>sameDock(ferry[id].from,from))||ids.find(id=>sameDock(ferry[id].to,from))||ids[0];
+}
+const wsfTime=t=>+(/\d+/.exec(t||'')?.[0]||0); // "/Date(1798407000000-0800)/"
+function wsfBoats(list){
+  const out=[];
+  for(const b of list){
+    // in service and heard from in the last 3 minutes: never an old position
+    if(!b.InService||b.Latitude==null||Date.now()-wsfTime(b.TimeStamp)>180000)continue;
+    const route=crossing(b.DepartingTerminalName,b.ArrivingTerminalName),id=FERRY+'_'+b.VesselID;
+    const left=wsfTime(b.LeftDock),due=wsfTime(b.ScheduledDeparture);
+    behind[id]=left&&due?(left-due)/1000:null;
+    const next=patterns.find(p=>p.route===route)?.stopIds.find(s=>sameDock(stopInfo[s]?.name,b.AtDock?b.DepartingTerminalName:b.ArrivingTerminalName));
+    out.push({id,attributes:{latitude:b.Latitude,longitude:b.Longitude,bearing:b.Heading,
+        direction_id:ferry[route]?.dir||0,current_status:b.AtDock?'STOPPED_AT':'IN_TRANSIT_TO'},
+      relationships:{route:{data:{id:route}},stop:{data:{id:next}}}});
+  }
+  return out;
+}
 // A boat's reported position is used as it is: the feed's estimate along the route can be kilometres out on open water.
 // Only boats on a predicted trip are shown.
 async function ferryVehicles(){
+  if(WSF_CODE){
+    // OneBusAway is still asked now and then for its ferry service alerts, without holding up the boats
+    cached('vehicles-for-agency/'+FERRY+'.json',60000).then(d=>{ferrySituations=d.references.situations||[]}).catch(()=>{});
+    return wsfBoats(await wsfLocations());
+  }
   const d=await cached('vehicles-for-agency/'+FERRY+'.json',5000),trips=byId(d.references.trips),out=[];
   ferrySituations=d.references.situations||[];
   for(const x of d.list){
@@ -350,7 +392,8 @@ const SEA={
   async fetchLive(){
     const trains=(await this.get('/vehicles?filter[route]='+this.all())).data;
     if(!shown.has('Ferry')||!Object.keys(ferry).length)return trains;
-    try{lastBoats=await ferryVehicles()}catch(e){} // a missed reply leaves the boats as they were, and the trains unaffected
+    // a missed reply leaves the boats as they were for up to 2 minutes, and the trains unaffected
+    try{lastBoats=await ferryVehicles();boatsAt=Date.now()}catch(e){if(Date.now()-boatsAt>120000)lastBoats=[]}
     return [...trains,...lastBoats];
   },
   snap(route,dir,x,y,prevPat){
