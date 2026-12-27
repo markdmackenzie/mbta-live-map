@@ -21,7 +21,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
-- **Nothing unpublished** at this handoff: code on `preview` and `main` matches.
+- **Unpublished: Build 108** on `preview` (riders at the ends of lines), waiting for Marco's review.
 - **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
 - **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
 
@@ -102,7 +102,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 ### Riders at stops (Build 83)
 
-Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: head-and-body silhouettes stand in the doorway light (Build 85, Marco wants them high in the door) and become dashes that leave and enter of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests.
+Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: head-and-body silhouettes stand in the doorway light (Build 85, Marco wants them high in the door) and become dashes that leave and enter of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests. Build 108: at the first stop of a line riders only board, at the last they only get off (`lineEnd()`, from each pattern's `stopIds`).
 
 ### Trip view (tap a car)
 

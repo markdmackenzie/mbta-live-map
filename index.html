@@ -344,7 +344,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=107,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=108,BUILT='December 26, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -742,16 +742,40 @@ function crowdKind(v){
   const downtown=stations.some(s=>(s.name==='South Station'||s.name==='North Station')&&Math.hypot(s.x-v.fix.x,s.y-v.fix.y)<400);
   return CROWDS[v.dir===1?(downtown?'arriving':'inbound'):(downtown?'leaving':'outbound')]; // direction 1 is inbound
 }
-function startCrowd(v,now){
-  const C=crowdKind(v),people=[];let t=.8; // a beat after the doors open
+// 'first' or 'last' when a train is standing at an end of its line, going this direction. A stop that any of the
+// route's patterns runs through (a branch or short turn) doesn't count as an end. Looked up once per position report.
+function lineEnd(v){
+  const key=v.route+'|'+v.dir+'|'+v.fix.t;
+  if(v.endKey===key)return v.end;
+  let first=false,last=false,through=false;
+  for(const p of patterns){
+    if(p.route!==v.route||p.dir!==v.dir||!p.stopIds)continue;
+    let at=-1,best=300;
+    p.stopIds.forEach((id,i)=>{
+      const pid=stopInfo[id]?.pid||id,s=stations.find(o=>o.ids.includes(pid));
+      const d=s?Math.hypot(s.x-v.fix.x,s.y-v.fix.y):Infinity;
+      if(d<best){best=d;at=i}
+    });
+    if(at===0)first=true;else if(at===p.stopIds.length-1)last=true;else if(at>0)through=true;
+  }
+  v.endKey=key;
+  return v.end=through||first===last?null:first?'first':'last';
+}
+// nobody boards at the last stop, and nobody gets off at the first
+function crowdAt(v,end){
+  const C=crowdKind(v);
+  return end==='last'?{...C,on:0,late:'off'}:end==='first'?{...C,off:0,late:'on'}:C;
+}
+function startCrowd(v,now,end){
+  const C=crowdAt(v,end),people=[];let t=.8; // a beat after the doors open
   if(C.off){const d=1.2+C.off*.09;for(let i=0;i<C.off;i++)people.push(rider(t+d*Math.pow(i/C.off,1.7)+rnd(0,.2),'off',rnd(1.4,2)));t+=d+1.3}
   if(C.on){const d=1.2+C.on*.09;for(let i=0;i<C.on;i++)people.push(rider(t+d*Math.pow(i/C.on,1.5)+rnd(0,.2),'on',rnd(1.4,2)));t+=d+1}
-  return {C,people,since:now,seen:now,next:t+rnd(...C.every)};
+  return {C,end,people,since:now,seen:now,next:t+rnd(...C.every)};
 }
 // kept up to date for every stopped train, on screen or not; a gap of a few seconds means a new stop
 function trackStop(v,now){
-  let c=v.crowd;
-  if(!c||now-c.seen>6000)c=v.crowd=startCrowd(v,now);
+  let c=v.crowd;const end=lineEnd(v); // a train that turns round with its doors open starts again, boarding
+  if(!c||now-c.seen>6000||c.end!==end)c=v.crowd=startCrowd(v,now,end);
   c.seen=now;
 }
 function drawCrowd(c,now,doors){ // in the car art's own coordinates
