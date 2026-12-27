@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MBTA Service Map</title>
+<title>Boston Transit Tracker</title>
+<meta name="apple-mobile-web-app-title" content="BOS Transit">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
@@ -157,15 +158,22 @@ a{color:#3a8bfd}
 #inCard{box-sizing:border-box;width:min(100%,340px);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:18px;background:#262a31;border:2px solid #000;border-radius:16px;box-shadow:0 14px 44px rgba(0,0,0,.55);transition:opacity .5s ease}
 #inTop{display:flex;align-items:flex-start;gap:12px}
 #inIcon{width:96px;height:96px;flex:none;border-radius:22px;overflow:hidden;background:#fff}
-#inIcon img{display:block;width:100%;height:100%}
+#inIcon svg{display:block;width:100%;height:100%}
+.inCar{animation:inCar .75s cubic-bezier(.16,.84,.3,1) .4s both}
+@keyframes inCar{from{transform:translateX(-64px)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.inCar{animation:none}}
 #inName{font-size:28px;font-weight:500;line-height:1.1;letter-spacing:.03em;text-wrap:balance;min-height:2.2em}
 #inCopy{margin-top:6px;font-size:9.5px;font-weight:300;color:rgba(255,255,255,.55);letter-spacing:.03em}
 #inBlurb{font-size:19px;font-weight:300;line-height:1.4;text-wrap:balance}
 </style>
 <div id="intro">
   <div id="inCard">
-    <div id="inTop"><div id="inIcon"><img alt="" src="favicon.svg?v=3"></div><div><div id="inName"></div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
-    <div id="inBlurb">Live transit, moving on the map as it moves in the city.</div>
+    <div id="inTop"><div id="inIcon"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><g class="inCar"><g transform="translate(-6 0)"><path d="M43 44a5 5 0 0 0 10 0z" fill="#1d1f22"/>
+<path d="M-16 18H50L58 26V42Q58 44 56 44H-16Z" fill="#DA291C"/>
+<path d="M-16 21H50L53 24V32H-16Z" fill="#C8CBCF"/>
+<rect x="-13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="0" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="26" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="39" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/>
+<path d="M54.5 25.5L57 28V31.5H54.5Z" fill="#23272B"/><rect x="53.5" y="36" width="3.5" height="3" rx="1" fill="#FFF4C2"/></g></g></svg></div><div><div id="inName">Boston Transit Tracker</div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
+    <div id="inBlurb">Live MBTA locations updated every 10 seconds.</div>
   </div>
 </div>
 <script>
@@ -183,7 +191,7 @@ const splashLeft=new Promise(done=>{
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><div class="trow"><h1 id="h1"><button type="button" id="cityBtn" aria-haspopup="dialog">MBTA Service Map</button></h1><button type="button" id="aboutBtn">About</button></div>
+  <div class="box title"><div class="trow"><h1 id="h1"><button type="button" id="cityBtn" aria-haspopup="dialog">Boston Transit Tracker</button></h1><button type="button" id="aboutBtn">About</button></div>
     <div class="seg" id="layer" role="group" aria-label="What to show">
       <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button><button type="button" data-l="ferry" hidden>Ferry</button><span id="busLoad" role="status" hidden><i></i><span></span></span>
     </div>
@@ -191,7 +199,7 @@ const splashLeft=new Promise(done=>{
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
 <div class="veil" id="about" hidden><div class="box card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
-  <div class="ch"><h2 id="aboutTitle">MBTA Service Map</h2><button type="button" id="aboutClose" aria-label="Close">&times;</button></div>
+  <div class="ch"><h2 id="aboutTitle">Boston Transit Tracker</h2><button type="button" id="aboutClose" aria-label="Close">&times;</button></div>
   <div class="body">
     <p>&copy; Mark MacKenzie, 2026&ndash;2027, with help from Claude</p>
     <p><button type="button" id="alertsLink">Service alerts</button></p>
@@ -351,7 +359,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 // Each city is its own file in cities/, fetched only when that city is chosen. The file calls registerCity with its
 // adapter. To add a city: add its file and one line here. The address picks the city; no hash is Boston.
 const CITIES=[
-  {id:'mbta',name:'Boston',hash:'',file:'boston',title:'MBTA Service Map'},
+  {id:'mbta',name:'Boston',hash:'',file:'boston',title:'Boston Transit Tracker'},
   {id:'sea',name:'Seattle',hash:'seattle',file:'seattle',title:'Seattle Service Map'}
 ];
 const SYSTEMS={}; // adapters that have arrived
@@ -376,7 +384,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=118,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=119,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -399,6 +407,23 @@ function startNote(){
   if(!s.busy&&!msg){starting=null;s.done();return}
   $('msg').style.display=msg?'block':'none';
   if(msg){$('msg').textContent=s.text;if(!errCount)setNote('Loading map\u2026')}
+}
+
+// The map builds in stages once the splash clears, all of it in place within 3 s: the city, then the lines traced end
+// to end, then stations and names, then the cars, some of them still finishing their run (runIn, which may go on longer).
+const built={t0:0,lines:0,cars:0,done:matchMedia('(prefers-reduced-motion: reduce)').matches};
+splashLeft.then(()=>built.t0=performance.now());
+const ALL={line:1,dot:1,car:1};
+function building(now){
+  if(built.done)return ALL;
+  const part=(from,ms)=>from?Math.max(0,Math.min(1,(now-from)/ms)):0;
+  if(!built.lines&&built.t0&&now-built.t0>=700&&patterns.length)built.lines=now;
+  if(!built.cars&&built.lines&&now-built.lines>=1500&&vehicles.size){built.cars=now;runIn(now)}
+  const city=part(built.t0,900),l=part(built.lines,1200);
+  const b={line:l*l*(3-2*l),dot:part(built.lines&&built.lines+900,500),car:part(built.cars,500)};
+  $('map').style.opacity=city<1?city:'';
+  if(city===1&&b.car===1)built.done=true;
+  return b;
 }
 
 // polling
@@ -428,7 +453,7 @@ async function poll(){
   if(document.hidden){timer=setTimeout(poll,2000);return}
   try{
     const list=await S.fetchLive();if(g!==gen)return;
-    const first=!lastPoll;lastPoll=performance.now();S.ingest(list,lastPoll);if(first)splashLeft.then(()=>runIn(performance.now()));errCount=0;$('dot').className='ok';
+    lastPoll=performance.now();S.ingest(list,lastPoll);errCount=0;$('dot').className='ok';
     const finish=()=>{
       const any=[...vehicles.values()].some(v=>!v.gone);
       $('msg').style.display=any?'none':'block';
@@ -941,18 +966,20 @@ const lineWidth=z=>Math.max(2.5,Math.min(8,(z-10)*1.5));
 function draw(now){
   ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
   if(!map||!frameBox)return;
-  const z=camera(),lw=lineWidth(z)*LOOK.lw,G={lw},bundled=!!S.offsets;
+  const z=camera(),lw=lineWidth(z)*LOOK.lw,G={lw},bundled=!!S.offsets,B=building(now);
   // lines
   ctx.lineCap='round';ctx.lineJoin='round';
   if(focus)ctx.globalAlpha=.18; // trip view: everything else steps back
   for(const p of patterns){
-    if(!shown.has(p.fam.id))continue;
+    if(!shown.has(p.fam.id)||!B.line)continue;
+    let end=p.w.length-1; // how far along this line has been traced
+    if(B.line<1){const d=p.len*B.line;end=0;while(end<p.w.length-1&&p.cum[end+1]<=d)end++}
     ctx.strokeStyle=p.fam.lc;ctx.lineWidth=p.fam.id==='Silver'||p.fam.id==='Rail'?lw*.7:p.fam.id==='Ferry'?lw*.55:p.route==='Mattapan'?lw*.75:lw;
     ctx.setLineDash(p.fam.id==='Ferry'?[lw*1.2,lw*1.2]:[]); // boat routes are dashed: there's no track
     ctx.beginPath();
-    if(bundled)for(let i=1;i<p.stops.length;i++)offsetPath(p,p.stopV[i-1],p.stopV[i],p.off[i]*lw);
-    else if(p.runs)for(const r of p.runs)offsetPath(p,r.a,r.b,r.off*lw);
-    else p.w.forEach((w,i)=>i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w)));
+    if(bundled)for(let i=1;i<p.stops.length;i++){if(p.stopV[i-1]<end)offsetPath(p,p.stopV[i-1],Math.min(end,p.stopV[i]),p.off[i]*lw)}
+    else if(p.runs)for(const r of p.runs){if(r.a<end)offsetPath(p,r.a,Math.min(end,r.b),r.off*lw)}
+    else for(let i=0;i<=end;i++){const w=p.w[i];i?ctx.lineTo(tx(w),ty(w)):ctx.moveTo(tx(w),ty(w))}
     ctx.stroke();ctx.setLineDash([]);
   }
   ctx.globalAlpha=1;
@@ -983,7 +1010,7 @@ function draw(now){
       const n=nearest(focus.pat,s.x,s.y);if(n.d<100){const q=at(focus.pat,n.s);X=tx([q.wx,q.wy]);Y=ty([q.wx,q.wy])}
     }
     s.sx=X;s.sy=Y;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
-    ctx.globalAlpha=onTrip(s)?1:.2;
+    ctx.globalAlpha=(onTrip(s)?1:.2)*B.dot;
     // zoomed out: a plain white dot that fits inside the line; zoomed in: the outlined station marker
     if(z<DETAIL_Z){
       const r=Math.max(s.xfer?1.7:1.4,bundled&&s.n>1?(s.n-1)*lw/2+lw*.3:lw*(s.xfer?.38:.3));s.r=s.both?Math.max(r,lw*.8):r;
@@ -994,14 +1021,13 @@ function draw(now){
     }
   }
   ctx.globalAlpha=1;
-  drawLabels(z,G,bundled); // names first, so trains run over them
-  drawBusNames(z);
+  if(B.dot){ctx.globalAlpha=B.dot;drawLabels(z,G,bundled);drawBusNames(z);ctx.globalAlpha=1} // names first, so trains run over them
   // cars, on the right-hand side of travel
   const rank=v=>focus&&v.id===focus.vid?2:lookOf(v.route)===BUS?0:1,cars=[...vehicles.values()].sort((a,b)=>rank(a)-rank(b)); // chosen car on top
   for(const v of cars){
     v.hit=null;
-    const fam=lookOf(v.route);if(!fam||!shown.has(fam.id))continue;
-    let alpha=Math.min(1,(now-v.born)/600);
+    const fam=lookOf(v.route);if(!fam||!shown.has(fam.id)||!B.car)continue;
+    let alpha=Math.min(1,(now-v.born)/600)*B.car;
     if(v.gone){alpha*=1-(now-v.gone)/1500;if(alpha<=0){vehicles.delete(v.id);continue}}
     const an=v.anim,warping=an.warp&&now-an.t0<2*FADE_MS;
     if(warping){const k=(now-an.t0)/FADE_MS;alpha*=k<1?1-k:k-1} // out at the old spot, then in at the new one
@@ -1821,6 +1847,7 @@ async function activate(){
   const g=++gen;clearTimeout(timer);
   document.title=$('cityBtn').textContent=$('aboutTitle').textContent=START.title;
   const inName=$('inName');if(inName)inName.textContent=START.title;
+  if(inName&&START.id!=='mbta')$('inBlurb').textContent='Live Seattle transit locations.';
   setNote('\u00a0');starting={text:S?S.loading:'Loading\u2026',busy:true};startNote();
   try{await loadCity()}catch(e){if(g!==gen)return;loadFailed('Could not load the '+START.name+' map.');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;

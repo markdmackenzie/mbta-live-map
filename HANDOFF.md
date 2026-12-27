@@ -215,6 +215,7 @@ Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Commu
 ## Open items
 
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
+- **To-do (Marco, 2026-12-27, not yet):** design a first run, following the same pattern as Sky Clock's (`#intro` in `skyclock-src.html`).
 - Later cities: see the San Francisco section (BART code is parked in `cities/sanfrancisco.js`).
 
-- **Unpublished: Builds 116–118** on `preview`: new app icon; splash screen in Sky Clock's card style (3 s or a tap, skipped on city change; `runIn` waits for it).
+- **Unpublished: Builds 116–119** on `preview`: new app icon; splash screen in Sky Clock's card style (3 s or a tap, skipped on city change), its train swooshing in; renamed Boston Transit Tracker (tile name "BOS Transit"; Seattle is an unadvertised extra at `#seattle`); after the splash `building()` stages city, lines, stations, cars within 3 s.
