@@ -14,6 +14,9 @@
 :root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* app, not a document: no text selection or long-press menu */
 html,body{height:100%}
+/* Only the map zooms. A pinch or double-tap on a panel or button would magnify the whole page, pushing the panels off
+   screen, and a pinch on the map then zooms the map, so there is no way back. */
+html,body{touch-action:pan-x pan-y}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 #map{position:fixed;inset:0;background:var(--bg)}
 #map .leaflet-tile-pane{filter:var(--filter,grayscale(1) contrast(1.15));opacity:var(--map)}
@@ -153,7 +156,7 @@ a{color:#3a8bfd}
     <div class="seg" id="layer" role="group" aria-label="What to show">
       <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button><button type="button" data-l="ferry" hidden>Ferry</button><span id="busLoad" role="status" hidden><i></i><span></span></span>
     </div>
-    <div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
+    <div id="status"><span id="dot"></span><span id="statusText">&nbsp;</span></div></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
 <div class="veil" id="about" hidden><div class="box card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
@@ -190,7 +193,7 @@ a{color:#3a8bfd}
   <ul id="findList"></ul>
 </section>
 <div class="box" id="toast" role="status" hidden></div>
-<div class="box" id="msg">Loading…</div>
+<div class="box" id="msg" style="display:none"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -331,7 +334,30 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=96,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=102,BUILT='December 26, 2026'; // shown in About; change both together
+
+// Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
+// redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
+// content is still awaited, show nothing yet. `o` holds the timing for one wait.
+function waitMsg(o,busy,redraw){
+  const now=performance.now();let w=o.wait;
+  if(busy){
+    if(!w){w=o.wait={due:now+2000};setTimeout(redraw,2010)}
+    if(now<w.due)return false;
+    w.since||=now;return true;
+  }
+  if(w?.since){const left=w.since+1000-now;if(left>0){w.ending||=setTimeout(redraw,left+10);return true}}
+  o.wait=null;return false;
+}
+// start-up: the box in the middle and the line under the toggles
+let starting=null; // {text, busy, done}
+function startNote(){
+  const s=starting;if(!s)return;
+  const msg=waitMsg(s,s.busy,startNote);
+  if(!s.busy&&!msg){starting=null;s.done();return}
+  $('msg').style.display=msg?'block':'none';
+  if(msg){$('msg').textContent=s.text;if(!errCount)setNote('Loading map\u2026')}
+}
 
 // polling
 async function poll(){
@@ -341,10 +367,14 @@ async function poll(){
   try{
     const list=await S.fetchLive();if(g!==gen)return;
     lastPoll=performance.now();S.ingest(list,lastPoll);errCount=0;$('dot').className='ok';
-    const any=[...vehicles.values()].some(v=>!v.gone);
-    $('msg').style.display=any?'none':'block';
-    if(!any)$('msg').textContent=S.noTrains;
-    renderChips();tickStatus();
+    const finish=()=>{
+      const any=[...vehicles.values()].some(v=>!v.gone);
+      $('msg').style.display=any?'none':'block';
+      if(!any)$('msg').textContent=S.noTrains;
+      tickStatus();
+    };
+    renderChips();if(ferryWait)loadNote();
+    if(starting){starting.busy=false;starting.done=finish;startNote()}else finish();
   }catch(e){
     if(g!==gen)return;
     errCount++;$('dot').className='err';
@@ -432,7 +462,8 @@ function initMap(){
     button(bar,'Reset to the starting view',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
       ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
-  map.on('click',tapMap);
+  map.on('click',tapMap);map.on('moveend',()=>wantBuses());
+  map.getContainer().addEventListener('pointerdown',haltSwoop,true);
   placeControls();fitHome(); // again, now that the stack is there to be kept clear of
   stackWatch??=new ResizeObserver(placeControls);stackWatch.observe(document.querySelector('header .title')); // the panel above can grow
   watchPlace();
@@ -473,8 +504,37 @@ function askCompass(){
 }
 function goToMe(){
   if(Math.hypot(...proj(me.lat,me.lon))>ME_FAR){toast('You\u2019re outside this map\u2019s area');return}
-  map.setView([me.lat,me.lon],Math.max(map.getZoom(),15),{animate:false});camera();
+  swoopTo(me.lat,me.lon,Math.max(map.getZoom(),15));
 }
+// Flies to a place, pulling out and back in only as far as the distance calls for (van Wijk and Nuij's zoom-and-pan path,
+// which Leaflet's flyTo also follows), but easing in as well as out, which flyTo doesn't.
+function swoopTo(lat,lon,z1){
+  map._stop();
+  const z0=map.getZoom(),size=map.getSize(),from=map.project(map.getCenter(),z0),to=map.project([lat,lon],z0),span=to.subtract(from);
+  const w0=Math.max(size.x,size.y),w1=w0/map.getZoomScale(z1,z0),u1=from.distanceTo(to),rho=1.42,r2=rho*rho; // widths and distance in pixels at z0
+  if(u1<1&&z0===z1)return;
+  let S,at; // the path's length, and [share of the way across, width in view] at a distance s along it
+  if(u1<1){S=Math.abs(Math.log(w1/w0))/rho;at=s=>[s/S,w0*Math.exp(Math.sign(w1-w0)*rho*s)]}
+  else{
+    const r=i=>-Math.asinh((w1*w1-w0*w0+(i?-1:1)*r2*r2*u1*u1)/(2*(i?w1:w0)*r2*u1)),r0=r(0);
+    S=(r(1)-r0)/rho;
+    at=s=>[w0*(Math.cosh(r0)*Math.tanh(r0+rho*s)-Math.sinh(r0))/r2/u1,w0*Math.cosh(r0)/Math.cosh(r0+rho*s)];
+  }
+  const t0=performance.now(),ms=Math.min(3200,700+350*S);let loaded=t0;
+  map._moveStart(true,false);
+  const step=now=>{
+    const t=Math.min(1,Math.max(0,(now-t0)/ms));
+    if(t===1){map._flyToFrame=null;map._move(L.latLng(lat,lon),z1);map._moveEnd(true);return}
+    const [k,w]=at(t*t*t*(t*(t*6-15)+10)*S); // starts and ends at rest
+    map._move(map.unproject(from.add(span.multiplyBy(k)),z0),map.getScaleZoom(w0/w,z0));
+    // phones otherwise wait for the map to stop before fetching tiles, leaving a long flight blank
+    if(now-loaded>200){loaded=now;map.eachLayer(l=>{if(l instanceof L.GridLayer)l._update()})}
+    map._flyToFrame=requestAnimationFrame(step); // the handle Leaflet cancels when anything else moves the map
+  };
+  map._flyToFrame=requestAnimationFrame(step);
+}
+// a finger or mouse button on the map stops a flight where it is
+function haltSwoop(){if(!map._flyToFrame)return;map._stop();map._flyToFrame=null;map._moveEnd(true)}
 function locate(){ // the locate button
   askCompass().then(ok=>{ // says why, if there is going to be no pointer
     if(!ok)toast('Compass access is off');else setTimeout(()=>{if(me.heading==null)toast('No compass reading from this device')},2000);
@@ -1004,9 +1064,10 @@ function renderTrip(){
       t=(min<1?'Now':min+' min')+' <small>'+new Date(p.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:S.tz}).replace(/ [AP]M/,'')+'</small>'}
     return '<li><span>'+esc(nm(id))+'</span><b>'+t+'</b></li>';
   };
-  const ahead=ids.slice(i);
+  const ahead=ids.slice(i),msg=waitMsg(f,f.loading,()=>{if(f===focus){renderTrip();showCar(f)}});
+  if(msg||f.loading){list.innerHTML='';end.innerHTML=msg?'<li>Loading stops&hellip;</li>':'';$('tripNote').textContent='';return}
   list.innerHTML=ahead.slice(0,-1).map(row).join('');list.scrollTop=keep;
-  end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>'+(f.loading?'Loading stops&hellip;':'No stop information for this trip.')+'</li>';
+  end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>No stop information for this trip.</li>';
   $('tripNote').textContent=f.failed?'Can\u2019t reach '+S.agency+'; retrying.':'';
 }
 // Tapping a line: the nearest line under the finger, then every service of that colour sharing the track at that spot.
@@ -1243,7 +1304,9 @@ function renderBoard(){
     if(!rows.length){html+='<li>Nothing more scheduled today.</li>';continue}
     html+='<li class="cols">'+[0,1].map(dir=>column(rows.filter(x=>x.dir===dir).slice(0,5),groups[k],dir)).join('')+'</li>';
   }
-  $('tripStops').innerHTML=html||'<li>'+(b.failed?'Can\u2019t reach '+S.agency+'; retrying.':'Loading times&hellip;')+'</li>';
+  const busy=!b.rows&&!b.failed,msg=waitMsg(b,busy,()=>{if(b===board)renderBoard()});
+  if(msg)html='<li>Loading times&hellip;</li>';else if(!html&&!busy)html='<li>Can\u2019t reach '+S.agency+'; retrying.</li>';
+  $('tripStops').innerHTML=html;
   $('tripEnd').innerHTML='';
   $('tripNote').textContent=b.failed&&b.rows?'Can\u2019t reach '+S.agency+'; retrying.':'';
   showStop(b);
@@ -1315,12 +1378,13 @@ function loadBusRoute(route){
   return p;
 }
 let allRoutes=null,toastTimer=null,findBtn=null;
+const findWait={};
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,4000)}
 const closeFind=()=>{$('findQ').blur();$('find').hidden=true};
 async function openFind(){
   if(!$('find').hidden){closeFind();return}
   $('find').style.top=findBtn.getBoundingClientRect().top+'px'; // beside its button, right under the title panel
-  $('find').hidden=false;$('findQ').value='';findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
+  $('find').hidden=false;$('findQ').value='';findWait.wait=null;findWait.failed=false;findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
   S.loadRail().then(findRender).catch(()=>{}); // rail stations are searchable even with that layer off
   if(S.ferry)S.loadFerry().then(findRender).catch(()=>{}); // and so are ferry docks
   if(allRoutes)return;
@@ -1330,7 +1394,7 @@ async function openFind(){
     allRoutes.forEach(o=>busNames[o.id]=o.num);
     allRoutes.sort((a,b)=>a.num.localeCompare(b.num,'en',{numeric:true}));
     findRender();
-  }catch(e){$('findList').innerHTML='<li>Couldn\u2019t load the bus routes. Close and try again.</li>'}
+  }catch(e){findWait.failed=true;findRender()}
 }
 function findMatches(q){
   q=q.trim().toLowerCase();if(!q)return [];
@@ -1355,7 +1419,10 @@ function findRender(){
   const q=$('findQ').value;
   const st=stationMatches(q).map(e=>'<li><button type="button" data-s="'+esc(e.name)+'"><i>'+[...e.fams].map(id=>'<u style="--c:'+FAM.find(f=>f.id===id).c+'"></u>').join('')+'</i><span>'+esc(e.name)+'</span></button></li>');
   const bus=(allRoutes?findMatches(q):[]).map(o=>'<li><button type="button" data-r="'+esc(o.id)+'"><b>'+esc(o.num)+'</b><span>'+esc(o.name)+'</span></button></li>');
-  $('findList').innerHTML=[...st,...bus].join('')||(!q.trim()?'':allRoutes?'<li>No station or bus line matches.</li>':'<li>Loading&hellip;</li>');
+  const found=[...st,...bus].join(''),busy=!!q.trim()&&!found&&!allRoutes&&!findWait.failed;
+  if(!q.trim())findWait.wait=null; // cleared by the person: nothing to hold on screen
+  const msg=waitMsg(findWait,busy,findRender);
+  $('findList').innerHTML=msg?'<li>Loading&hellip;</li>':found||(!q.trim()||busy?'':allRoutes?'<li>No station or bus line matches.</li>':'<li>Couldn\u2019t load the bus routes. Close and try again.</li>');
 }
 // a searched station: turn on whatever layers it needs, highlight every line that stops there, and list its times
 function showStation(name){
@@ -1425,13 +1492,19 @@ function ingestBuses(list,now){
 // If the first buses are slow to arrive (over 2 s), show it beside the buttons until they do. Once showing it stays
 // at least 1 s, so it never flashes; turning Bus off clears it at once.
 let busShowTimer=0,busHideTimer=0,busShownAt=0;
-function busLoading(text){
+// Ferries share it: they wait until a boat is on the map, or their first load has finished with none running.
+let busText='',ferryWait=false;
+const boatsShown=()=>[...vehicles.values()].some(v=>!v.gone&&famOf[v.route]?.id==='Ferry');
+function busLoading(text){busText=text||'';loadNote()}
+function loadNote(){
+  if(ferryWait&&boatsShown())ferryWait=false;
+  const text=busText&&ferryWait?'Loading buses and ferries\u2026':busText||(ferryWait?'Loading ferries\u2026':'');
   const el=$('busLoad'),hide=()=>{el.hidden=true};
   clearTimeout(busHideTimer);
   if(!text){
     clearTimeout(busShowTimer);busShowTimer=0;
     const left=busShownAt+1000-performance.now();
-    if(el.hidden||!on.bus||left<=0)hide();else busHideTimer=setTimeout(hide,left);
+    if(el.hidden||!(on.bus||on.ferry)||left<=0)hide();else busHideTimer=setTimeout(hide,left);
     return;
   }
   el.lastChild.textContent=text;
@@ -1440,25 +1513,31 @@ function busLoading(text){
 const awaitingBuses=()=>on.bus&&![...vehicles.values()].some(v=>v.bus);
 async function pollBuses(){
   if(!on.bus||busBusy||document.hidden||!map)return;
-  busBusy=true;
+  busBusy=true;let ok=false;
   try{
     if(!Object.keys(busNames).length){const r=await S.get('/routes?filter[type]=3&fields[route]=short_name');for(const o of r.data)busNames[o.id]=o.attributes.short_name||o.id}
     const r=await S.get('/vehicles?filter[route_type]=3&filter[revenue]=REVENUE&fields[vehicle]=latitude,longitude,bearing,direction_id');
     if(on.bus){ingestBuses(r.data,performance.now());busLoading()}
+    ok=true;
   }catch(e){if(awaitingBuses())busLoading('Slow to respond, retrying\u2026')} // try again next time
   busBusy=false;
+  if(ok)wantBuses(); // the map may have moved while this was loading; after a failure, wait for the timer
 }
+// a city that downloads buses by area says when the view has reached somewhere new, rather than waiting for the next poll
+const wantBuses=()=>{if(on.bus&&S.moreBuses?.())pollBuses()};
 function applyLayers(){
   closeTrip();
   shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>!isExtra(id)):[]);
   if(on.bus)shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
+  ferryWait=on.ferry&&!boatsShown();
   busLoading(awaitingBuses()?'Loading buses\u2026':'');
   for(const [layer,fam] of [['rail','Rail'],['ferry','Ferry']])if(on[layer])shown.add(fam);else for(const v of vehicles.values())if(famOf[v.route]?.id===fam)vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
   clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,S.busMs);pollBuses()}
   pollAlerts();
   if(on.rail)S.loadRail().then(()=>{if(on.rail)poll()}).catch(()=>setNote('Couldn\u2019t load commuter rail; turn it off and on to retry'));
-  if(on.ferry)S.loadFerry().then(()=>{if(on.ferry)poll()}).catch(()=>setNote('Couldn\u2019t load ferries; turn it off and on to retry'));
+  if(on.ferry)S.loadFerry().then(async()=>{if(!on.ferry)return;await poll();if(!errCount){ferryWait=false;loadNote()}})
+    .catch(()=>{ferryWait=false;loadNote();setNote('Couldn\u2019t load ferries; turn it off and on to retry')});
   tickStatus();
 }
 function toggleLayer(k){on[k]=!on[k];applyLayers()} // not remembered: every load starts with just the subway
@@ -1494,7 +1573,7 @@ function renderChips(){
 }
 function setNote(t){document.querySelector('header .title').classList.add('note');$('statusText').textContent=t}
 function tickStatus(){
-  if(errCount||!lastPoll||!S)return;
+  if(errCount||!lastPoll||!S||starting)return;
   const n=[...vehicles.values()].filter(v=>!v.gone&&shown.has(lookOf(v.route)?.id)).length;
   const sec=Math.round((performance.now()-lastPoll)/1000);
   const [v,u]=sec<60?[sec,'second']:sec<6000?[Math.floor(sec/60),'minute']:['99+','minute']; // up to 99 minutes, then 99+
@@ -1508,6 +1587,8 @@ document.addEventListener('click',e=>{if(!e.composedPath().some(n=>n.classList?.
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setFilt(false)});
 paintStrength();
 addEventListener('resize',resize);
+// iPhone and iPad also report pinches as gesture events: cancel those too (the map does its own pinch zoom from touches)
+for(const t of ['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 // iPhones can report a rotation before the new size has settled, so look again shortly afterwards
 function refit(){scrollTo(0,0);resize();map?.invalidateSize({animate:false})}
 for(const t of ['orientationchange','resize'])addEventListener(t,()=>{clearTimeout(refit.t);refit.t=setTimeout(refit,400)});
@@ -1546,6 +1627,12 @@ let seenAlerts=[]; // read once the city has loaded
 let alertIds=[],alertSeq=0,reviewing=false; // reviewing: opened from About, so seen ones show too
 const ALERT_WAIT=20000; // let people see the map before any alert comes up; the About link isn't held back
 let alertTimer=null,alertsDue=false;
+const reviewWait={};let reviewList=null; // the list asked for from About; null until it arrives
+function renderReview(){
+  if(!reviewing)return;
+  const msg=waitMsg(reviewWait,reviewList==null,renderReview);
+  $('alertList').innerHTML=msg?'<li>Loading&hellip;</li>':reviewList||'';
+}
 async function pollAlerts(){
   if(document.hidden||!S?.cars||!map)return;
   alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},ALERT_WAIT);
@@ -1560,15 +1647,16 @@ async function pollAlerts(){
     if(seq!==alertSeq)return;
     const fresh=new Map();for(const r of all)for(const a of r.data)if(reviewing||!seenAlerts.includes(a.id))fresh.set(a.id,a.attributes);
     showAlerts([...fresh].sort((a,b)=>b[1].severity-a[1].severity));
-  }catch(e){if(reviewing&&seq===alertSeq&&!alertIds.length)$('alertList').innerHTML='<li>Can\u2019t reach '+S.agency+'; retrying.</li>'} // try again in a minute
+  }catch(e){if(reviewing&&seq===alertSeq&&!alertIds.length){reviewList='<li>Can\u2019t reach '+S.agency+'; retrying.</li>';renderReview()}} // try again in a minute
 }
 function showAlerts(list){
   const ids=list.map(x=>x[0]),same=ids.join()===alertIds.join();alertIds=ids;
   $('alerts').hidden=!list.length&&!reviewing;
-  if(!list.length&&reviewing){$('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>No alerts right now.</li>';return}
+  if(!list.length&&reviewing){$('alertTitle').textContent='Service alerts';reviewList='<li>No alerts right now.</li>';renderReview();return}
   if(!list.length||same)return; // leave the list where it was scrolled to
   $('alertTitle').textContent=list.length===1?'Service alert':list.length+' service alerts';
-  $('alertList').innerHTML=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
+  const html=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
+  if(reviewing){reviewList=html;renderReview()}else $('alertList').innerHTML=html;
 }
 $('alertOk').addEventListener('click',()=>{
   seenAlerts=[...seenAlerts,...alertIds].slice(-600);if(S)store.set(S.seenStore,JSON.stringify(seenAlerts));
@@ -1576,7 +1664,8 @@ $('alertOk').addEventListener('click',()=>{
 });
 $('alertsLink').addEventListener('click',()=>{
   setAbout(false);reviewing=true;alertIds=[];
-  $('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>Loading&hellip;</li>';$('alertOk').textContent='Close';$('alerts').hidden=false;
+  $('alertTitle').textContent='Service alerts';$('alertOk').textContent='Close';$('alerts').hidden=false;
+  reviewList=null;reviewWait.wait=null;renderReview();
   pollAlerts();
 });
 setInterval(pollAlerts,60000);
@@ -1601,10 +1690,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setCity(false)});
 // page itself could strand the home-screen app on an error page if the connection is still down.)
 function loadFailed(text){
   const b=document.createElement('button');b.id='retry';b.type='button';b.textContent='reload';b.onclick=retryLoad;
+  starting=null;$('msg').style.display='block';
   $('msg').replaceChildren(text+' Check your connection and ',b,'.');
 }
 async function retryLoad(){
-  $('msg').textContent=S?S.loading:'Loading\u2026';
+  $('msg').style.display='none';
   await new Promise(r=>setTimeout(r,600)); // offline, the attempt fails at once: show that it was made
   if(!window.L)await new Promise(done=>{ // the map library never arrived: ask for it again
     const css=document.querySelector('link[href*="leaflet"]');if(css)css.replaceWith(css.cloneNode());
@@ -1616,26 +1706,27 @@ async function retryLoad(){
 async function activate(){
   const g=++gen;clearTimeout(timer);
   document.title=$('cityBtn').textContent=$('aboutTitle').textContent=START.title;
-  setNote('Loading map\u2026');$('msg').style.display='block';
+  setNote('\u00a0');starting={text:S?S.loading:'Loading\u2026',busy:true};startNote();
   try{await loadCity()}catch(e){if(g!==gen)return;loadFailed('Could not load the '+START.name+' map.');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   S=SYSTEMS[START.id];SL=S.shortNames||{};
   try{seenAlerts=JSON.parse(store.get(S.seenStore)||'[]')}catch(e){}
   LAT0=S.lat0;LON0=S.lon0;KX=Math.cos(LAT0*Math.PI/180)*111320;
   FAM=S.fam;famOf={};
-  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
+  // boat lines cross grey water, so keep more colour
+  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c,f.id==='Ferry'?.6:undefined);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
   shown=new Set(FAM.map(f=>f.id));try{JSON.parse(store.get(S.hiddenStore)||'[]').forEach(x=>shown.delete(x))}catch(e){}
   key=S.builtInKey||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
   if(map){map.remove();map=null}
   $('dataCredit').innerHTML=S.dataCredit;$('notAff').textContent=S.notAffiliated;
   $('layer').querySelector('[data-l=subway]').textContent=S.subwayLabel;$('layer').querySelector('[data-l=rail]').hidden=!S.rail;$('layer').querySelector('[data-l=ferry]').hidden=!S.ferry;
-  $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
+  $('dot').className='';starting.text=S.loading;startNote();
   renderChips();
   if(!window.L){loadFailed('Could not load the map library.');return}
   try{await S.load(g)}catch(e){if(g!==gen)return;loadFailed('Could not load the '+S.name+' map data ('+e.message+').');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
-  initMap();$('msg').textContent='Finding trains…';poll();
+  initMap();starting.text='Finding trains\u2026';startNote();poll();
   if(S.cars)applyLayers();
 }
 

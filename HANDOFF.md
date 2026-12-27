@@ -9,11 +9,13 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 96** (published 2026-12-26).
-  - 92-94: Washington State Ferries in Seattle, boat names, late / on time; larger boat markers
-  - 95-96: current-location dot and direction pointer (all cities); left stack fits short screens
-- **On `preview`, not published:** nothing.
-- **Waiting on Marco:** testing in the live build, especially the direction pointer (he saw none on Build 95) and ferries against the live feed.
+- **Live: Build 102** (published 2026-12-26). Since Build 96:
+  - 97: stops the page itself being zoomed
+  - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
+  - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
+  - 101: "Loading ferries…" beside the toggles; Seattle asks for boat positions before the ferry tracks
+  - 102: every loading message waits 2 s and stays at least 1 s (see Working agreement)
+- **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
@@ -31,6 +33,7 @@ Marco wants nothing else in the repo: no extra version folders.
 
 ## Working agreement (Marco's preferences)
 
+- **Loading messages (all of them, and in all his projects):** nothing for 2 s; once shown, at least 1 s. Use `waitMsg` in `index.html` (the bus/ferry spinner has its own equivalent, `loadNote`).
 - Take change requests as given; keep changes targeted to what he asked. Don't add features or UI he hasn't asked for.
 - **Review first:** push changes to the `preview` branch and give him the link. **Publish only when he says so.**
 - **Build number and date:** `const BUILD=…,BUILT='…'` in `index.html`, shown in the About panel. Bump both and `version.json` on every build and tell Marco the number.
@@ -174,6 +177,12 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Some Boston-only conditions remain in shared code (Red Line branches on boards, Silver and Mattapan styling); they key on route ids and do nothing elsewhere.
 - Seattle: OneBusAway Puget Sound, `OBA_KEY='TEST'` (shared, throttled). Marco requested a personal key on 2026-12-24 (up to 20 days). 1 and 2 Lines side by side on shared track, Link car art after Marco's photo (no agency logos), 1/2 labels southbound Lynnwood to International District, buses every 30 s. No Sounder.
 - **`version.json` must match `BUILD`** on every build (the update check reads it).
+
+## Seattle buses (Build 98)
+
+`AREAS` in `cities/seattle.js`: each bus agency and its bounding box (from `agencies-with-coverage`; Kitsap's east edge trimmed off the Seattle waterfront). Each 30 s poll fetches only agencies whose box meets the view; `moreBuses()` makes a map move into a new area fetch at once. Route numbers come from each reply's `references.routes`; route lists are fetched only for search, where the added agencies are named (numbers repeat).
+
+Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Community 26, Pierce 17, Intercity 14, Kitsap 10, Everett 5, Streetcar 3. About 31 MB/hour at the opening view (all but Intercity), 27 downtown.
 
 ## Ferry layer (Build 89 Boston, Build 92 Seattle)
 
