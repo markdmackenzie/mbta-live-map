@@ -1,6 +1,6 @@
 # MBTA Service Map — handoff
 
-Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, ferry) and Seattle (Link, bus). Portfolio project by Mark MacKenzie (Marco).
+Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, ferry) and Seattle (Link, bus, Washington State Ferries). Portfolio project by Mark MacKenzie (Marco).
 
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
@@ -21,7 +21,19 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
-- **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
+- **Nothing unpublished** at this handoff: code on `preview` and `main` matches.
+- **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
+- **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
+
+## San Francisco (discussed 2026-12-26, undecided)
+
+He would want BART, Muni (rail and buses), cable cars and ferries; BART alone feels too weak next to Boston and Seattle, and the full thing may be too much for a labor-of-love project.
+
+- Layers suggested (he has not agreed): BART, Muni Metro + historic streetcars, Cable Car, Bus (incl. trolley buses), Ferry (SF Bay Ferry, Golden Gate). Muni buses are part of Muni but can be their own layer. Caltrain would be the first addition later.
+- Data: 511.org open data (GTFS and GTFS-Realtime, free token, https://511.org/open-data/token). Default limit 60 requests an hour per token, shared by all viewers; more by emailing transitdata@511.org.
+- So it needs a relay, probably a Cloudflare Worker with a Durable Object: keeps the token as a secret, fetches only when someone is watching, serves everyone one copy. Free plan: 100,000 requests a day, 10 ms CPU per request; trimming the regional feed may need the $5/month plan (measure first).
+- Suggested test before deciding: he requests the token and a higher limit; the answer decides. He has not said he will.
+- Alternative offered: find a third city with live data as easy as Boston's.
 
 ## Repo layout
 
@@ -102,7 +114,7 @@ Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd(
 
 ### Layers
 
-Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (cities without rail or ferries hide those). Every load starts with Subway only; the choice is not remembered. The Silver Line shows as part of the subway whenever Subway is on, and as ordinary buses (no lines or stations) when only Bus is on (`lookOf`).
+Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (cities without rail or ferries hide those). A new load starts with Subway only (Seattle: plus Ferry); choices last only for the session (see "Every load starts the same"). The Silver Line shows as part of the subway whenever Subway is on, and as ordinary buses (no lines or stations) when only Bus is on (`lookOf`).
 
 - **Bus:** `ingestBuses`, `drawBus`. Vehicles carry `bus:true`, poll every 10 s only while on, have no preloaded shapes, never show a stopped state, and draw as dots (route-number tags from zoom 14). Tapping one opens the trip view; tapping that highlighted route switches to line view for it (`busLineAt`, `selectBusLine`): all its buses, no panel. Not done: tapping a bus route when no bus is selected (routes aren't drawn then).
 - **Ferry:** see the Ferry layer section.
@@ -203,4 +215,4 @@ Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Commu
 ## Open items
 
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
-- Later cities: back to the San Francisco Bay Area (BART code is parked in `cities/sanfrancisco.js`).
+- Later cities: see the San Francisco section (BART code is parked in `cities/sanfrancisco.js`).
