@@ -6,7 +6,7 @@ registerCity((()=>{
 // same request paths and returns the same shapes, built from OneBusAway responses.
 const OBA='https://api.pugetsound.onebusaway.org/api/where/';
 const OBA_KEY='TEST'; // shared public test key, heavily throttled; replace with a personal key
-const WSF_CODE=''; // Marco: your WSDOT access code goes between the quotes. Blank: boats come from OneBusAway.
+const WSF_CODE='825067da-6a23-4fc8-8f88-8ca497adb45d'; // Marco: your WSDOT access code goes between the quotes. Blank: boats come from OneBusAway.
 const RAIL_IDS=['40_100479','40_2LINE'];
 // Bus agencies and where each runs [south, west, north, east], from the feed's agencies-with-coverage. A company's buses
 // are only downloaded while the map view reaches its area, to save phone data. Kitsap's east edge is pulled back from
