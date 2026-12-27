@@ -9,7 +9,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 107** (published 2026-12-26). Since Build 96:
+- **Live: Build 109** (published 2026-12-27; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
@@ -102,7 +102,7 @@ Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything
 
 ### Riders at stops (Build 83)
 
-Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: head-and-body silhouettes stand in the doorway light (Build 85, Marco wants them high in the door) and become dashes that leave and enter of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests.
+Marco picked "streaks" from three mock-ups. `CROWDS`, `trackStop()`, `drawCrowd()`: head-and-body silhouettes stand in the doorway light (Build 85, Marco wants them high in the door) and become dashes that leave and enter of stopped subway, Silver Line and Commuter Rail trains, only at zoom 16+ (`CROWD_STEP`); never on buses. Commuter Rail counts depend on direction (1 = inbound) and on being at South or North Station. No extra data requests. Build 108: at the first stop of a line riders only board, at the last they only get off (`lineEnd()`, from each pattern's `stopIds`).
 
 ### Trip view (tap a car)
 
