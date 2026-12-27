@@ -334,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=99,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=100,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1662,7 +1662,8 @@ async function activate(){
   try{seenAlerts=JSON.parse(store.get(S.seenStore)||'[]')}catch(e){}
   LAT0=S.lat0;LON0=S.lon0;KX=Math.cos(LAT0*Math.PI/180)*111320;
   FAM=S.fam;famOf={};
-  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c,f.id==='Ferry'?.6:undefined); // boat lines cross grey water, so keep more colourconst n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
+  // boat lines cross grey water, so keep more colour
+  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c,f.id==='Ferry'?.6:undefined);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
   shown=new Set(FAM.map(f=>f.id));try{JSON.parse(store.get(S.hiddenStore)||'[]').forEach(x=>shown.delete(x))}catch(e){}
   key=S.builtInKey||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
