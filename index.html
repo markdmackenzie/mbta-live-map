@@ -334,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=103,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=104,BUILT='December 26, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -973,7 +973,7 @@ function drawLabels(z,G,bundled){
     if(!best||(best.n&&s.bus&&!up))continue;
     boxes.push([...best.b,null]);s.lbox=best.b;
     ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineJoin='round';ctx.strokeText(s.name,best.bx,best.by+th-2);
-    ctx.fillStyle=up?'#000':big?(s.bus?'#2f3338':'#000'):dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#999999':'#6B6B6B';ctx.fillText(s.name,best.bx,best.by+th-2);
+    ctx.fillStyle=up?'#000':big?(s.bus?'#2f3338':'#000'):dark?(s.bus?'#4a4f55':'#16181b'):s.bus?'#7A7A7A':'#4A4A4A';ctx.fillText(s.name,best.bx,best.by+th-2);
   }
 }
 

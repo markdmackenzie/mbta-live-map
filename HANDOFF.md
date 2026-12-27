@@ -16,6 +16,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 101: "Loading ferries…" beside the toggles; Seattle asks for boat positions before the ferry tracks
   - 102: every loading message waits 2 s and stays at least 1 s (see Working agreement)
   - 103: default brightness raised to Marco's screenshot setting (`LOOK.map` .75)
+- **On `preview`, not published: Build 104:** darker station names (`#4A4A4A`, bus stops `#7A7A7A`; were `#6B6B6B` / `#999999`) to suit the brighter basemap.
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
