@@ -156,7 +156,7 @@ a{color:#3a8bfd}
     <div class="seg" id="layer" role="group" aria-label="What to show">
       <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button><button type="button" data-l="ferry" hidden>Ferry</button><span id="busLoad" role="status" hidden><i></i><span></span></span>
     </div>
-    <div id="status"><span id="dot"></span><span id="statusText">Loading map…</span></div></div>
+    <div id="status"><span id="dot"></span><span id="statusText">&nbsp;</span></div></div>
   <div class="filt"><button type="button" class="box" id="filtBtn" aria-expanded="false" aria-controls="chips">Filters</button><div class="box chips" id="chips" hidden></div></div>
 </header>
 <div class="veil" id="about" hidden><div class="box card" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
@@ -193,7 +193,7 @@ a{color:#3a8bfd}
   <ul id="findList"></ul>
 </section>
 <div class="box" id="toast" role="status" hidden></div>
-<div class="box" id="msg">Loading…</div>
+<div class="box" id="msg" style="display:none"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -334,7 +334,30 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=101,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=102,BUILT='December 26, 2026'; // shown in About; change both together
+
+// Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
+// redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
+// content is still awaited, show nothing yet. `o` holds the timing for one wait.
+function waitMsg(o,busy,redraw){
+  const now=performance.now();let w=o.wait;
+  if(busy){
+    if(!w){w=o.wait={due:now+2000};setTimeout(redraw,2010)}
+    if(now<w.due)return false;
+    w.since||=now;return true;
+  }
+  if(w?.since){const left=w.since+1000-now;if(left>0){w.ending||=setTimeout(redraw,left+10);return true}}
+  o.wait=null;return false;
+}
+// start-up: the box in the middle and the line under the toggles
+let starting=null; // {text, busy, done}
+function startNote(){
+  const s=starting;if(!s)return;
+  const msg=waitMsg(s,s.busy,startNote);
+  if(!s.busy&&!msg){starting=null;s.done();return}
+  $('msg').style.display=msg?'block':'none';
+  if(msg){$('msg').textContent=s.text;if(!errCount)setNote('Loading map\u2026')}
+}
 
 // polling
 async function poll(){
@@ -344,10 +367,14 @@ async function poll(){
   try{
     const list=await S.fetchLive();if(g!==gen)return;
     lastPoll=performance.now();S.ingest(list,lastPoll);errCount=0;$('dot').className='ok';
-    const any=[...vehicles.values()].some(v=>!v.gone);
-    $('msg').style.display=any?'none':'block';
-    if(!any)$('msg').textContent=S.noTrains;
-    renderChips();tickStatus();if(ferryWait)loadNote();
+    const finish=()=>{
+      const any=[...vehicles.values()].some(v=>!v.gone);
+      $('msg').style.display=any?'none':'block';
+      if(!any)$('msg').textContent=S.noTrains;
+      tickStatus();
+    };
+    renderChips();if(ferryWait)loadNote();
+    if(starting){starting.busy=false;starting.done=finish;startNote()}else finish();
   }catch(e){
     if(g!==gen)return;
     errCount++;$('dot').className='err';
@@ -1037,9 +1064,10 @@ function renderTrip(){
       t=(min<1?'Now':min+' min')+' <small>'+new Date(p.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:S.tz}).replace(/ [AP]M/,'')+'</small>'}
     return '<li><span>'+esc(nm(id))+'</span><b>'+t+'</b></li>';
   };
-  const ahead=ids.slice(i);
+  const ahead=ids.slice(i),msg=waitMsg(f,f.loading,()=>{if(f===focus){renderTrip();showCar(f)}});
+  if(msg||f.loading){list.innerHTML='';end.innerHTML=msg?'<li>Loading stops&hellip;</li>':'';$('tripNote').textContent='';return}
   list.innerHTML=ahead.slice(0,-1).map(row).join('');list.scrollTop=keep;
-  end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>'+(f.loading?'Loading stops&hellip;':'No stop information for this trip.')+'</li>';
+  end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>No stop information for this trip.</li>';
   $('tripNote').textContent=f.failed?'Can\u2019t reach '+S.agency+'; retrying.':'';
 }
 // Tapping a line: the nearest line under the finger, then every service of that colour sharing the track at that spot.
@@ -1276,7 +1304,9 @@ function renderBoard(){
     if(!rows.length){html+='<li>Nothing more scheduled today.</li>';continue}
     html+='<li class="cols">'+[0,1].map(dir=>column(rows.filter(x=>x.dir===dir).slice(0,5),groups[k],dir)).join('')+'</li>';
   }
-  $('tripStops').innerHTML=html||'<li>'+(b.failed?'Can\u2019t reach '+S.agency+'; retrying.':'Loading times&hellip;')+'</li>';
+  const busy=!b.rows&&!b.failed,msg=waitMsg(b,busy,()=>{if(b===board)renderBoard()});
+  if(msg)html='<li>Loading times&hellip;</li>';else if(!html&&!busy)html='<li>Can\u2019t reach '+S.agency+'; retrying.</li>';
+  $('tripStops').innerHTML=html;
   $('tripEnd').innerHTML='';
   $('tripNote').textContent=b.failed&&b.rows?'Can\u2019t reach '+S.agency+'; retrying.':'';
   showStop(b);
@@ -1348,12 +1378,13 @@ function loadBusRoute(route){
   return p;
 }
 let allRoutes=null,toastTimer=null,findBtn=null;
+const findWait={};
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,4000)}
 const closeFind=()=>{$('findQ').blur();$('find').hidden=true};
 async function openFind(){
   if(!$('find').hidden){closeFind();return}
   $('find').style.top=findBtn.getBoundingClientRect().top+'px'; // beside its button, right under the title panel
-  $('find').hidden=false;$('findQ').value='';findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
+  $('find').hidden=false;$('findQ').value='';findWait.wait=null;findWait.failed=false;findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
   S.loadRail().then(findRender).catch(()=>{}); // rail stations are searchable even with that layer off
   if(S.ferry)S.loadFerry().then(findRender).catch(()=>{}); // and so are ferry docks
   if(allRoutes)return;
@@ -1363,7 +1394,7 @@ async function openFind(){
     allRoutes.forEach(o=>busNames[o.id]=o.num);
     allRoutes.sort((a,b)=>a.num.localeCompare(b.num,'en',{numeric:true}));
     findRender();
-  }catch(e){$('findList').innerHTML='<li>Couldn\u2019t load the bus routes. Close and try again.</li>'}
+  }catch(e){findWait.failed=true;findRender()}
 }
 function findMatches(q){
   q=q.trim().toLowerCase();if(!q)return [];
@@ -1388,7 +1419,10 @@ function findRender(){
   const q=$('findQ').value;
   const st=stationMatches(q).map(e=>'<li><button type="button" data-s="'+esc(e.name)+'"><i>'+[...e.fams].map(id=>'<u style="--c:'+FAM.find(f=>f.id===id).c+'"></u>').join('')+'</i><span>'+esc(e.name)+'</span></button></li>');
   const bus=(allRoutes?findMatches(q):[]).map(o=>'<li><button type="button" data-r="'+esc(o.id)+'"><b>'+esc(o.num)+'</b><span>'+esc(o.name)+'</span></button></li>');
-  $('findList').innerHTML=[...st,...bus].join('')||(!q.trim()?'':allRoutes?'<li>No station or bus line matches.</li>':'<li>Loading&hellip;</li>');
+  const found=[...st,...bus].join(''),busy=!!q.trim()&&!found&&!allRoutes&&!findWait.failed;
+  if(!q.trim())findWait.wait=null; // cleared by the person: nothing to hold on screen
+  const msg=waitMsg(findWait,busy,findRender);
+  $('findList').innerHTML=msg?'<li>Loading&hellip;</li>':found||(!q.trim()||busy?'':allRoutes?'<li>No station or bus line matches.</li>':'<li>Couldn\u2019t load the bus routes. Close and try again.</li>');
 }
 // a searched station: turn on whatever layers it needs, highlight every line that stops there, and list its times
 function showStation(name){
@@ -1539,7 +1573,7 @@ function renderChips(){
 }
 function setNote(t){document.querySelector('header .title').classList.add('note');$('statusText').textContent=t}
 function tickStatus(){
-  if(errCount||!lastPoll||!S)return;
+  if(errCount||!lastPoll||!S||starting)return;
   const n=[...vehicles.values()].filter(v=>!v.gone&&shown.has(lookOf(v.route)?.id)).length;
   const sec=Math.round((performance.now()-lastPoll)/1000);
   const [v,u]=sec<60?[sec,'second']:sec<6000?[Math.floor(sec/60),'minute']:['99+','minute']; // up to 99 minutes, then 99+
@@ -1593,6 +1627,12 @@ let seenAlerts=[]; // read once the city has loaded
 let alertIds=[],alertSeq=0,reviewing=false; // reviewing: opened from About, so seen ones show too
 const ALERT_WAIT=20000; // let people see the map before any alert comes up; the About link isn't held back
 let alertTimer=null,alertsDue=false;
+const reviewWait={};let reviewList=null; // the list asked for from About; null until it arrives
+function renderReview(){
+  if(!reviewing)return;
+  const msg=waitMsg(reviewWait,reviewList==null,renderReview);
+  $('alertList').innerHTML=msg?'<li>Loading&hellip;</li>':reviewList||'';
+}
 async function pollAlerts(){
   if(document.hidden||!S?.cars||!map)return;
   alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},ALERT_WAIT);
@@ -1607,15 +1647,16 @@ async function pollAlerts(){
     if(seq!==alertSeq)return;
     const fresh=new Map();for(const r of all)for(const a of r.data)if(reviewing||!seenAlerts.includes(a.id))fresh.set(a.id,a.attributes);
     showAlerts([...fresh].sort((a,b)=>b[1].severity-a[1].severity));
-  }catch(e){if(reviewing&&seq===alertSeq&&!alertIds.length)$('alertList').innerHTML='<li>Can\u2019t reach '+S.agency+'; retrying.</li>'} // try again in a minute
+  }catch(e){if(reviewing&&seq===alertSeq&&!alertIds.length){reviewList='<li>Can\u2019t reach '+S.agency+'; retrying.</li>';renderReview()}} // try again in a minute
 }
 function showAlerts(list){
   const ids=list.map(x=>x[0]),same=ids.join()===alertIds.join();alertIds=ids;
   $('alerts').hidden=!list.length&&!reviewing;
-  if(!list.length&&reviewing){$('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>No alerts right now.</li>';return}
+  if(!list.length&&reviewing){$('alertTitle').textContent='Service alerts';reviewList='<li>No alerts right now.</li>';renderReview();return}
   if(!list.length||same)return; // leave the list where it was scrolled to
   $('alertTitle').textContent=list.length===1?'Service alert':list.length+' service alerts';
-  $('alertList').innerHTML=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
+  const html=list.map(([,a])=>'<li><b>'+esc(a.service_effect||'Alert')+'</b><p>'+esc(a.header||'')+'</p></li>').join('');
+  if(reviewing){reviewList=html;renderReview()}else $('alertList').innerHTML=html;
 }
 $('alertOk').addEventListener('click',()=>{
   seenAlerts=[...seenAlerts,...alertIds].slice(-600);if(S)store.set(S.seenStore,JSON.stringify(seenAlerts));
@@ -1623,7 +1664,8 @@ $('alertOk').addEventListener('click',()=>{
 });
 $('alertsLink').addEventListener('click',()=>{
   setAbout(false);reviewing=true;alertIds=[];
-  $('alertTitle').textContent='Service alerts';$('alertList').innerHTML='<li>Loading&hellip;</li>';$('alertOk').textContent='Close';$('alerts').hidden=false;
+  $('alertTitle').textContent='Service alerts';$('alertOk').textContent='Close';$('alerts').hidden=false;
+  reviewList=null;reviewWait.wait=null;renderReview();
   pollAlerts();
 });
 setInterval(pollAlerts,60000);
@@ -1648,10 +1690,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setCity(false)});
 // page itself could strand the home-screen app on an error page if the connection is still down.)
 function loadFailed(text){
   const b=document.createElement('button');b.id='retry';b.type='button';b.textContent='reload';b.onclick=retryLoad;
+  starting=null;$('msg').style.display='block';
   $('msg').replaceChildren(text+' Check your connection and ',b,'.');
 }
 async function retryLoad(){
-  $('msg').textContent=S?S.loading:'Loading\u2026';
+  $('msg').style.display='none';
   await new Promise(r=>setTimeout(r,600)); // offline, the attempt fails at once: show that it was made
   if(!window.L)await new Promise(done=>{ // the map library never arrived: ask for it again
     const css=document.querySelector('link[href*="leaflet"]');if(css)css.replaceWith(css.cloneNode());
@@ -1663,7 +1706,7 @@ async function retryLoad(){
 async function activate(){
   const g=++gen;clearTimeout(timer);
   document.title=$('cityBtn').textContent=$('aboutTitle').textContent=START.title;
-  setNote('Loading map\u2026');$('msg').style.display='block';
+  setNote('\u00a0');starting={text:S?S.loading:'Loading\u2026',busy:true};startNote();
   try{await loadCity()}catch(e){if(g!==gen)return;loadFailed('Could not load the '+START.name+' map.');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
   S=SYSTEMS[START.id];SL=S.shortNames||{};
@@ -1678,12 +1721,12 @@ async function activate(){
   if(map){map.remove();map=null}
   $('dataCredit').innerHTML=S.dataCredit;$('notAff').textContent=S.notAffiliated;
   $('layer').querySelector('[data-l=subway]').textContent=S.subwayLabel;$('layer').querySelector('[data-l=rail]').hidden=!S.rail;$('layer').querySelector('[data-l=ferry]').hidden=!S.ferry;
-  $('dot').className='';setNote('Loading map…');$('msg').style.display='block';$('msg').textContent=S.loading;
+  $('dot').className='';starting.text=S.loading;startNote();
   renderChips();
   if(!window.L){loadFailed('Could not load the map library.');return}
   try{await S.load(g)}catch(e){if(g!==gen)return;loadFailed('Could not load the '+S.name+' map data ('+e.message+').');$('dot').className='err';setNote('Offline');return}
   if(g!==gen)return;
-  initMap();$('msg').textContent='Finding trains…';poll();
+  initMap();starting.text='Finding trains\u2026';startNote();poll();
   if(S.cars)applyLayers();
 }
 

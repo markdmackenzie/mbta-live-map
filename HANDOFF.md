@@ -36,6 +36,7 @@ Marco wants nothing else in the repo: no extra version folders.
 
 ## Working agreement (Marco's preferences)
 
+- **Loading messages (all of them, and in all his projects):** nothing for 2 s; once shown, at least 1 s. Use `waitMsg` in `index.html` (the bus/ferry spinner has its own equivalent, `loadNote`).
 - Take change requests as given; keep changes targeted to what he asked. Don't add features or UI he hasn't asked for.
 - **Review first:** push changes to the `preview` branch and give him the link. **Publish only when he says so.**
 - **Build number and date:** `const BUILD=…,BUILT='…'` in `index.html`, shown in the About panel. Bump both and `version.json` on every build and tell Marco the number.
