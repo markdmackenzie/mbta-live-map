@@ -14,6 +14,9 @@
 :root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* app, not a document: no text selection or long-press menu */
 html,body{height:100%}
+/* Only the map zooms. A pinch or double-tap on a panel or button would magnify the whole page, pushing the panels off
+   screen, and a pinch on the map then zooms the map, so there is no way back. */
+html,body{touch-action:pan-x pan-y}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
 #map{position:fixed;inset:0;background:var(--bg)}
 #map .leaflet-tile-pane{filter:var(--filter,grayscale(1) contrast(1.15));opacity:var(--map)}
@@ -331,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=96,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=97,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -1508,6 +1511,8 @@ document.addEventListener('click',e=>{if(!e.composedPath().some(n=>n.classList?.
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setFilt(false)});
 paintStrength();
 addEventListener('resize',resize);
+// iPhone and iPad also report pinches as gesture events: cancel those too (the map does its own pinch zoom from touches)
+for(const t of ['gesturestart','gesturechange'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 // iPhones can report a rotation before the new size has settled, so look again shortly afterwards
 function refit(){scrollTo(0,0);resize();map?.invalidateSize({animate:false})}
 for(const t of ['orientationchange','resize'])addEventListener(t,()=>{clearTimeout(refit.t);refit.t=setTimeout(refit,400)});

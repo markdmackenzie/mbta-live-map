@@ -12,7 +12,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 - **Live: Build 96** (published 2026-12-26).
   - 92-94: Washington State Ferries in Seattle, boat names, late / on time; larger boat markers
   - 95-96: current-location dot and direction pointer (all cities); left stack fits short screens
-- **On `preview`, not published:** nothing.
+- **On `preview`, not published: Build 97**: stops the page itself being zoomed (Marco, Build 96, Chrome on iPhone: panels vanished and everything looked magnified). Cause inferred from his screenshot; not reproducible in headless Chromium, so he needs to confirm on the phone. His screenshot also shows the direction pointer now working.
 - **Waiting on Marco:** testing in the live build, especially the direction pointer (he saw none on Build 95) and ferries against the live feed.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
