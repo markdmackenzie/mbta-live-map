@@ -15,6 +15,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 - **On `preview`, not published:**
   - 97: stops the page itself being zoomed (panels vanished on Build 96, Chrome on iPhone). Marco: looks fixed.
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below). Tested with mocks only.
+  - 99: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it), and ferry lines are stronger (tint .6, others .3).
 - **Waiting on Marco:** testing in the live build, especially the direction pointer (he saw none on Build 95) and ferries against the live feed.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 

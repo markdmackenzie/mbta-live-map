@@ -334,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=98,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=99,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -436,6 +436,7 @@ function initMap(){
       ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);map.on('moveend',()=>wantBuses());
+  map.getContainer().addEventListener('pointerdown',haltSwoop,true);
   placeControls();fitHome(); // again, now that the stack is there to be kept clear of
   stackWatch??=new ResizeObserver(placeControls);stackWatch.observe(document.querySelector('header .title')); // the panel above can grow
   watchPlace();
@@ -476,8 +477,37 @@ function askCompass(){
 }
 function goToMe(){
   if(Math.hypot(...proj(me.lat,me.lon))>ME_FAR){toast('You\u2019re outside this map\u2019s area');return}
-  map.setView([me.lat,me.lon],Math.max(map.getZoom(),15),{animate:false});camera();
+  swoopTo(me.lat,me.lon,Math.max(map.getZoom(),15));
 }
+// Flies to a place, pulling out and back in only as far as the distance calls for (van Wijk and Nuij's zoom-and-pan path,
+// which Leaflet's flyTo also follows), but easing in as well as out, which flyTo doesn't.
+function swoopTo(lat,lon,z1){
+  map._stop();
+  const z0=map.getZoom(),size=map.getSize(),from=map.project(map.getCenter(),z0),to=map.project([lat,lon],z0),span=to.subtract(from);
+  const w0=Math.max(size.x,size.y),w1=w0/map.getZoomScale(z1,z0),u1=from.distanceTo(to),rho=1.42,r2=rho*rho; // widths and distance in pixels at z0
+  if(u1<1&&z0===z1)return;
+  let S,at; // the path's length, and [share of the way across, width in view] at a distance s along it
+  if(u1<1){S=Math.abs(Math.log(w1/w0))/rho;at=s=>[s/S,w0*Math.exp(Math.sign(w1-w0)*rho*s)]}
+  else{
+    const r=i=>-Math.asinh((w1*w1-w0*w0+(i?-1:1)*r2*r2*u1*u1)/(2*(i?w1:w0)*r2*u1)),r0=r(0);
+    S=(r(1)-r0)/rho;
+    at=s=>[w0*(Math.cosh(r0)*Math.tanh(r0+rho*s)-Math.sinh(r0))/r2/u1,w0*Math.cosh(r0)/Math.cosh(r0+rho*s)];
+  }
+  const t0=performance.now(),ms=Math.min(3200,700+350*S);let loaded=t0;
+  map._moveStart(true,false);
+  const step=now=>{
+    const t=Math.min(1,Math.max(0,(now-t0)/ms));
+    if(t===1){map._flyToFrame=null;map._move(L.latLng(lat,lon),z1);map._moveEnd(true);return}
+    const [k,w]=at(t*t*t*(t*(t*6-15)+10)*S); // starts and ends at rest
+    map._move(map.unproject(from.add(span.multiplyBy(k)),z0),map.getScaleZoom(w0/w,z0));
+    // phones otherwise wait for the map to stop before fetching tiles, leaving a long flight blank
+    if(now-loaded>200){loaded=now;map.eachLayer(l=>{if(l instanceof L.GridLayer)l._update()})}
+    map._flyToFrame=requestAnimationFrame(step); // the handle Leaflet cancels when anything else moves the map
+  };
+  map._flyToFrame=requestAnimationFrame(step);
+}
+// a finger or mouse button on the map stops a flight where it is
+function haltSwoop(){if(!map._flyToFrame)return;map._stop();map._flyToFrame=null;map._moveEnd(true)}
 function locate(){ // the locate button
   askCompass().then(ok=>{ // says why, if there is going to be no pointer
     if(!ok)toast('Compass access is off');else setTimeout(()=>{if(me.heading==null)toast('No compass reading from this device')},2000);
@@ -1632,7 +1662,7 @@ async function activate(){
   try{seenAlerts=JSON.parse(store.get(S.seenStore)||'[]')}catch(e){}
   LAT0=S.lat0;LON0=S.lon0;KX=Math.cos(LAT0*Math.PI/180)*111320;
   FAM=S.fam;famOf={};
-  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c);const n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
+  FAM.forEach(f=>{if(S.offsets)f.routes=[];f.lc=f.id==='Silver'?tintOf('#4A6580',.65):tintOf(f.c,f.id==='Ferry'?.6:undefined); // boat lines cross grey water, so keep more colourconst n=parseInt(f.c.slice(1),16),k=.62;f.dark='rgb('+[n>>16,n>>8&255,n&255].map(v=>Math.round(v*k)).join(',')+')';f.routes.forEach(r=>famOf[r]=f)});
   shown=new Set(FAM.map(f=>f.id));try{JSON.parse(store.get(S.hiddenStore)||'[]').forEach(x=>shown.delete(x))}catch(e){}
   key=S.builtInKey||'';pollMs=S.pollMs();
   patterns=[];stations=[];vehicles.clear();frameBox=null;lastPoll=0;errCount=0;
