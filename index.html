@@ -344,7 +344,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=108,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=109,BUILT='December 26, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -926,7 +926,11 @@ function draw(now){
     if(S.tinyDots&&z<11){s.sx=tx(s.w);s.sy=ty(s.w);s.r=2;continue} // dots this close together would break up the line
     if(!stationOn(s))continue;
     if(s.bus&&z<13)continue;
-    const X=tx(s.w),Y=ty(s.w);s.sx=X;s.sy=Y;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
+    let X=tx(s.w),Y=ty(s.w);
+    if(focus?.pat&&onTrip(s)){ // the two directions are drawn apart close in: the dot goes on the chosen trip's track
+      const n=nearest(focus.pat,s.x,s.y);if(n.d<100){const q=at(focus.pat,n.s);X=tx([q.wx,q.wy]);Y=ty([q.wx,q.wy])}
+    }
+    s.sx=X;s.sy=Y;if(X<-40||Y<-40||X>W+40||Y>H+40)continue;
     ctx.globalAlpha=onTrip(s)?1:.2;
     // zoomed out: a plain white dot that fits inside the line; zoomed in: the outlined station marker
     if(z<DETAIL_Z){

@@ -21,7 +21,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
-- **Unpublished: Build 108** on `preview` (riders at the ends of lines), waiting for Marco's review.
+- **Unpublished: Builds 108-109** on `preview` (riders at the ends of lines; in trip view, station dots sit on the chosen trip's track), waiting for Marco's review.
 - **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
 - **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
 
