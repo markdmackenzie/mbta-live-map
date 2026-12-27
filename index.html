@@ -104,11 +104,12 @@ a{color:#3a8bfd}
 .zs{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:3px;overflow:hidden}
 .leaflet-container .zs a,.zs a{display:flex;align-items:center;justify-content:center;width:40px;height:36px;color:#3f444b}
 .zs a.leaflet-disabled{opacity:.35;cursor:default}
-.track{position:relative;width:40px;height:clamp(44px,11vh,104px);cursor:pointer;touch-action:none} /* touch-action: a drag moves the knob, not the page */
+.track{position:relative;width:40px;height:var(--track,clamp(44px,11vh,104px));cursor:pointer;touch-action:none} /* touch-action: a drag moves the knob, not the page */
 .track::before{content:"";position:absolute;left:18.5px;top:7px;bottom:7px;width:3px;border-radius:2px;background:#c9cbc8}
 .track i{position:absolute;left:11px;width:18px;height:14px;margin-top:-7px;border-radius:4px;background:#fff;border:1px solid #8a8f96;box-shadow:0 1px 3px #0002;top:calc(7px + (1 - var(--v,0)) * (100% - 14px))}
-@media(max-height:520px){.track{display:none}} /* short screens keep just the buttons */
-@media(max-width:599px){#trip{left:60px;right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
+.noslide .track{display:none} /* set by fitStack() when the screen is too short for the sliders */
+.leaflet-top.leaflet-left.two{display:grid;grid-template-columns:auto auto;align-items:start} /* and, shorter still, two columns */
+@media(max-width:599px){#trip{left:var(--side,60px);right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
 #trip.board #tripStops{max-height:min(46vh,330px)}
 #trip.board #tripEnd{display:none}
 #trip li.dirh{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;line-height:18px;border-bottom:1px solid var(--line);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -122,7 +123,7 @@ a{color:#3a8bfd}
 #trip .cols p em.to{white-space:normal} /* a long destination wraps rather than being cut off */
 #trip .cols p em{display:block;font-style:normal;font-size:11px;color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:420px){#trip.board #tripStops{scrollbar-gutter:auto} #trip li.cols{gap:8px} #trip .cols p strong{min-width:3.15em} #trip .cols p small{font-size:12px} #trip .cols p em.in{margin-left:2px;font-size:10px}} /* narrow panel: keep "sched" from being cut off */
-#find{position:fixed;left:60px;top:var(--hdr,76px);width:min(340px,calc(100vw - 72px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
+#find{position:fixed;left:var(--side,60px);top:var(--hdr,76px);width:min(340px,calc(100vw - var(--side,60px) - 12px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
 #find[hidden]{display:none}
 .fh{display:flex;gap:4px;align-items:center}
 #findQ{flex:1;font:16px "Inter Tight",system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text} /* 16px stops iPhone zooming in */
@@ -330,7 +331,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=91,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=96,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -353,6 +354,7 @@ async function poll(){
 }
 
 // map
+let stackWatch=null;
 function initMap(){
   map=L.map('map',{maxZoom:17,zoomControl:false,zoomAnimation:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90,minZoom:1,worldCopyJump:true,attributionControl:true});
   const icon=(d,box='0 0 24 24')=>`<svg width="24" height="24" viewBox="${box}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -383,7 +385,8 @@ function initMap(){
   const fitHome=()=>{
     refit(); // measure the screen as it is now: after a rotation the remembered size can be out of date
     const r=document.querySelector('header .title').getBoundingClientRect();
-    const pads=[[62,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
+    const side=parseFloat(document.documentElement.style.getPropertyValue('--side'))||60;
+    const pads=[[side+2,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
     const p=pads[1]&&pads[1].z>pads[0].z?pads[1]:pads[0];
     map.fitBounds(track,{paddingTopLeft:p.tl,paddingBottomRight:[12,20],animate:false});
   };
@@ -415,6 +418,7 @@ function initMap(){
   };
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar');
     findBtn=button(bar,'Search stations and bus lines',icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20'),openFind);
+    button(bar,'Show my location',icon('M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 2v4M12 18v4M2 12h4M18 12h4'),locate);
     return bar});
   const Z0=map.getMinZoom(),Z1=map.getMaxZoom();
   control(()=>{const el=stepper({names:['Zoom in','Zoom out','Zoom level'],icons:[icon('M5 12H19M12 5V19'),icon('M5 12H19')],
@@ -429,9 +433,91 @@ function initMap(){
       ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);
+  placeControls();fitHome(); // again, now that the stack is there to be kept clear of
+  stackWatch??=new ResizeObserver(placeControls);stackWatch.observe(document.querySelector('header .title')); // the panel above can grow
+  watchPlace();
+  if(compassNeedsTap())document.addEventListener('click',()=>askCompass(),{once:true,capture:true}); // the first tap anywhere turns the pointer on
+  else listenCompass();
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
 }
-function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px')}
+// Current location: a blue dot, with a triangle for the way the device is pointing. Shared by every city. The browser is
+// asked for location on load. The compass needs a tap first on iPhone and iPad, so the locate button asks for it.
+// The position is only drawn: it isn't stored or sent anywhere.
+const ME_BLUE='#0A7CFF',ME_FAR=120000; // metres from the city's centre beyond which the button doesn't move the map
+const me={lat:null,lon:null,watch:null,heading:null,shown:null,center:false,compass:false};
+function watchPlace(){
+  if(me.watch!=null||!navigator.geolocation)return;
+  me.watch=navigator.geolocation.watchPosition(p=>{
+    me.lat=p.coords.latitude;me.lon=p.coords.longitude;
+    if(me.center){me.center=false;goToMe()}
+  },e=>{
+    if(e.code!==1)return; // no fix yet, or a passing failure: the watch carries on
+    navigator.geolocation.clearWatch(me.watch);me.watch=null;me.lat=null;
+    if(me.center){me.center=false;toast('Location access is off')}
+  },{enableHighAccuracy:true,maximumAge:5000});
+}
+function onTurn(e){ // degrees clockwise from north, for the top of the screen as it is now held
+  const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);
+  if(h!=null)me.heading=(h+(screen.orientation?.angle??window.orientation??0)+360)%360;
+}
+function listenCompass(){
+  if(me.compass)return;me.compass=true;
+  addEventListener('deviceorientationabsolute',onTurn);addEventListener('deviceorientation',onTurn);
+}
+const compassNeedsTap=()=>typeof window.DeviceOrientationEvent?.requestPermission==='function';
+// Asks for the compass where the browser requires it (only allowed from a tap). Resolves to whether it may be read.
+let compassAsk=null;
+function askCompass(){
+  if(!compassNeedsTap())return Promise.resolve(true);
+  return compassAsk||=DeviceOrientationEvent.requestPermission().then(r=>r==='granted',()=>false).then(ok=>{if(ok)listenCompass();compassAsk=null;return ok});
+}
+function goToMe(){
+  if(Math.hypot(...proj(me.lat,me.lon))>ME_FAR){toast('You\u2019re outside this map\u2019s area');return}
+  map.setView([me.lat,me.lon],Math.max(map.getZoom(),15),{animate:false});camera();
+}
+function locate(){ // the locate button
+  askCompass().then(ok=>{ // says why, if there is going to be no pointer
+    if(!ok)toast('Compass access is off');else setTimeout(()=>{if(me.heading==null)toast('No compass reading from this device')},2000);
+  });
+  if(!navigator.geolocation){toast('Location isn\u2019t available here');return}
+  if(me.lat!=null){goToMe();return}
+  me.center=true;watchPlace();
+}
+function drawMe(z){ // drawn last, so nothing covers it
+  if(me.lat==null)return;
+  const w=merc(me.lat,me.lon),X=tx(w),Y=ty(w);if(X<-40||Y<-40||X>W+40||Y>H+40)return;
+  const r=6.5+stepFor(z)*.5; // grows with the zoom steps, like the trains
+  const disc=(R,fill)=>{ctx.beginPath();ctx.arc(X,Y,R,0,7);ctx.fillStyle=fill;ctx.fill()};
+  ctx.save();ctx.globalAlpha=1;
+  disc(r*2.3,'rgba(10,124,255,.16)');
+  if(me.heading!=null){
+    if(me.shown==null)me.shown=me.heading;
+    me.shown+=(((me.heading-me.shown)%360+540)%360-180)*.2; // eased, the short way round
+    ctx.save();ctx.translate(X,Y);ctx.rotate(me.shown*Math.PI/180);
+    ctx.beginPath();ctx.moveTo(0,-r*2.8-4);ctx.lineTo(r*.65,-r-4);ctx.quadraticCurveTo(0,-r*1.35-4,-r*.65,-r-4);ctx.closePath(); // long and notched, so the point is unmistakable
+    ctx.lineJoin='round';ctx.lineWidth=3.5;ctx.strokeStyle='#fff';ctx.stroke();ctx.fillStyle=ME_BLUE;ctx.fill();ctx.restore();
+  }
+  ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=5;ctx.shadowOffsetY=1;disc(r+2.5,'#fff');
+  ctx.shadowColor='transparent';disc(r,ME_BLUE);
+  ctx.restore();
+}
+function placeControls(){const h=document.querySelector('header .title');if(h)document.documentElement.style.setProperty('--hdr',(h.getBoundingClientRect().bottom-2)+'px');fitStack()}
+// Every control in the left stack must stay reachable. As the screen gets shorter the two sliders shrink, then give way
+// to their plus and minus buttons, then the stack goes to two columns.
+const TRACK_MIN=44,STACK_FOOT=16; // shortest usable slider; room left under the stack for the credits
+function fitStack(){
+  const el=document.querySelector('.leaflet-top.leaflet-left');if(!el?.lastElementChild)return;
+  const css=document.documentElement.style,room=innerHeight-el.getBoundingClientRect().top-STACK_FOOT;
+  const height=()=>Math.max(...[...el.children].map(c=>c.getBoundingClientRect().bottom))-el.getBoundingClientRect().top;
+  el.classList.remove('noslide','two');css.removeProperty('--track');
+  let over=height()-room;
+  if(over>0){
+    const t=Math.floor(el.querySelector('.track').getBoundingClientRect().height-over/2); // two sliders share the cut
+    if(t>=TRACK_MIN)css.setProperty('--track',t+'px');
+    else{el.classList.add('noslide');if(height()>room)el.classList.add('two')}
+  }
+  css.setProperty('--side',el.classList.contains('two')?'112px':'60px');
+}
 function resize(){placeControls();DPR=window.devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR}
 
 // side-view car sprites (MBTA): leaning with speed lines when moving, doors open and lights on when stopped
@@ -485,6 +571,22 @@ function busMarker(fam,l,st){ // same 8 steps as the trains, about 10% shorter, 
     g=`<g transform="scale(${k}) translate(-100 -31)">${inner}</g>`;
   }
   return {g,L,h};
+}
+// Ferry marker, same 8 zoom steps as the trains: a pointed hull, with a white cabin once there's room for it.
+// Under way it trails a wake; at the dock its door is lit.
+function boatMarker(fam,l,st){
+  // As long as a train. What's drawn (hull alone, then cabin, then funnel) fills the height, a quarter taller than a train
+  // at the smaller steps: the pointed bow and white cabin otherwise make a boat look the smaller of the two.
+  const L=STEP_LEN[l],h=l<6?STEP_H[l]*1.25:L*.34,top=l<2?-4:l<4?-24:-32,C=fam.c,DK=fam.dark,LIT='#FFE19A';
+  let g=`<path d="M-100 -4H40Q80 -2 100 8Q84 30 60 32H-86Q-98 30 -100 18Z" fill="${l<2&&st?LIT:C}" stroke="${DK}" stroke-width="${l<4?9:4}"/>`;
+  if(l>=2)g+=`<path d="M-78 -4V-24H30Q46 -22 58 -4Z" fill="#fff" stroke="${DK}" stroke-width="${l<4?8:4}"/>`;
+  if(l>=4){
+    for(let i=0;i<5;i++)g+=`<rect x="${-68+i*21}" y="-18" width="13" height="10" rx="2" fill="#23272B"/>`;
+    g+=`<path d="M-48 -24V-32H-8L2 -24Z" fill="${C}"/><path d="M-96 14H86" stroke="#fff" stroke-width="5"/>`;
+  }
+  if(st&&l>=2)g+=`<rect x="-30" y="-20" width="18" height="24" fill="${LIT}" stroke="#9EA3A9" stroke-width="2"/>`;
+  if(!st&&l>=3)g+=`<path d="M-108 16h-22M-106 30h-32M-104 3h-14" stroke="${C}" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+  return {g:`<g transform="scale(${L/200},${h/(32-top)}) translate(0 ${-(32+top)/2})">${g}</g>`,L,h};
 }
 function markerSVG(fam,l,st){
   if(fam.id==='Silver'){const m=busMarker(fam,l,st);return wrapMarker(m.g,m.L,m.h)}
@@ -768,6 +870,7 @@ function draw(now){
     if(fam===BUS){drawBus(v,X,Y,p.wang,z,chosen);v.hit=[X,Y];ctx.globalAlpha=1;continue}
     v.hit=drawCar(fam,atStop,X,Y,ang,fam.id==='Silver'?lw*.6:p.pat&&sharedAt(p.pat,p.s)?lw*2:lw,z,chosen,carLetter(v,p,z),v.crowd);ctx.globalAlpha=1;
   }
+  drawMe(z);
   hoverCursor();
 }
 // Station names sit right next to their dot. They keep clear of the lines themselves, other names and
@@ -885,7 +988,10 @@ function renderTrip(){
   const v=vehicles.get(f.vid),ids=f.stopIds,nm=id=>stopInfo[id]?.name||'';
   const fam=lookOf(f.route);$('trip').hidden=false;$('trip').style.setProperty('--c',fam.id==='Silver'?'#4A6580':fam.c);
   $('tripTitle').textContent=lineName(f.route)+' to '+(f.headsign||nm(ids[ids.length-1]));
-  $('tripFrom').textContent=ids.length?'From '+nm(ids[0]):'';
+  $('tripFrom').textContent=[S.vehicleName?.(f.vid),ids.length?'From '+nm(ids[0]):''].filter(Boolean).join(' \u00b7 '); // the vehicle's own name, where it has one
+  const late=v&&!v.gone?S.lateness?.(f.vid):null; // whole minutes behind schedule (negative: ahead)
+  if(late!=null){const b=document.createElement('b');b.textContent=late>2?late+' min late':late<-2?-late+' min early':'On time';if(late>2)b.style.color='#B3261E';
+    $('tripFrom').append($('tripFrom').textContent?' \u00b7 ':'',b)}
   const list=$('tripStops'),end=$('tripEnd'),keep=list.scrollTop;
   if(!v||v.gone){list.innerHTML='<li>This vehicle is no longer reporting.</li>';end.innerHTML='';return}
   // start at the stop the car is at or heading to; failing that, the first one with a prediction
@@ -1129,7 +1235,7 @@ function renderBoard(){
   const keys=Object.keys(groups).sort((a,c)=>isExtra(a)-isExtra(c)),one=keys.length===1?lookOf(groups[keys[0]][0]):null;
   el.hidden=false;el.classList.add('board');el.style.setProperty('--c',!one?'#3f444b':one.id==='Silver'?'#4A6580':one.c);
   $('tripTitle').textContent=b.name;
-  $('tripFrom').textContent=bus?'Bus '+busName(b.routes[0]):keys.length>1?keys.map(famName).join(', '):b.routes.length>1?famName(keys[0])+' '+b.routes.map(tagOf).join(', '):lineName(b.routes[0]);
+  $('tripFrom').textContent=bus?'Bus '+busName(b.routes[0]):keys.length>1?keys.map(famName).join(', '):b.routes.length>1?famName(keys[0])+' '+b.routes.map(tagOf).filter((t,i,a)=>t!==b.name&&a.indexOf(t)===i).join(', '):lineName(b.routes[0]);
   let html='';
   if(b.rows)for(const k of keys){
     const rows=b.rows.filter(x=>groups[k].includes(x.route));

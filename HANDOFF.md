@@ -9,12 +9,11 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 91** (published 2026-12-26).
-  - 88: each city in its own file, loaded on demand; `version.json`
-  - 89: ferry layer for Boston (not yet seen with live boats)
-  - 90: vehicles move only along the track, else fade out and in
-  - 91: half-arrow stand-in and unused code removed
+- **Live: Build 96** (published 2026-12-26).
+  - 92-94: Washington State Ferries in Seattle, boat names, late / on time; larger boat markers
+  - 95-96: current-location dot and direction pointer (all cities); left stack fits short screens
 - **On `preview`, not published:** nothing.
+- **Waiting on Marco:** testing in the live build, especially the direction pointer (he saw none on Build 95) and ferries against the live feed.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
@@ -124,13 +123,19 @@ Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (
 ### On-screen UI (Marco wants only this; Build 61)
 
 - **Title module** (top-left): "MBTA Service Map", then the layer toggles, then "N vehicles · updated N seconds ago" (only the last part changes length). No status dot. "About" sits at the right of the title row (Build 72).
-- **One vertical stack under it:** search, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
+- **One vertical stack under it:** search, locate, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
 - **Never cover the tapped thing:** when a panel opens over the tapped car or stop, `uncover` slides the map up (stops: `showStop`; cars: `showCar`).
 - **Focused name:** the station or stop whose arrivals are showing is one point larger and black (`hasFocus`), at any zoom.
 - **Arrivals / trip panel:** bottom right; on phones it fills the width right of the stack.
 - **Brightness** (`setStrength`, 0 to 1): 0 hides the basemap; 0.7 is full opacity; above that the tiles are darkened and given more contrast. Not saved between loads. Default is `LOOK.map * .7`.
 - **Credits:** bottom-right.
 - Hidden: Filters. City popup on the title (Build 87).
+
+### Current location (Build 95)
+
+Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities get it with no work. Location is asked for on load; the dot (`#0A7CFF`, grows with the zoom steps, drawn last) doesn't move the map. The locate button under Search centres on it (not if more than 120 km from the city) and, where the browser requires a tap (iPhone, iPad), asks for compass access for the pointer. Position is not stored or sent. From Build 96 the first tap anywhere also asks for the compass; Marco saw the dot but no pointer on Build 95, so confirm on his device (a toast says if access is off or no reading arrives).
+
+**Left stack (Build 96, Marco's order):** as the screen gets shorter, `fitStack()` shrinks the two sliders (min 44 px), then drops them for plus and minus only, then goes to two columns (`--side` moves the panels beside it).
 
 ### Every load starts the same (Marco's rule, Build 64)
 
@@ -170,10 +175,12 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Seattle: OneBusAway Puget Sound, `OBA_KEY='TEST'` (shared, throttled). Marco requested a personal key on 2026-12-24 (up to 20 days). 1 and 2 Lines side by side on shared track, Link car art after Marco's photo (no agency logos), 1/2 labels southbound Lynnwood to International District, buses every 30 s. No Sounder.
 - **`version.json` must match `BUILD`** on every build (the update check reads it).
 
-## Ferry layer (Build 89, Boston)
+## Ferry layer (Build 89 Boston, Build 92 Seattle)
 
 - Fourth toggle "Ferry" (`S.ferry`). `loadExtra('Ferry',4)` fetches the routes on first use; dock names drop gate and North/South so Long Wharf is one stop. Dashed teal `#008EAA` routes; boat marker in `cities/boston.js` (`boatMarker`, through the adapter's `markers`). Boats off their drawn route are shown where they report. No riders animation.
-- Built and checked with mock vehicles only; not yet seen with live boats.
+- Built and checked with mock vehicles only; not yet seen with live boats. `boatMarker` is in `index.html`, shared.
+- **Seattle (WSF, OBA agency 95):** `loadFerries()` in `cities/seattle.js`. Each direction is its own route (38), so track and docks are fetched once per crossing (19 requests, cached a day) and mirrored, busiest first, drawn as they arrive. Boats: one `vehicles-for-agency/95` request per poll, only those on a predicted trip, at their reported `location` (not `tripStatus.position`, which was kilometres off for some). WSDOT's own vessel API (needs an access code) is not used. Boat names: `BOATS` maps WSF vessel numbers (the number in the OBA vehicle id) to names, shown in the trip panel through the adapter's `vehicleName`.
+- `boatMarker` (Build 93): as long as a train at every step, a quarter taller than a train at steps 1-6 (Marco wants boats to look as large as trains).
 
 ## Vehicle movement (Build 90)
 
@@ -181,6 +188,5 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 
 ## Open items
 
-- Short landscape screens: the Reset button was cut off at the bottom in simulation. Offered to tighten the stack; no answer yet.
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
 - Later cities: back to the San Francisco Bay Area (BART code is parked in `cities/sanfrancisco.js`).

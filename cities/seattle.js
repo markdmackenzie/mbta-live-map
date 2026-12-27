@@ -1,4 +1,4 @@
-// Seattle: Link and King County Metro via OneBusAway, the Link car art and line numbers.
+// Seattle: Link, King County Metro and Washington State Ferries via OneBusAway, the Link car art and line numbers.
 // Loaded by index.html only when this city is chosen. It may use the page's shared helpers and state.
 registerCity((()=>{
 /* ================= Seattle ================= */
@@ -89,6 +89,75 @@ async function alerts(routes,buses){
     .map(x=>({id:x.id,attributes:{header:x.summary?.value||x.description?.value||'',severity:SEVERITY[x.severity]||0,service_effect:'Alert'}}));
   return {data};
 }
+// Washington State Ferries (agency 95). The feed lists each direction of a crossing as its own route ("A - B" and
+// "B - A"), so track and docks are fetched once per crossing and mirrored. Loaded the first time they're wanted, busiest
+// first, and each crossing is drawn as it arrives (the shared key allows about one request a second).
+const FERRY='95',BUSY=['Seattle','Edmonds','Mukilteo','Fauntleroy'];
+// The feed names boats only by number. These are WSF's vessel numbers (wsdot.com/ferries/vesselwatch).
+const BOATS={1:'Cathlamet',2:'Chelan',15:'Issaquah',17:'Kaleetan',18:'Kitsap',19:'Kittitas',25:'Puyallup',28:'Sealth',30:'Spokane',32:'Tacoma',
+  33:'Tillikum',36:'Walla Walla',37:'Wenatchee',38:'Yakima',52:'Kennewick',65:'Chetzemoka',66:'Salish',68:'Tokitae',69:'Samish',74:'Chimacum',75:'Suquamish'};
+const behind={}; // boat id -> seconds behind its timetable, from the latest reply
+const ferry={}; // route id -> {from, to, dir, names}
+const docks={}; // stop id -> [x, y]
+const drawn=new Set(); // ferry route ids already on the map
+let ferryLoad=null,ferrySituations=[],lastBoats=[];
+async function loadFerries(){
+  const fam=FAM.find(f=>f.id==='Ferry');
+  const list=(await cached('routes-for-agency/'+FERRY+'.json',36e5)).list;
+  const crossings={};
+  for(const r of list){
+    const [from,to]=r.longName.split(' - ');if(!to)continue;
+    ferry[r.id]={from,to};famOf[r.id]=fam;
+    (crossings[[from,to].sort().join('|')]||=[]).push(r.id);
+  }
+  fam.routes=Object.keys(ferry);
+  poll(); // boats can show before their routes are drawn
+  const rank=k=>{const i=BUSY.findIndex(n=>k.split('|').includes(n));return i<0?BUSY.length:i};
+  for(const key of Object.keys(crossings).sort((a,b)=>rank(a)-rank(b))){
+    const ids=crossings[key];if(ids.every(id=>drawn.has(id)))continue;
+    const first=ids[0],g=(await routeStops(first))[0];if(!g||!g.lines.length||g.stops.length<2)continue;
+    const line=longest(g.lines),added=[];
+    for(const id of ids){
+      const mirror=ferry[id].from!==ferry[first].from;
+      const ll=mirror?[...line].reverse():line,stops=mirror?[...g.stops].reverse():g.stops;
+      const a=stops[0],z=stops[stops.length-1];
+      // boards have two columns: west and east, or south and north for a crossing that runs mostly up and down
+      const dLat=z.lat-a.lat,dLon=(z.lon-a.lon)*Math.cos(a.lat*Math.PI/180),upDown=Math.abs(dLat)>2*Math.abs(dLon);
+      Object.assign(ferry[id],{dir:(upDown?dLat>0:dLon>0)?1:0,names:upDown?['Southbound','Northbound']:['Westbound','Eastbound']});
+      railStops[id]=new Set(stops.map(s=>s.pid));
+      added.push(Object.assign(makePattern(id,ferry[id].dir,ll),{stopIds:stops.map(s=>s.id)}));
+      drawn.add(id);
+    }
+    const sts=[];
+    for(const s of g.stops){
+      stopInfo[s.id]={pid:s.pid,name:s.name};(platforms[s.pid]||=new Set()).add(s.id);
+      const [x,y]=proj(s.lat,s.lon);docks[s.id]=[x,y];
+      if(![...stations,...sts].some(o=>o.ids.includes(s.pid)))sts.push({name:s.name,ids:[s.pid],x,y,w:merc(s.lat,s.lon),fams:['Ferry'],bus:false,xfer:false,both:false});
+    }
+    patterns=[...added,...patterns];stations=[...stations,...sts];finishStatic(); // added first, so it draws underneath
+  }
+}
+// A boat's reported position is used as it is: the feed's estimate along the route can be kilometres out on open water.
+// Only boats on a predicted trip are shown.
+async function ferryVehicles(){
+  const d=await cached('vehicles-for-agency/'+FERRY+'.json',5000),trips=byId(d.references.trips),out=[];
+  ferrySituations=d.references.situations||[];
+  for(const x of d.list){
+    const st=x.tripStatus,route=trips[st?.activeTripId]?.routeId;
+    if(!st?.predicted||!x.location||!ferry[route])continue;
+    behind[x.vehicleId]=st.scheduleDeviation;
+    const [px,py]=proj(x.location.lat,x.location.lon),docked=Object.values(docks).some(([a,b])=>Math.hypot(a-px,b-py)<300);
+    out.push({id:x.vehicleId,attributes:{latitude:x.location.lat,longitude:x.location.lon,bearing:(450-(st.orientation||0))%360,
+        direction_id:ferry[route].dir||0,current_status:docked?'STOPPED_AT':'IN_TRANSIT_TO'},
+      relationships:{route:{data:{id:route}},trip:{data:{id:st.activeTripId}},stop:{data:{id:st.nextStop}}}});
+  }
+  return out;
+}
+function ferryAlerts(){ // they arrive with the boat positions
+  const now=Date.now();
+  return {data:ferrySituations.filter(x=>!x.activeWindows?.length||x.activeWindows.some(w=>(!w.from||w.from<=now)&&(!w.to||w.to>=now)))
+    .map(x=>({id:x.id,attributes:{header:x.summary?.value||x.description?.value||'',severity:SEVERITY[x.severity]||0,service_effect:'Alert'}}))};
+}
 async function busVehicles(){
   const out=new Map(),sit=new Map();
   for(const a of BUS_AGENCIES){
@@ -143,6 +212,7 @@ async function arrivals(stopIds,routes,live){
       const ends=a.totalStopsInTrip&&a.stopSequence>=a.totalStopsInTrip-1;
       data.push({attributes:{arrival_time:iso(arr),departure_time:ends?null:iso(dep),direction_id:+(refs[a.tripId]?.directionId||0),schedule_relationship:''},
         relationships:{route:{data:{id:a.routeId}},trip:{data:{id:a.tripId}}}});
+      if(ferry[a.routeId])data[data.length-1].attributes.direction_id=ferry[a.routeId].dir||0;
       included.push({type:'trip',id:a.tripId,attributes:{headsign:a.tripHeadsign}});
     }
   }
@@ -198,25 +268,28 @@ function markShared(){
   }
 }
 const SEA={
-  id:'sea',name:'Sound Transit',tz:'America/Los_Angeles',agency:'the data feed',rail:false,subwayLabel:'Link',busMs:30000,seenStore:'seaAlertsSeen',
-  dataCredit:'Train, bus and alert data: Sound Transit and King County Metro, via <a href="https://onebusaway.org" target="_blank" rel="noopener">OneBusAway</a>',
-  notAffiliated:'Not affiliated with or endorsed by Sound Transit or King County Metro.',
+  id:'sea',name:'Sound Transit',ferry:true,markers:{Ferry:boatMarker},tz:'America/Los_Angeles',agency:'the data feed',rail:false,subwayLabel:'Link',busMs:30000,seenStore:'seaAlertsSeen',
+  dataCredit:'Train, bus and alert data: Sound Transit and King County Metro, via <a href="https://onebusaway.org" target="_blank" rel="noopener">OneBusAway</a>. Ferry data: Washington State Ferries',
+  notAffiliated:'Not affiliated with or endorsed by Sound Transit, King County Metro or Washington State Ferries.',
   lineName:r=>famOf[r]&&famOf[r]!==BUS?famOf[r].name:'Bus '+busName(r),
   famName:id=>FAM.find(f=>f.id===id)?.name||id,
-  tagOf:r=>famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
+  tagOf:r=>ferry[r]?ferry[r].to:famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
   skipBus:r=>!busNames[r], // the bus feed includes Link trains
-  letter:linkNumber,tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
-  credit:'Transit data: Sound Transit and King County Metro via OneBusAway',loading:'Loading Link lines and stations…',
+  letter:linkNumber,lateness:id=>behind[id]==null?null:Math.round(behind[id]/60),vehicleName:id=>id.startsWith(FERRY+'_')?BOATS[id.slice(FERRY.length+1)]:'',tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
+  credit:'Transit data: Sound Transit and King County Metro via OneBusAway; ferries: WSF',loading:'Loading Link lines and stations…',
   noTrains:'No trains are reporting right now. Link runs from about 5 AM to 1 AM.',
   fam:[
     {id:'L1',name:'1 Line',c:'#28813F',routes:['40_100479']},
-    {id:'L2',name:'2 Line',c:'#007CAD',routes:['40_2LINE']}
+    {id:'L2',name:'2 Line',c:'#007CAD',routes:['40_2LINE']},
+    {id:'Ferry',name:'Ferry',c:'#008EAA',routes:[]} // filled when first wanted
   ],
   pollMs:()=>10000,
   async get(path){
     const u=new URL(path,'https://x/'),p=u.pathname,f=n=>(u.searchParams.get('filter['+n+']')||'').split(',').filter(Boolean);
     if(p==='/route_patterns')return routePatterns(f('route'));
     if(p==='/vehicles')return f('route_type').length?busVehicles():routeVehicles(f('route'));
+    if(p==='/routes'&&f('id').length&&f('id').every(id=>ferry[id]))return {data:f('id').map(id=>{const r=ferry[id],to=[];to[r.dir||0]=r.to;return {id,attributes:{direction_names:r.names||[],direction_destinations:to}}})};
+    if(p==='/alerts'&&f('route_type').includes('4'))return ferryAlerts();
     if(p==='/routes'){
       if(f('type').length)return busList();
       const data=[];for(const id of f('id')){const g=await routeStops(id),to=[];g.forEach(x=>to[x.dir]=x.name);data.push({id,attributes:{direction_names:[],direction_destinations:to}})}
@@ -227,8 +300,9 @@ const SEA={
     if(p==='/predictions'&&f('trip').length)return tripPredictions(f('trip')[0]);
     return arrivals(f('stop'),f('route'),p==='/predictions');
   },
-  all(){return FAM.flatMap(f=>f.routes).join(',')},
+  all(){return FAM.filter(f=>f.id!=='Ferry').flatMap(f=>f.routes).join(',')},
   async loadRail(){},
+  loadFerry(){return ferryLoad||=loadFerries().catch(e=>{ferryLoad=null;throw e})}, // after a failure, carries on where it stopped
   async load(){
     const rp=await this.get('/route_patterns?filter[route]='+this.all());
     const inc={};rp.included.forEach(o=>inc[o.type+':'+o.id]=o);
@@ -248,14 +322,19 @@ const SEA={
     merged.forEach(s=>s.both=s.fams.length>1);
     patterns=pats;stations=merged;finishStatic();markShared();
   },
-  async fetchLive(){return (await this.get('/vehicles?filter[route]='+this.all())).data},
+  async fetchLive(){
+    const trains=(await this.get('/vehicles?filter[route]='+this.all())).data;
+    if(!shown.has('Ferry')||!Object.keys(ferry).length)return trains;
+    try{lastBoats=await ferryVehicles()}catch(e){} // a missed reply leaves the boats as they were, and the trains unaffected
+    return [...trains,...lastBoats];
+  },
   snap(route,dir,x,y,prevPat){
     let cands=patterns.filter(p=>p.route===route&&p.dir===dir);
     if(!cands.length)cands=patterns.filter(p=>p.route===route);
     let best=null;
     for(const p of cands){const r=nearest(p,x,y);if(!best||r.d<best.d)best={pat:p,...r}}
     if(prevPat&&best&&prevPat!==best.pat&&cands.includes(prevPat)){const r=nearest(prevPat,x,y);if(r.d<best.d+20)best={pat:prevPat,...r}}
-    const lim=famOf[route]?.id==='Silver'?80:400; // farther than this, a bus is drawn where it reports
+    const lim=famOf[route]?.id==='Silver'?80:famOf[route]?.id==='Ferry'?150:400; // farther than this, a bus is drawn where it reports
     return best&&best.d<lim?best:null;
   },
   ingest(list,now){
@@ -268,8 +347,8 @@ const SEA={
       // Guard against momentary bad GPS. A reading is suspect if it is farther from the last good one than 300 m plus
       // 35 m/s, or newly off the route. A vehicle already on screen stays put until that repeats. Buses can detour, so
       // one that stays off route is drawn where it reports. Trains can't, so theirs fades out on the 3rd reading.
-      const bus=famOf[route].id==='Silver';
-      const rail=famOf[route].id==='Rail';
+      const boat=famOf[route].id==='Ferry',bus=famOf[route].id==='Silver'||boat; // like a bus, a boat may leave its drawn route
+      const rail=famOf[route].id==='Rail'||boat;
       const jump=old?.fix&&Math.hypot(x-old.fix.x,y-old.fix.y)>(rail?600+.045*(now-old.fix.t):300+.035*(now-old.fix.t));
       if(old&&!old.gone&&(jump||(!sn&&!(bus&&old.off)))){
         old.badSince=old.badSince||now;
