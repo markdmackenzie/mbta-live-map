@@ -217,4 +217,4 @@ Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Commu
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
 - Later cities: see the San Francisco section (BART code is parked in `cities/sanfrancisco.js`).
 
-- **Unpublished: Build 116** on `preview`: new app icon.
+- **Unpublished: Builds 116–117** on `preview`: new app icon.
