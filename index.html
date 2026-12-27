@@ -334,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=102,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=103,BUILT='December 26, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -830,7 +830,7 @@ function offsetPath(p,a,b,o){
 function segIndex(p,s){const C=p.stopS;let lo=1,hi=C.length-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<s)lo=m+1;else hi=m}return lo}
 // how strongly lines draw relative to cars: tint (1 = full colour, lower = mixed toward white), line width factor,
 // and an optional soft shadow under cars. Overridable from the address bar: ?tint=.55&lw=.72&shadow=1
-const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2),base:q.get('base')||'voyager',map:n('map',.45)}})();
+const LOOK=(()=>{const q=new URLSearchParams(location.search),n=(k,d)=>{const v=parseFloat(q.get(k));return isFinite(v)?v:d};return {tint:n('tint',.3),lw:n('lw',.3),shadow:n('shadow',2),base:q.get('base')||'voyager',map:n('map',.75)}})();
 const DEFAULT_STRENGTH=LOOK.map*.7;
 let strength=DEFAULT_STRENGTH;
 function paintStrength(){

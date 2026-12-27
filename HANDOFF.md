@@ -15,6 +15,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
   - 101: "Loading ferries…" beside the toggles; Seattle asks for boat positions before the ferry tracks
   - 102: every loading message waits 2 s and stays at least 1 s (see Working agreement)
+- **On `preview`, not published: Build 103:** default brightness raised to Marco's screenshot setting (`LOOK.map` .75).
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
@@ -142,7 +143,7 @@ Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities g
 
 ### Every load starts the same (Marco's rule, Build 64)
 
-Subway layer only, default brightness (basemap at 45%), and the whole subway framed as tightly as possible clear of the title panel and controls (`fitHome`). The Reset button returns to exactly this state. Do not save layers, brightness or view between loads.
+Subway layer only, default brightness (basemap at 75%, Build 103; was 45%), and the whole subway framed as tightly as possible clear of the title panel and controls (`fitHome`). The Reset button returns to exactly this state. Do not save layers, brightness or view between loads.
 
 ## Keys
 
