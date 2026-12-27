@@ -127,6 +127,7 @@ async function loadFerries(){
     (crossings[[from,to].sort().join('|')]||=[]).push(r.id);
   }
   fam.routes=Object.keys(ferry);
+  try{await ferryVehicles()}catch(e){} // ask for the boats ahead of the 19 track requests, which would otherwise queue first
   poll(); // boats can show before their routes are drawn
   const rank=k=>{const i=BUSY.findIndex(n=>k.split('|').includes(n));return i<0?BUSY.length:i};
   for(const key of Object.keys(crossings).sort((a,b)=>rank(a)-rank(b))){

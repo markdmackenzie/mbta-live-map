@@ -334,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=100,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=101,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -347,7 +347,7 @@ async function poll(){
     const any=[...vehicles.values()].some(v=>!v.gone);
     $('msg').style.display=any?'none':'block';
     if(!any)$('msg').textContent=S.noTrains;
-    renderChips();tickStatus();
+    renderChips();tickStatus();if(ferryWait)loadNote();
   }catch(e){
     if(g!==gen)return;
     errCount++;$('dot').className='err';
@@ -1458,13 +1458,19 @@ function ingestBuses(list,now){
 // If the first buses are slow to arrive (over 2 s), show it beside the buttons until they do. Once showing it stays
 // at least 1 s, so it never flashes; turning Bus off clears it at once.
 let busShowTimer=0,busHideTimer=0,busShownAt=0;
-function busLoading(text){
+// Ferries share it: they wait until a boat is on the map, or their first load has finished with none running.
+let busText='',ferryWait=false;
+const boatsShown=()=>[...vehicles.values()].some(v=>!v.gone&&famOf[v.route]?.id==='Ferry');
+function busLoading(text){busText=text||'';loadNote()}
+function loadNote(){
+  if(ferryWait&&boatsShown())ferryWait=false;
+  const text=busText&&ferryWait?'Loading buses and ferries\u2026':busText||(ferryWait?'Loading ferries\u2026':'');
   const el=$('busLoad'),hide=()=>{el.hidden=true};
   clearTimeout(busHideTimer);
   if(!text){
     clearTimeout(busShowTimer);busShowTimer=0;
     const left=busShownAt+1000-performance.now();
-    if(el.hidden||!on.bus||left<=0)hide();else busHideTimer=setTimeout(hide,left);
+    if(el.hidden||!(on.bus||on.ferry)||left<=0)hide();else busHideTimer=setTimeout(hide,left);
     return;
   }
   el.lastChild.textContent=text;
@@ -1489,13 +1495,15 @@ function applyLayers(){
   closeTrip();
   shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>!isExtra(id)):[]);
   if(on.bus)shown.add('Bus');else for(const v of vehicles.values())if(v.bus)vehicles.delete(v.id);
+  ferryWait=on.ferry&&!boatsShown();
   busLoading(awaitingBuses()?'Loading buses\u2026':'');
   for(const [layer,fam] of [['rail','Rail'],['ferry','Ferry']])if(on[layer])shown.add(fam);else for(const v of vehicles.values())if(famOf[v.route]?.id===fam)vehicles.delete(v.id);
   $('layer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',on[b.dataset.l]));
   clearInterval(busTimer);if(on.bus){busTimer=setInterval(pollBuses,S.busMs);pollBuses()}
   pollAlerts();
   if(on.rail)S.loadRail().then(()=>{if(on.rail)poll()}).catch(()=>setNote('Couldn\u2019t load commuter rail; turn it off and on to retry'));
-  if(on.ferry)S.loadFerry().then(()=>{if(on.ferry)poll()}).catch(()=>setNote('Couldn\u2019t load ferries; turn it off and on to retry'));
+  if(on.ferry)S.loadFerry().then(async()=>{if(!on.ferry)return;await poll();if(!errCount){ferryWait=false;loadNote()}})
+    .catch(()=>{ferryWait=false;loadNote();setNote('Couldn\u2019t load ferries; turn it off and on to retry')});
   tickStatus();
 }
 function toggleLayer(k){on[k]=!on[k];applyLayers()} // not remembered: every load starts with just the subway
