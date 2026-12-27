@@ -262,7 +262,8 @@ function moveAnim(c,sn,x,y,wang,now,since,every){
 }
 function curPos(v,now){
   const a=v.anim;if(a.warp&&now-a.t0<FADE_MS)return a.warp; // still fading out at the old spot
-  const t=a.dur?Math.min(1,(now-a.t0)/a.dur):1;
+  let t=a.dur?Math.max(0,Math.min(1,(now-a.t0)/a.dur)):1;
+  if(a.ease)t=1-(1-t)**3; // braking into place
   let r;
   if(a.pat){const s=a.s0+(a.s1-a.s0)*t;const q=at(a.pat,s);r={x:q.x,y:q.y,wx:q.wx,wy:q.wy,wang:q.wang,s,pat:a.pat}}
   else{const x=a.x0+(a.x1-a.x0)*t,y=a.y0+(a.y1-a.y0)*t,w=mercM(x,y);r={x,y,wx:w[0],wy:w[1],wang:a.wang,pat:null}}
@@ -344,7 +345,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=109,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=110,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -370,13 +371,31 @@ function startNote(){
 }
 
 // polling
+// On a city's first positions, a few of the subway cars in view run in along their track to where they really are,
+// one after another, so the map doesn't open looking like a still picture.
+const RUN_IN={cars:8,px:170,ms:1800,gap:140};
+function runIn(now){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const dist=RUN_IN.px/(K*256/(40075017*Math.cos(LAT0*Math.PI/180))); // meters of track that long on screen
+  const can=[...vehicles.values()].filter(v=>{
+    if(v.gone||v.bus||!v.anim.pat||famOf[v.route]?.id==='Rail'||famOf[v.route]?.id==='Ferry'||v.anim.s1<dist/2)return false;
+    const q=at(v.anim.pat,v.anim.s1),X=tx([q.wx,q.wy]),Y=ty([q.wx,q.wy]);
+    return X>0&&Y>0&&X<W&&Y<H;
+  });
+  const n=Math.min(RUN_IN.cars,can.length);
+  for(let i=0;i<n;i++){
+    const v=can[Math.floor((i+Math.random())*can.length/n)],a=v.anim,t0=now+i*RUN_IN.gap; // spread across the lines
+    v.anim={pat:a.pat,s0:Math.max(0,a.s1-dist),s1:a.s1,t0,dur:RUN_IN.ms,ease:true};v.born=t0;
+  }
+}
+
 async function poll(){
   clearTimeout(timer);const g=gen;
   if(!S||!map)return;
   if(document.hidden){timer=setTimeout(poll,2000);return}
   try{
     const list=await S.fetchLive();if(g!==gen)return;
-    lastPoll=performance.now();S.ingest(list,lastPoll);errCount=0;$('dot').className='ok';
+    const first=!lastPoll;lastPoll=performance.now();S.ingest(list,lastPoll);if(first)runIn(lastPoll);errCount=0;$('dot').className='ok';
     const finish=()=>{
       const any=[...vehicles.values()].some(v=>!v.gone);
       $('msg').style.display=any?'none':'block';
