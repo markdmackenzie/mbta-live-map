@@ -334,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=104,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=105,BUILT='December 26, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -414,6 +414,7 @@ function initMap(){
   const track=L.latLngBounds(patterns.flatMap(p=>p.pts.map(([x,y])=>unproj(x,y)))); // the subway itself (rail isn't loaded yet), without b's margin
   const fitHome=()=>{
     refit(); // measure the screen as it is now: after a rotation the remembered size can be out of date
+    if(S.home){map.setView([S.home.lat,S.home.lon],S.home.z,{animate:false});return} // a city may name its own view
     const r=document.querySelector('header .title').getBoundingClientRect();
     const side=parseFloat(document.documentElement.style.getPropertyValue('--side'))||60;
     const pads=[[side+2,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
