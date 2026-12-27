@@ -19,6 +19,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 104: darker station names (`#4A4A4A`, bus stops `#7A7A7A`)
   - 105: Boston opens (and Reset returns) to downtown at zoom 13.25, from Marco's screenshot (`home` in `cities/boston.js`)
 - **On `preview`, not published: Build 106:** Seattle opens (and Reset returns) to 47.606, -122.347 at zoom 11.5, from Marco's screenshot (`home` in `cities/seattle.js`).
+- **Build 107 (on `preview`):** Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults.
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
@@ -146,7 +147,7 @@ Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities g
 
 ### Every load starts the same (Marco's rule, Build 64)
 
-Subway layer only, default brightness (basemap at 75%, Build 103; was 45%), and the whole subway framed as tightly as possible clear of the title panel and controls (`fitHome`), unless the city names a `home` view (Boston and Seattle). The Reset button returns to exactly this state. Do not save layers, brightness or view between loads.
+Subway layer only (Seattle: plus Ferry), default brightness (basemap at 75%, Build 103; was 45%), and the whole subway framed as tightly as possible clear of the title panel and controls (`fitHome`), unless the city names a `home` view (Boston and Seattle). The Reset button returns to exactly this state. Do not save layers, brightness or view between sessions; within one, each city keeps its own across city changes (Build 107).
 
 ## Keys
 

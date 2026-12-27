@@ -299,7 +299,7 @@ const SEA={
   tagOf:r=>ferry[r]?ferry[r].to:famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
   skipBus:r=>!busNames[r], // the bus feed includes Link trains
   moreBuses:()=>inView().some(a=>!asked.has(a)), // has the view reached another company?
-  letter:linkNumber,lateness:id=>behind[id]==null?null:Math.round(behind[id]/60),vehicleName:id=>id.startsWith(FERRY+'_')?BOATS[id.slice(FERRY.length+1)]:'',tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,home:{lat:47.606,lon:-122.347,z:11.5},lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
+  letter:linkNumber,lateness:id=>behind[id]==null?null:Math.round(behind[id]/60),vehicleName:id=>id.startsWith(FERRY+'_')?BOATS[id.slice(FERRY.length+1)]:'',tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,startOn:{ferry:true},home:{lat:47.606,lon:-122.347,z:11.5},lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
   credit:'Transit data: Sound Transit and King County Metro via OneBusAway; ferries: WSF',loading:'Loading Link lines and stations…',
   noTrains:'No trains are reporting right now. Link runs from about 5 AM to 1 AM.',
   fam:[
