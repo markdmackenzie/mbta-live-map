@@ -263,7 +263,7 @@ function moveAnim(c,sn,x,y,wang,now,since,every){
 function curPos(v,now){
   const a=v.anim;if(a.warp&&now-a.t0<FADE_MS)return a.warp; // still fading out at the old spot
   let t=a.dur?Math.max(0,Math.min(1,(now-a.t0)/a.dur)):1;
-  if(a.ease)t=1-(1-t)**3; // braking into place
+  if(a.ease)t=t<.7?t/.85:1-(1-t)**2/.51; // steady running, then braking over the last 30%
   let r;
   if(a.pat){const s=a.s0+(a.s1-a.s0)*t;const q=at(a.pat,s);r={x:q.x,y:q.y,wx:q.wx,wy:q.wy,wang:q.wang,s,pat:a.pat}}
   else{const x=a.x0+(a.x1-a.x0)*t,y=a.y0+(a.y1-a.y0)*t,w=mercM(x,y);r={x,y,wx:w[0],wy:w[1],wang:a.wang,pat:null}}
@@ -345,7 +345,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=110,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=111,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -371,21 +371,21 @@ function startNote(){
 }
 
 // polling
-// On a city's first positions, a few of the subway cars in view run in along their track to where they really are,
-// one after another, so the map doesn't open looking like a still picture.
-const RUN_IN={cars:8,px:170,ms:1800,gap:140};
+// On a city's first positions, a few of the moving subway cars in view are shown finishing the last few seconds of their
+// run: already under way, unhurried, each at its own pace, braking gently into where they are reported.
+const RUN_IN={cars:8,px:[22,40],ms:5000};
 function runIn(now){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const dist=RUN_IN.px/(K*256/(40075017*Math.cos(LAT0*Math.PI/180))); // meters of track that long on screen
+  const ppm=K*256/(40075017*Math.cos(LAT0*Math.PI/180)),far=RUN_IN.px[1]/ppm; // screen pixels per meter of track
   const can=[...vehicles.values()].filter(v=>{
-    if(v.gone||v.bus||!v.anim.pat||famOf[v.route]?.id==='Rail'||famOf[v.route]?.id==='Ferry'||v.anim.s1<dist/2)return false;
+    if(v.gone||v.bus||v.stopped||!v.anim.pat||famOf[v.route]?.id==='Rail'||famOf[v.route]?.id==='Ferry'||v.anim.s1<far)return false;
     const q=at(v.anim.pat,v.anim.s1),X=tx([q.wx,q.wy]),Y=ty([q.wx,q.wy]);
     return X>0&&Y>0&&X<W&&Y<H;
   });
   const n=Math.min(RUN_IN.cars,can.length);
   for(let i=0;i<n;i++){
-    const v=can[Math.floor((i+Math.random())*can.length/n)],a=v.anim,t0=now+i*RUN_IN.gap; // spread across the lines
-    v.anim={pat:a.pat,s0:Math.max(0,a.s1-dist),s1:a.s1,t0,dur:RUN_IN.ms,ease:true};v.born=t0;
+    const v=can[Math.floor((i+Math.random())*can.length/n)],a=v.anim; // spread across the lines
+    v.anim={pat:a.pat,s0:a.s1-rnd(...RUN_IN.px)/ppm,s1:a.s1,t0:now,dur:RUN_IN.ms,ease:true};
   }
 }
 
