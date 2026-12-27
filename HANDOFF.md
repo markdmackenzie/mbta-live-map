@@ -9,7 +9,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 109** (published 2026-12-27; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
+- **Live: Build 113** (published 2026-12-27; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
@@ -21,7 +21,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
-- **Unpublished: Builds 110-113** on `preview`: `runIn()` shows up to 24 moving subway cars finishing the last 3-5 s of their run, landing at different times on a city's first positions.
+- **Nothing unpublished** at this handoff: code on `preview` and `main` matches.
 - **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
 - **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
 
