@@ -6,7 +6,23 @@ registerCity((()=>{
 // same request paths and returns the same shapes, built from OneBusAway responses.
 const OBA='https://api.pugetsound.onebusaway.org/api/where/';
 const OBA_KEY='TEST'; // shared public test key, heavily throttled; replace with a personal key
-const RAIL_IDS=['40_100479','40_2LINE'],BUS_AGENCIES=['1','23','40']; // King County Metro, Seattle Streetcar, Sound Transit
+const RAIL_IDS=['40_100479','40_2LINE'];
+// Bus agencies and where each runs [south, west, north, east], from the feed's agencies-with-coverage. A company's buses
+// are only downloaded while the map view reaches its area, to save phone data. Kitsap's east edge is pulled back from
+// the Seattle waterfront (-122.34, its fast ferry dock) to its own side of the Sound.
+const AREAS={
+  '1':[47.18,-122.51,47.87,-121.78], // King County Metro
+  '23':[47.59,-122.34,47.63,-122.31], // Seattle Streetcar
+  '40':[47.09,-122.64,47.98,-122.01], // Sound Transit
+  '29':[47.61,-122.39,48.28,-121.60], // Community Transit
+  '3':[47.06,-122.63,47.39,-122.21], // Pierce Transit
+  '97':[47.87,-122.31,48.01,-122.18], // Everett Transit
+  '20':[47.41,-122.86,47.86,-122.46], // Kitsap Transit
+  '19':[46.93,-122.98,47.17,-122.48]}; // Intercity Transit
+const BUS_AGENCIES=Object.keys(AREAS).sort((a,b)=>(b==='1')-(a==='1')); // Metro first
+const OTHERS={'29':'Community Transit','3':'Pierce Transit','97':'Everett Transit','20':'Kitsap Transit','19':'Intercity Transit'}; // named in search, where route numbers repeat
+const inView=()=>{const v=map.getBounds();return BUS_AGENCIES.filter(a=>{const [s,w,n,e]=AREAS[a];return v.intersects([[s,w],[n,e]])})};
+let asked=new Set(); // the agencies in the latest bus download
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let obaGate=Promise.resolve();
 async function oba(path){
@@ -158,15 +174,21 @@ function ferryAlerts(){ // they arrive with the boat positions
   return {data:ferrySituations.filter(x=>!x.activeWindows?.length||x.activeWindows.some(w=>(!w.from||w.from<=now)&&(!w.to||w.to>=now)))
     .map(x=>({id:x.id,attributes:{header:x.summary?.value||x.description?.value||'',severity:SEVERITY[x.severity]||0,service_effect:'Alert'}}))};
 }
+const busShort=r=>r.agencyId==='23'?(r.id==='23_100340'?'SLU':r.id==='23_102638'?'FH':r.shortName):r.shortName;
+const isBus=r=>r.type===3||r.agencyId==='23';
 async function busVehicles(){
-  const out=new Map(),sit=new Map();
-  for(const a of BUS_AGENCIES){
+  const out=new Map(),sit=new Map(),list=inView();let ok=0,failed=null;
+  asked=new Set(list);
+  for(const a of list){
     try{
       const d=await oba('vehicles-for-agency/'+a+'.json'),trips=byId(d.references.trips);
+      for(const r of d.references.routes||[])if(isBus(r))busNames[r.id]=busShort(r)||r.id; // numbers for agencies first seen now
       for(const x of d.references.situations||[])sit.set(x.id,x);
       for(const x of d.list){const v=vehicleOf(x.tripStatus,trips,null);if(v)out.set(v.id,v)}
-    }catch(e){if(a==='1')throw e}
+      ok++;
+    }catch(e){if(a==='1')throw e;failed=e}
   }
+  if(failed&&!ok)throw failed;
   busSituations=[...sit.values()];
   return {data:[...out.values()]};
 }
@@ -175,9 +197,9 @@ async function busList(){
   for(const a of BUS_AGENCIES){
     const d=await cached('routes-for-agency/'+a+'.json',36e5);
     for(const r of d.list){
-      if(!(r.type===3||a==='23'))continue;
-      const short=a==='23'?(r.id==='23_100340'?'SLU':r.id==='23_102638'?'FH':r.shortName):r.shortName;
-      data.push({id:r.id,attributes:{short_name:short,long_name:a==='23'?r.shortName:r.longName||r.description||'',direction_destinations:[]}});
+      if(!isBus({...r,agencyId:a}))continue;
+      const short=busShort({...r,agencyId:a}),long=a==='23'?r.shortName:r.longName||r.description||'';
+      data.push({id:r.id,attributes:{short_name:short,long_name:[OTHERS[a],long].filter(Boolean).join(' \u00b7 '),direction_destinations:[]}});
     }
   }
   return {data};
@@ -269,12 +291,13 @@ function markShared(){
 }
 const SEA={
   id:'sea',name:'Sound Transit',ferry:true,markers:{Ferry:boatMarker},tz:'America/Los_Angeles',agency:'the data feed',rail:false,subwayLabel:'Link',busMs:30000,seenStore:'seaAlertsSeen',
-  dataCredit:'Train, bus and alert data: Sound Transit and King County Metro, via <a href="https://onebusaway.org" target="_blank" rel="noopener">OneBusAway</a>. Ferry data: Washington State Ferries',
-  notAffiliated:'Not affiliated with or endorsed by Sound Transit, King County Metro or Washington State Ferries.',
+  dataCredit:'Train, bus and alert data: Sound Transit, King County Metro, Community, Pierce, Everett, Kitsap and Intercity Transit, via <a href="https://onebusaway.org" target="_blank" rel="noopener">OneBusAway</a>. Ferry data: Washington State Ferries',
+  notAffiliated:'Not affiliated with or endorsed by any transit agency or Washington State Ferries.',
   lineName:r=>famOf[r]&&famOf[r]!==BUS?famOf[r].name:'Bus '+busName(r),
   famName:id=>FAM.find(f=>f.id===id)?.name||id,
   tagOf:r=>ferry[r]?ferry[r].to:famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
   skipBus:r=>!busNames[r], // the bus feed includes Link trains
+  moreBuses:()=>inView().some(a=>!asked.has(a)), // has the view reached another company?
   letter:linkNumber,lateness:id=>behind[id]==null?null:Math.round(behind[id]/60),vehicleName:id=>id.startsWith(FERRY+'_')?BOATS[id.slice(FERRY.length+1)]:'',tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
   credit:'Transit data: Sound Transit and King County Metro via OneBusAway; ferries: WSF',loading:'Loading Link lines and stations…',
   noTrains:'No trains are reporting right now. Link runs from about 5 AM to 1 AM.',
@@ -291,7 +314,8 @@ const SEA={
     if(p==='/routes'&&f('id').length&&f('id').every(id=>ferry[id]))return {data:f('id').map(id=>{const r=ferry[id],to=[];to[r.dir||0]=r.to;return {id,attributes:{direction_names:r.names||[],direction_destinations:to}}})};
     if(p==='/alerts'&&f('route_type').includes('4'))return ferryAlerts();
     if(p==='/routes'){
-      if(f('type').length)return busList();
+      // only search (it asks for long names) needs the route lists; bus downloads bring their own route numbers
+      if(f('type').length)return (u.searchParams.get('fields[route]')||'').includes('long_name')?busList():{data:[]};
       const data=[];for(const id of f('id')){const g=await routeStops(id),to=[];g.forEach(x=>to[x.dir]=x.name);data.push({id,attributes:{direction_names:[],direction_destinations:to}})}
       return {data};
     }

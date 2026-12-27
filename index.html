@@ -334,7 +334,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=97,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=98,BUILT='December 26, 2026'; // shown in About; change both together
 
 // polling
 async function poll(){
@@ -435,7 +435,7 @@ function initMap(){
     button(bar,'Reset to the starting view',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
       ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
-  map.on('click',tapMap);
+  map.on('click',tapMap);map.on('moveend',()=>wantBuses());
   placeControls();fitHome(); // again, now that the stack is there to be kept clear of
   stackWatch??=new ResizeObserver(placeControls);stackWatch.observe(document.querySelector('header .title')); // the panel above can grow
   watchPlace();
@@ -1443,14 +1443,18 @@ function busLoading(text){
 const awaitingBuses=()=>on.bus&&![...vehicles.values()].some(v=>v.bus);
 async function pollBuses(){
   if(!on.bus||busBusy||document.hidden||!map)return;
-  busBusy=true;
+  busBusy=true;let ok=false;
   try{
     if(!Object.keys(busNames).length){const r=await S.get('/routes?filter[type]=3&fields[route]=short_name');for(const o of r.data)busNames[o.id]=o.attributes.short_name||o.id}
     const r=await S.get('/vehicles?filter[route_type]=3&filter[revenue]=REVENUE&fields[vehicle]=latitude,longitude,bearing,direction_id');
     if(on.bus){ingestBuses(r.data,performance.now());busLoading()}
+    ok=true;
   }catch(e){if(awaitingBuses())busLoading('Slow to respond, retrying\u2026')} // try again next time
   busBusy=false;
+  if(ok)wantBuses(); // the map may have moved while this was loading; after a failure, wait for the timer
 }
+// a city that downloads buses by area says when the view has reached somewhere new, rather than waiting for the next poll
+const wantBuses=()=>{if(on.bus&&S.moreBuses?.())pollBuses()};
 function applyLayers(){
   closeTrip();
   shown=new Set(on.subway?FAM.map(f=>f.id).filter(id=>!isExtra(id)):[]);
