@@ -9,7 +9,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 105** (published 2026-12-26). Since Build 96:
+- **Live: Build 107** (published 2026-12-26). Since Build 96:
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
@@ -18,8 +18,8 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 103: default brightness raised to Marco's screenshot setting (`LOOK.map` .75)
   - 104: darker station names (`#4A4A4A`, bus stops `#7A7A7A`)
   - 105: Boston opens (and Reset returns) to downtown at zoom 13.25, from Marco's screenshot (`home` in `cities/boston.js`)
-- **On `preview`, not published: Build 106:** Seattle opens (and Reset returns) to 47.606, -122.347 at zoom 11.5, from Marco's screenshot (`home` in `cities/seattle.js`).
-- **Build 107 (on `preview`):** Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults.
+  - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
+  - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
