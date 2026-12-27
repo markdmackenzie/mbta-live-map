@@ -21,7 +21,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
-- **Ferries (114-115), now live; nothing unpublished:** Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco added it 2026-12-27). Reason: OneBusAway's ferry data failed on 2026-12-27. Boats seen loading from the real API on the preview the same day. 115: a tapped WSF boat shows only its next stop (live ETA under way; scheduled departure, then "Was due out … late", at the dock). Marco approved scheduled departure for docked boats only.
+- **Ferries (114-115), now live; published:** Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco added it 2026-12-27). Reason: OneBusAway's ferry data failed on 2026-12-27. Boats seen loading from the real API on the preview the same day. 115: a tapped WSF boat shows only its next stop (live ETA under way; scheduled departure, then "Was due out … late", at the dock). Marco approved scheduled departure for docked boats only.
 - **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
 - **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
 
@@ -43,7 +43,7 @@ He would want BART, Muni (rail and buses), cable cars and ferries; BART alone fe
 | `cities/*.js` | One file per city, loaded only when chosen |
 | `version.json` | Build number for the update check |
 | `v0.1/index.html` | Original prototype (archive) |
-| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Original subway-car icon (red car on white). Not the MBTA logo; don't use the MBTA "T" (trademark) |
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Original subway-car icon (red car on white; since 116 it runs off the left edge, as if entering the frame). Not the MBTA logo; don't use the MBTA "T" (trademark) |
 | `HANDOFF.md` | This file |
 
 Marco wants nothing else in the repo: no extra version folders.
@@ -216,3 +216,5 @@ Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Commu
 
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
 - Later cities: see the San Francisco section (BART code is parked in `cities/sanfrancisco.js`).
+
+- **Unpublished: Build 116** on `preview`: new app icon.
