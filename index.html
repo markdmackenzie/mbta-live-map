@@ -326,6 +326,16 @@ const SYSTEMS={}; // adapters that have arrived
 function registerCity(c){SYSTEMS[c.id]=c}
 const cityFor=hash=>{const h=hash.slice(1).toLowerCase();return CITIES.find(c=>h===c.hash||h===c.id)||CITIES[0]};
 const START=cityFor(location.hash);
+// Within one session each city keeps its view, brightness and layers across city changes. A change reloads the page, so
+// they ride in sessionStorage; any load that isn't a change is a new session and starts from the city's defaults.
+const visits=(()=>{try{
+  const kept=sessionStorage.getItem('changing')&&JSON.parse(sessionStorage.getItem('visits'));sessionStorage.removeItem('changing');
+  if(kept)return kept;sessionStorage.removeItem('visits');
+}catch(e){}return {}})();
+function leaveCity(){ // call just before reloading
+  if(map&&S){const c=map.getCenter();visits[START.id]={c:[c.lat,c.lng],z:map.getZoom(),strength,on:{...on}}}
+  try{sessionStorage.setItem('visits',JSON.stringify(visits));sessionStorage.setItem('changing','1')}catch(e){}
+}
 function loadCity(){ // tagged with the build, so an older cached city file is never paired with a newer page
   if(SYSTEMS[START.id])return Promise.resolve();
   return new Promise((done,fail)=>{
@@ -334,7 +344,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=105,BUILT='December 26, 2026'; // shown in About; change both together
+const BUILD=107,BUILT='December 26, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -461,11 +471,14 @@ function initMap(){
     get:()=>strength,set:setStrength,step:.07}));
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
     button(bar,'Reset to the starting view',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
-      ()=>{closeFind();on.subway=true;on.bus=on.rail=on.ferry=false;applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
+      ()=>{closeFind();Object.assign(on,startLayers());applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);map.on('moveend',()=>wantBuses());
   map.getContainer().addEventListener('pointerdown',haltSwoop,true);
   placeControls();fitHome(); // again, now that the stack is there to be kept clear of
+  const was=visits[START.id]; // back from another city: as it was left
+  Object.assign(on,was?.on||startLayers());
+  if(was){map.setView(was.c,was.z,{animate:false});setStrength(was.strength);brightness.mark()}
   stackWatch??=new ResizeObserver(placeControls);stackWatch.observe(document.querySelector('header .title')); // the panel above can grow
   watchPlace();
   if(compassNeedsTap())document.addEventListener('click',()=>askCompass(),{once:true,capture:true}); // the first tap anywhere turns the pointer on
@@ -1467,6 +1480,7 @@ const BUS={id:'Bus',name:'Bus',c:'#C99700',lc:'#C99700',dark:'#6B5100',routes:[]
 const busNames={}; // route id -> the number riders know
 const railNames={},railStops={}; // commuter rail route id -> name, and the stations it serves
 const on={subway:true,bus:false,rail:false,ferry:false}; // independent layers
+const startLayers=()=>({subway:true,bus:false,rail:false,ferry:false,...S.startOn});
 const isExtra=id=>id==='Rail'||id==='Ferry'; // families with their own layer button, loaded when first wanted
 let busTimer=null,busBusy=false;
 // With the subway off, the Silver Line is just more buses; with it on, it looks like part of the subway
@@ -1541,7 +1555,7 @@ function applyLayers(){
     .catch(()=>{ferryWait=false;loadNote();setNote('Couldn\u2019t load ferries; turn it off and on to retry')});
   tickStatus();
 }
-function toggleLayer(k){on[k]=!on[k];applyLayers()} // not remembered: every load starts with just the subway
+function toggleLayer(k){on[k]=!on[k];applyLayers()} // remembered only until the session ends (see visits)
 // a dot with a nose when zoomed out; a tag with the route number once close enough to read it
 function drawBus(v,X,Y,ang,z,ring){
   ctx.save();ctx.translate(X,Y);
@@ -1607,7 +1621,7 @@ async function checkBuild(tapped){
     const r=await fetch('version.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)return;
     const n=+(await r.json()).build,u=new URL(location.href);
     if(n>BUILD&&(tapped||+u.searchParams.get('v')!==n)){ // by itself only once per build, so never a loop
-      u.searchParams.set('v',n);if(tapped)u.searchParams.set('t',Date.now());location.replace(u)}
+      u.searchParams.set('v',n);if(tapped)u.searchParams.set('t',Date.now());leaveCity();location.replace(u)}
   }catch(e){} // offline: try again later
 }
 // On load, then once an hour while on screen (each check downloads only version.json). Looking once a minute at the time of the
@@ -1672,7 +1686,7 @@ $('alertsLink').addEventListener('click',()=>{
 setInterval(pollAlerts,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollAlerts()});
 // Changing city reloads the page, so nothing from one city (vehicles, stops, alerts, open panels) carries into another
-addEventListener('hashchange',()=>{if(cityFor(location.hash)!==START)location.reload()});
+addEventListener('hashchange',()=>{if(cityFor(location.hash)!==START){leaveCity();location.reload()}});
 const setCity=open=>{$('city').hidden=!open;$('cityNote').hidden=true};
 $('cities').innerHTML=CITIES.map(c=>'<button type="button" data-c="'+c.id+'" aria-pressed="'+(c===START)+'">'+c.name+'</button>').join('');
 $('cityBtn').addEventListener('click',()=>setCity(true));
@@ -1682,7 +1696,7 @@ $('city').addEventListener('click',e=>{
   const b=e.target.closest('[data-c]');if(!b)return;
   const c=CITIES.find(c=>c.id===b.dataset.c);if(c===START)return setCity(false);
   if(!navigator.onLine){$('cityNote').textContent='No connection. Reconnect to change city.';$('cityNote').hidden=false;return} // a reload now could strand the app
-  history.replaceState(null,'',location.pathname+location.search+(c.hash?'#'+c.hash:''));location.reload();
+  leaveCity();history.replaceState(null,'',location.pathname+location.search+(c.hash?'#'+c.hash:''));location.reload();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')setCity(false)});
 
