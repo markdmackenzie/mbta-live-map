@@ -9,12 +9,11 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 91** (published 2026-12-26).
-  - 88: each city in its own file, loaded on demand; `version.json`
-  - 89: ferry layer for Boston (not yet seen with live boats)
-  - 90: vehicles move only along the track, else fade out and in
-  - 91: half-arrow stand-in and unused code removed
-- **On `preview`, not published: Build 96** (95: current-location dot, all cities; 96: left stack fits short screens; compass asked on first tap). Also unpublished (92: Washington State Ferries in Seattle; 93: larger boat markers, boat names in the trip panel; 94: late / on time in a ferry's trip panel, from `scheduleDeviation`; within 2 min counts as on time). Tested with mock data only; waiting on Marco to try it.
+- **Live: Build 96** (published 2026-12-26).
+  - 92-94: Washington State Ferries in Seattle, boat names, late / on time; larger boat markers
+  - 95-96: current-location dot and direction pointer (all cities); left stack fits short screens
+- **On `preview`, not published:** nothing.
+- **Waiting on Marco:** testing in the live build, especially the direction pointer (he saw none on Build 95) and ferries against the live feed.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
