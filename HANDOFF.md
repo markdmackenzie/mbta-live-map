@@ -9,16 +9,13 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 96** (published 2026-12-26).
-  - 92-94: Washington State Ferries in Seattle, boat names, late / on time; larger boat markers
-  - 95-96: current-location dot and direction pointer (all cities); left stack fits short screens
-- **On `preview`, not published:**
-  - 97: stops the page itself being zoomed (panels vanished on Build 96, Chrome on iPhone). Marco: looks fixed.
-  - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below). Tested with mocks only.
-  - 99: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it), and ferry lines are stronger (tint .6, others .3).
-  - 100: fixes 99, which would not load (a comment swallowed the rest of a line). Syntax-check the script in `index.html`, not just the city files, and load the page after the last edit.
-  - 101: "Loading ferries…" beside the toggles (`ferryWait`, shares `#busLoad`); Seattle asks for boat positions before the ferry tracks.
-- **Waiting on Marco:** testing in the live build, especially the direction pointer (he saw none on Build 95) and ferries against the live feed.
+- **Live: Build 102** (published 2026-12-26). Since Build 96:
+  - 97: stops the page itself being zoomed
+  - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
+  - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
+  - 101: "Loading ferries…" beside the toggles; Seattle asks for boat positions before the ferry tracks
+  - 102: every loading message waits 2 s and stays at least 1 s (see Working agreement)
+- **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Next he has named:** San Francisco (BART), then a nicer city switcher once there are several cities.
 
 ## Repo layout
