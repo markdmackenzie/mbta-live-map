@@ -118,6 +118,7 @@ const ferry={}; // route id -> {from, to, dir, names}
 const docks={}; // stop id -> [x, y]
 const drawn=new Set(); // ferry route ids already on the map
 let ferryLoad=null,ferrySituations=[],lastBoats=[],boatsAt=0;
+const runs={}; // boat id -> the leg WSF says it is on; a docked boat has its scheduled departure, one under way its live arrival
 async function loadFerries(){
   const fam=FAM.find(f=>f.id==='Ferry');
   const list=(await cached('routes-for-agency/'+FERRY+'.json',36e5)).list;
@@ -184,6 +185,7 @@ function wsfBoats(list){
     const route=crossing(b.DepartingTerminalName,b.ArrivingTerminalName),id=FERRY+'_'+b.VesselID;
     const left=wsfTime(b.LeftDock),due=wsfTime(b.ScheduledDeparture);
     behind[id]=left&&due?(left-due)/1000:null;
+    runs[id]={from:b.DepartingTerminalName,to:b.ArrivingTerminalName,atDock:!!b.AtDock,due:b.AtDock?due:0,eta:b.AtDock?0:wsfTime(b.Eta)};
     const next=patterns.find(p=>p.route===route)?.stopIds.find(s=>sameDock(stopInfo[s]?.name,b.AtDock?b.DepartingTerminalName:b.ArrivingTerminalName));
     out.push({id,attributes:{latitude:b.Latitude,longitude:b.Longitude,bearing:b.Heading,
         direction_id:ferry[route]?.dir||0,current_status:b.AtDock?'STOPPED_AT':'IN_TRANSIT_TO'},
@@ -341,7 +343,7 @@ const SEA={
   tagOf:r=>ferry[r]?ferry[r].to:famOf[r]&&famOf[r]!==BUS?famOf[r].name.replace(' Line',''):'',
   skipBus:r=>!busNames[r], // the bus feed includes Link trains
   moreBuses:()=>inView().some(a=>!asked.has(a)), // has the view reached another company?
-  letter:linkNumber,lateness:id=>behind[id]==null?null:Math.round(behind[id]/60),vehicleName:id=>id.startsWith(FERRY+'_')?BOATS[id.slice(FERRY.length+1)]:'',tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,startOn:{ferry:true},home:{lat:47.606,lon:-122.347,z:11.5},lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
+  letter:linkNumber,lateness:id=>behind[id]==null?null:Math.round(behind[id]/60),vehicleName:id=>id.startsWith(FERRY+'_')?BOATS[id.slice(FERRY.length+1)]:'',boatRun:id=>runs[id],tinyDots:true,carArt:linkSVG,carSmall:linkSmall,doors:[42,70,128,156],cars:true,startOn:{ferry:true},home:{lat:47.606,lon:-122.347,z:11.5},lat0:47.6,lon0:-122.32,builtInKey:'',hiddenStore:'seaHidden',
   credit:'Transit data: Sound Transit and King County Metro via OneBusAway; ferries: WSF',loading:'Loading Link lines and stations…',
   noTrains:'No trains are reporting right now. Link runs from about 5 AM to 1 AM.',
   fam:[

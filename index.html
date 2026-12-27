@@ -345,7 +345,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=114,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=115,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1117,6 +1117,7 @@ function renderTrip(){
     $('tripFrom').append($('tripFrom').textContent?' \u00b7 ':'',b)}
   const list=$('tripStops'),end=$('tripEnd'),keep=list.scrollTop;
   if(!v||v.gone){list.innerHTML='<li>This vehicle is no longer reporting.</li>';end.innerHTML='';return}
+  const run=S.boatRun?.(f.vid);if(run){renderRun(f,run);return}
   // start at the stop the car is at or heading to; failing that, the first one with a prediction
   const here=stopInfo[v.stop]?.pid||v.stop;let i=ids.findIndex(id=>(stopInfo[id]?.pid||id)===here);
   if(i<0)i=Math.max(0,ids.findIndex(id=>f.preds.has(id)||f.preds.has(stopInfo[id]?.pid)));
@@ -1132,6 +1133,23 @@ function renderTrip(){
   list.innerHTML=ahead.slice(0,-1).map(row).join('');list.scrollTop=keep;
   end.innerHTML=ahead.length?row(ahead[ahead.length-1]):'<li>No stop information for this trip.</li>';
   $('tripNote').textContent=f.failed?'Can\u2019t reach '+S.agency+'; retrying.':'';
+}
+// A boat whose feed reports one leg at a time: only the next stop. Under way it has a live arrival time; at the dock,
+// the scheduled departure, reworded once that time has passed and the boat is still there.
+function renderRun(f,run){
+  const clock=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:S.tz}).replace(/ [AP]M/,'');
+  if(run.to)$('tripTitle').textContent=lineName(f.route)+' to '+run.to;
+  if(run.from)$('tripFrom').firstChild.textContent=[S.vehicleName?.(f.vid),(run.atDock?'At ':'From ')+run.from].filter(Boolean).join(' \u00b7 ');
+  if(run.atDock&&run.due){
+    const late=Math.floor((Date.now()-run.due)/60000),line=document.createElement('div');
+    line.textContent=late<1?'Scheduled to leave '+clock(run.due):'Was due out '+clock(run.due)+' \u00b7 '+late+' min late';
+    if(late>2)line.style.color='#B3261E';
+    $('tripFrom').append(line);
+  }
+  let t='';
+  if(run.eta&&run.eta>Date.now()-120000){const min=Math.round((run.eta-Date.now())/60000);t=(min<1?'Now':min+' min')+' <small>'+clock(run.eta)+'</small>'}
+  $('tripStops').innerHTML='';$('tripNote').textContent='';
+  $('tripEnd').innerHTML=run.to?'<li><span>'+esc(run.to)+'</span><b>'+t+'</b></li>':'<li>Next stop not reported yet.</li>';
 }
 // Tapping a line: the nearest line under the finger, then every service of that colour sharing the track at that spot.
 // Green branches count separately, and so do the Red Line's Ashmont and Braintree services.
