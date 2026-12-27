@@ -21,7 +21,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
-- **Unpublished: Build 114** on `preview`: Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco adds it himself). Reason: OneBusAway's ferry data failed on 2026-12-27. Untested against the real API.
+- **Unpublished: Build 114** on `preview`: Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco added it 2026-12-27). Reason: OneBusAway's ferry data failed on 2026-12-27. Boats seen loading from the real API on the preview the same day.
 - **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
 - **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
 
