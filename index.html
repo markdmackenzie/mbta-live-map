@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Oswald:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#f4f4f2;--panel:#ffffffee;--ink:#16181b;--mute:#5d636b;--line:#dcdcd8;--map:.45}
 *{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} /* app, not a document: no text selection or long-press menu */
@@ -155,7 +155,7 @@ a{color:#3a8bfd}
 <body>
 <!-- splash, styled like Sky Clock's: up 3 s (a tap ends it sooner), the card fades, then the whole screen -->
 <style>
-#intro{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Oswald,sans-serif;color:#f2f2f2;background:#f4f4f2;transition:opacity .7s ease}
+#intro{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:16px;font-family:"Inter Tight",system-ui,sans-serif;color:#f2f2f2;background:#f4f4f2;transition:opacity .7s ease}
 #intro.gone{opacity:0;pointer-events:none}
 #intro.leaving #inCard{opacity:0}
 #inCard{box-sizing:border-box;width:min(100%,340px);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:18px;background:#262a31;border:2px solid #000;border-radius:16px;box-shadow:0 14px 44px rgba(0,0,0,.55);transition:opacity .5s ease}
@@ -165,9 +165,9 @@ a{color:#3a8bfd}
 .inCar{animation:inCar .75s cubic-bezier(.16,.84,.3,1) .4s both}
 @keyframes inCar{from{transform:translateX(-64px)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){.inCar{animation:none}}
-#inName{font-size:28px;font-weight:500;line-height:1.1;letter-spacing:.03em;text-wrap:balance;min-height:2.2em}
-#inCopy{margin-top:6px;font-size:9.5px;font-weight:300;color:rgba(255,255,255,.55);letter-spacing:.03em}
-#inBlurb{font-size:19px;font-weight:300;line-height:1.4;text-wrap:balance}
+#inName{font-size:25px;font-weight:700;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;min-height:2.2em}
+#inCopy{margin-top:6px;font-size:10px;font-weight:400;color:rgba(255,255,255,.55)}
+#inBlurb{font-size:17px;font-weight:300;line-height:1.4;text-wrap:balance}
 </style>
 <div id="intro">
   <div id="inCard">
@@ -213,7 +213,7 @@ const splashLeft=new Promise(done=>{
       <p>Map tiles: &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a></p>
       <p>Map data: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
       <p>Map library: <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></p>
-      <p>Typefaces: Inter Tight and Oswald, via Google Fonts</p>
+      <p>Typeface: Inter Tight, via Google Fonts</p>
     </div>
   </div>
 </div></div>
@@ -387,7 +387,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=120,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=121,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
