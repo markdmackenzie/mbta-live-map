@@ -434,7 +434,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=134,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=135,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -495,9 +495,14 @@ addEventListener('pointerdown',e=>{
   if(!document.body.classList.contains('bare'))restBare();
 },true);
 addEventListener('pointerup',e=>{
-  if(touch&&e.isPrimary&&e.timeStamp-touch.t<500&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)<10)showControls();
+  if(touch&&e.isPrimary&&e.timeStamp-touch.t<500&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)<10){clearTimeout(revealTimer);revealTimer=setTimeout(reveal,350)}
   touch=null;
 },true);
+// The controls come back on the click, not on the lift: an iPhone that sees something appear while a tap is still being
+// handled takes it for a hover and drops the click, so the car under the finger would not open. The timer covers a tap with no click.
+let revealTimer=null;
+function reveal(){if(revealTimer===null)return;clearTimeout(revealTimer);revealTimer=null;showControls()}
+addEventListener('click',reveal,true);
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons&&(e.movementX||e.movementY))showControls()},true);
 addEventListener('keydown',showControls,true);
 if(built.done)restBare(); // reduced motion: there is no staged build to start the clock

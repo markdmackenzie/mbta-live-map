@@ -10,6 +10,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 ## Where things stand (2026-12-26)
 
 - **Live: Build 134** (published 2026-12-27; 122-134: favorites, and favorites/search picks swoop there; 116-121: Boston Transit Tracker name, new icon, splash, staged map build, fading controls; 114-115: Seattle boats from WSF, next stop only; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
+- **Unpublished: Build 135** on `preview`: tapping a car while the controls are faded should open its panel as well as bring them back (Marco saw only the controls return). Controls now reappear on `click`, not `pointerup`; suspected iOS hover-reveal behavior, not reproducible in Chromium, awaiting his iPhone test.
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
