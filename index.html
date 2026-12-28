@@ -425,7 +425,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=126,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=127,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1402,6 +1402,7 @@ function toggleFav(key){
   const a=favs(),i=a.findIndex(x=>x.key===key);
   if(i<0)a.unshift(offered[key]);else a.splice(i,1);
   saveFavs(a);$('trip').querySelectorAll('.star[data-fav]').forEach(paintStar);
+  if(!$('favs').hidden){endDrag();renderFavs()} // the list shows it at once
 }
 $('trip').addEventListener('click',e=>{const b=e.target.closest('.star');if(b)toggleFav(b.dataset.fav)});
 function renderLine(){ // a line is picked out, with no car or stop chosen
