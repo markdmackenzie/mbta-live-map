@@ -1465,7 +1465,13 @@ function renderLine(){ // a line is picked out, with no car or stop chosen
   };
   // a tap where the Red Line's branches run together brings in the Mattapan Line, which carries on from Ashmont
   if(f.tap&&routes.includes('Red')&&variants('Red').length>1&&patterns.some(p=>p.route==='Mattapan'&&shown.has(p.fam.id)))routes.push('Mattapan');
-  const ends=r=>variants(r).map(v=>'<li class="ends">'+esc(v.from===v.to?v.from+' loop':v.from+' to '+v.to)+'</li>').join('');
+  const ends=r=>{
+    let list=variants(r);
+    // a bus with one path goes by the city's short names for its ends ("Oak Square"), not its street-corner stop names
+    const d=lookOf(r)===BUS&&list.length===1&&routeMeta[r]?.direction_destinations;
+    if(d&&d[0]&&d[1]&&d[0]!==d[1])list=[{from:d[0],to:d[1]}];
+    return list.map(v=>'<li class="ends">'+esc(v.from===v.to?v.from+' loop':v.from+' to '+v.to)+'</li>').join('');
+  };
   if(routes.length===1){$('tripTitle').textContent=routeFav(routes[0]).name;$('tripStops').innerHTML=ends(routes[0]);setStar(routeFav(routes[0]));return}
   $('tripTitle').textContent=fam===BUS?'Bus routes':famName(fam.id);setStar(null);
   $('tripStops').innerHTML=routes.map(r=>{const e=routeFav(r);offered[e.key]=e;return '<li class="favrow"><span>'+esc(e.name)+'</span><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'+ends(r)}).join('');
@@ -1847,6 +1853,7 @@ function pairStops(list){
 function loadBusRoute(route){
   let p=busRoutes.get(route);if(p)return p;
   p=(async()=>{
+    const meta=needRoutes([route]).catch(()=>{}); // for the short names of the two ends
     const rp=await S.get('/route_patterns?filter[route]='+route+'&include=representative_trip.shape,representative_trip.stops&fields[route_pattern]=direction_id,typicality&fields[trip]=&fields[shape]=polyline&fields[stop]=name,latitude,longitude');
     const inc={};(rp.included||[]).forEach(o=>inc[o.type+':'+o.id]=o);
     const min={};for(const x of rp.data){const d=x.attributes.direction_id;min[d]=Math.min(min[d]??9,x.attributes.typicality)} // the regular pattern(s) each way
@@ -1866,6 +1873,7 @@ function loadBusRoute(route){
     }
     const groups=pairStops([...seen.values()]);
     if(!pats.length)throw new Error('no route shape');
+    await meta;
     return {pats,stops:groups,pids};
   })();
   busRoutes.set(route,p);p.catch(()=>busRoutes.delete(route));
