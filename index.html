@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Boston Transit Tracker</title>
 <meta name="apple-mobile-web-app-title" content="BOS Transit">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=3">
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=3">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=5">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=4">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=4">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=6">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -215,11 +215,11 @@ a{color:#3a8bfd}
 </style>
 <div id="intro">
   <div id="inCard">
-    <div id="inTop"><div id="inIcon"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><g class="inCar"><g transform="translate(-6 0)"><path d="M43 44a5 5 0 0 0 10 0z" fill="#1d1f22"/>
+    <div id="inTop"><div id="inIcon"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><g transform="translate(52 33.5) scale(1.35) translate(-52 -33.5)"><g class="inCar"><g transform="translate(-6 0)"><path d="M43 44a5 5 0 0 0 10 0z" fill="#1d1f22"/>
 <path d="M-16 18H50L58 26V42Q58 44 56 44H-16Z" fill="#DA291C"/>
 <path d="M-16 21H50L53 24V32H-16Z" fill="#C8CBCF"/>
 <rect x="-13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="0" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="26" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="39" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/>
-<path d="M54.5 25.5L57 28V31.5H54.5Z" fill="#23272B"/><rect x="53.5" y="36" width="3.5" height="3" rx="1" fill="#FFF4C2"/></g></g></svg></div><div><div id="inName">Boston Transit Tracker</div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
+<path d="M54.5 25.5L57 28V31.5H54.5Z" fill="#23272B"/><rect x="53.5" y="36" width="3.5" height="3" rx="1" fill="#FFF4C2"/></g></g></g></svg></div><div><div id="inName">Boston Transit Tracker</div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
     <div id="inBlurb">Live MBTA locations updated in real time.</div>
   </div>
 </div>
@@ -436,7 +436,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=141,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=142,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
