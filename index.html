@@ -54,6 +54,9 @@ h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em
 #alertList p{margin:2px 0 0}
 #alertOk{flex:none;margin-top:8px;border:0;border-radius:8px;background:var(--ink);color:#fff;font:600 15px "Inter Tight",system-ui,sans-serif;min-height:44px;cursor:pointer}
 .filt{display:none} /* filters hidden */
+header,.leaflet-control:not(.leaflet-control-attribution){transition:opacity .6s ease,visibility 0s}
+body.bare header,body.bare .leaflet-control:not(.leaflet-control-attribution){opacity:0;visibility:hidden;transition:opacity .6s ease,visibility 0s .6s}
+body.bare header>*,body.bare .leaflet-control:not(.leaflet-control-attribution){pointer-events:none}
 #cityBtn{border:0;background:none;padding:6px;margin:-6px;font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
 #cities{display:flex;flex-direction:column;gap:8px}
 #cities button{border:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px "Inter Tight",system-ui,sans-serif;border-radius:8px;min-height:48px;cursor:pointer}
@@ -191,7 +194,7 @@ const splashLeft=new Promise(done=>{
 <div id="map"></div>
 <canvas id="ov" aria-hidden="true"></canvas>
 <header>
-  <div class="box title"><div class="trow"><h1 id="h1"><button type="button" id="cityBtn" aria-haspopup="dialog">Boston Transit Tracker</button></h1><button type="button" id="aboutBtn">About</button></div>
+  <div class="box title"><div class="trow"><h1 id="h1"><button type="button" id="cityBtn" aria-haspopup="dialog">Boston</button><span id="h1Rest"> Transit Tracker</span></h1><button type="button" id="aboutBtn">About</button></div>
     <div class="seg" id="layer" role="group" aria-label="What to show">
       <button type="button" data-l="subway">Subway</button><button type="button" data-l="bus">Bus</button><button type="button" data-l="rail">Commuter Rail</button><button type="button" data-l="ferry" hidden>Ferry</button><span id="busLoad" role="status" hidden><i></i><span></span></span>
     </div>
@@ -202,6 +205,7 @@ const splashLeft=new Promise(done=>{
   <div class="ch"><h2 id="aboutTitle">Boston Transit Tracker</h2><button type="button" id="aboutClose" aria-label="Close">&times;</button></div>
   <div class="body">
     <p>&copy; Mark MacKenzie, 2026&ndash;2027, with help from Claude</p>
+    <p id="notAff"></p>
     <p><button type="button" id="alertsLink">Service alerts</button></p>
     <p><button type="button" id="build" title="Check for a newer build"></button></p>
     <div class="credits">
@@ -210,7 +214,6 @@ const splashLeft=new Promise(done=>{
       <p>Map data: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</p>
       <p>Map library: <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></p>
       <p>Typefaces: Inter Tight and Oswald, via Google Fonts</p>
-      <p id="notAff"></p>
     </div>
   </div>
 </div></div>
@@ -384,7 +387,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=119,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=120,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -422,9 +425,35 @@ function building(now){
   const city=part(built.t0,900),l=part(built.lines,1200);
   const b={line:l*l*(3-2*l),dot:part(built.lines&&built.lines+900,500),car:part(built.cars,500)};
   $('map').style.opacity=city<1?city:'';
-  if(city===1&&b.car===1)built.done=true;
+  if(city===1&&b.car===1){built.done=true;restBare()}
   return b;
 }
+
+// Once the map has settled, the title and controls fade off, leaving the map (and its credit line). A tap or a moving
+// mouse brings them back and restarts the clock; dragging and pinching a bare map leave it bare.
+const BARE_AFTER=8000;
+let bareTimer=null,touch=null,touches=0;
+function restBare(){
+  clearTimeout(bareTimer);
+  bareTimer=setTimeout(()=>{
+    const inUse=!map||errCount||!built.done||panelOpen()||!$('alerts').hidden||
+      (matchMedia('(hover:hover)').matches&&document.querySelector('header:hover,.leaflet-control:hover'))||
+      document.querySelector('header :focus-visible,.leaflet-control:focus-visible');
+    if(inUse)restBare();else document.body.classList.add('bare');
+  },BARE_AFTER);
+}
+function showControls(){document.body.classList.remove('bare');restBare()}
+addEventListener('pointerdown',e=>{
+  touches=e.isPrimary?1:touches+1;touch=touches===1?{x:e.clientX,y:e.clientY,t:e.timeStamp}:null;
+  if(!document.body.classList.contains('bare'))restBare();
+},true);
+addEventListener('pointerup',e=>{
+  if(touch&&e.isPrimary&&e.timeStamp-touch.t<500&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)<10)showControls();
+  touch=null;
+},true);
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons&&(e.movementX||e.movementY))showControls()},true);
+addEventListener('keydown',showControls,true);
+if(built.done)restBare(); // reduced motion: there is no staged build to start the clock
 
 // polling
 // On a city's first positions, a few of the moving subway cars in view are shown finishing the last few seconds of their
@@ -1764,7 +1793,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')setAbout(false)});
 // Service alerts for whatever is switched on. Each stays up until Dismiss is pressed, then never returns on this device.
 let seenAlerts=[]; // read once the city has loaded
 let alertIds=[],alertSeq=0,reviewing=false; // reviewing: opened from About, so seen ones show too
-const ALERT_WAIT=20000; // let people see the map before any alert comes up; the About link isn't held back
+const ALERT_WAIT=30000; // ms from opening, so people see the map before any alert comes up; the About link isn't held back
+// Nor over one of our panels or the location prompt: then it waits until 5 s after that has gone.
+let placeAsking=false,busyAt=-1e9;
+navigator.permissions?.query({name:'geolocation'}).then(p=>{const set=()=>placeAsking=p.state==='prompt';set();p.onchange=set}).catch(()=>{});
+const panelOpen=()=>['about','city','trip','find'].some(id=>!$(id).hidden);
+function alertMustWait(){
+  const now=performance.now();
+  if(panelOpen()||(placeAsking&&now<120000))busyAt=now; // an unanswered prompt doesn't hold alerts back for good
+  return now-busyAt<5000;
+}
 let alertTimer=null,alertsDue=false;
 const reviewWait={};let reviewList=null; // the list asked for from About; null until it arrives
 function renderReview(){
@@ -1774,7 +1812,7 @@ function renderReview(){
 }
 async function pollAlerts(){
   if(document.hidden||!S?.cars||!map)return;
-  alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},ALERT_WAIT);
+  alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},Math.max(0,ALERT_WAIT-performance.now()));
   if(!alertsDue&&!reviewing)return;
   const seq=++alertSeq,q=[];
   if(on.subway)q.push('filter[route]='+FAM.filter(f=>!isExtra(f.id)).flatMap(f=>f.routes).join(','));
@@ -1788,7 +1826,9 @@ async function pollAlerts(){
     showAlerts([...fresh].sort((a,b)=>b[1].severity-a[1].severity));
   }catch(e){if(reviewing&&seq===alertSeq&&!alertIds.length){reviewList='<li>Can\u2019t reach '+S.agency+'; retrying.</li>';renderReview()}} // try again in a minute
 }
+let alertRetry=null;
 function showAlerts(list){
+  if(!reviewing&&list.length&&$('alerts').hidden&&alertMustWait()){clearTimeout(alertRetry);alertRetry=setTimeout(pollAlerts,2000);return}
   const ids=list.map(x=>x[0]),same=ids.join()===alertIds.join();alertIds=ids;
   $('alerts').hidden=!list.length&&!reviewing;
   if(!list.length&&reviewing){$('alertTitle').textContent='Service alerts';reviewList='<li>No alerts right now.</li>';renderReview();return}
@@ -1845,7 +1885,8 @@ async function retryLoad(){
 }
 async function activate(){
   const g=++gen;clearTimeout(timer);
-  document.title=$('cityBtn').textContent=$('aboutTitle').textContent=START.title;
+  document.title=$('aboutTitle').textContent=START.title;
+  const [word,...rest]=START.title.split(' ');$('cityBtn').textContent=word;$('h1Rest').textContent=' '+rest.join(' ');
   const inName=$('inName');if(inName)inName.textContent=START.title;
   if(inName&&START.id!=='mbta')$('inBlurb').textContent='Live Seattle transit locations.';
   setNote('\u00a0');starting={text:S?S.loading:'Loading\u2026',busy:true};startNote();
