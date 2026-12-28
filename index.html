@@ -136,7 +136,7 @@ a{color:#3a8bfd}
 .star{border:0;background:transparent;color:#8a8f96;width:40px;height:36px;margin:-4px 0 0;padding:0;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
 .star[hidden]{display:none}
 .star[aria-pressed=true]{color:#ff5a6e}
-.star svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;fill:none}
+.star svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;fill:none}
 .star[aria-pressed=true] svg{fill:currentColor}
 #trip li.favrow{align-items:center;line-height:36px}
 #trip li.favrow .star{margin:0}
@@ -150,6 +150,7 @@ a{color:#3a8bfd}
 #favAdd i{flex:none;min-width:2em;display:flex;justify-content:center;font-style:normal;font-size:22px;line-height:18px}
 #favAdd i svg{width:18px;height:18px;fill:currentColor}
 #favAdd span{flex:1;min-width:0;overflow-wrap:anywhere}
+.leaflet-bar a[title=Favorites] svg{width:21px;height:21px} /* the heart is drawn fuller than its neighbours */
 .leaflet-bar a.on svg path{fill:currentColor} /* the heart, filled while the list is open */
 #favList{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #favList>p{margin:6px 0 8px;font-size:14px;line-height:1.45;color:var(--mute)}
@@ -433,7 +434,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=130,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=132,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1429,12 +1430,14 @@ const closeFavs=()=>{$('favs').hidden=true;markFavBtn(false);endDrag();setFavEdi
 const favName=x=>x.name+(x.t==='station'&&x.bus?' (bus '+x.num+')':'');
 // what the open panel's heading heart would add; nothing when no panel is open or it lists several lines
 const panelFav=()=>!$('trip').hidden&&!$('tripStar').hidden?offered[$('tripStar').dataset.fav]:null;
-function fitFavs(){ // as tall as it needs, to 40px short of the bottom of the screen; then it scrolls
+function fitFavs(){ // as tall as it needs, to 40px short of the bottom of the screen, or 20px short of an open info panel; then it scrolls
   if($('favs').hidden)return;
   const list=$('favList'),r=list.getBoundingClientRect(),below=$('favs').getBoundingClientRect().bottom-r.bottom;
-  list.style.maxHeight=Math.max(120,innerHeight-40-r.top-below)+'px';
+  const end=Math.min(innerHeight-40,$('trip').hidden?Infinity:$('trip').getBoundingClientRect().top-20);
+  list.style.maxHeight=Math.max(44,end-r.top-below)+'px';
 }
 addEventListener('resize',fitFavs);
+new ResizeObserver(fitFavs).observe($('trip')); // the panel opening, closing or changing height
 function paintAdd(){
   const b=$('favAdd'),e=panelFav();b.hidden=!e;if(!e){fitFavs();return}
   const is=favs().some(x=>x.key===e.key);b.disabled=is;
