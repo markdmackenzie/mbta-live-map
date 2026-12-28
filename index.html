@@ -212,14 +212,6 @@ a{color:#3a8bfd}
 #inName{font-size:25px;font-weight:700;line-height:1.1;letter-spacing:-.01em;text-wrap:balance;min-height:2.2em}
 #inCopy{margin-top:6px;font-size:10px;font-weight:400;color:rgba(255,255,255,.55)}
 #inBlurb{font-size:17px;font-weight:300;line-height:1.4;text-wrap:balance}
-/* the first run: the splash card waits for its button, then two more cards take its place */
-.inStep{display:flex;flex-direction:column;gap:14px;text-align:center}
-.inStep h2{margin:0;font-size:22px;font-weight:700;line-height:1.2;text-wrap:balance}
-.inStep p{margin:0;font-size:16px;font-weight:300;line-height:1.45;color:rgba(255,255,255,.8);text-wrap:balance}
-#inCard button{width:100%;padding:12px;border:1px solid transparent;border-radius:10px;font:600 17px "Inter Tight",system-ui,sans-serif;cursor:pointer;background:#ffc93c;color:#111}
-#inCard button.quiet{background:none;border-color:rgba(255,255,255,.25);color:#f2f2f2;font-weight:400}
-#inCard button:disabled{opacity:.5;cursor:default}
-#inCard [hidden]{display:none}
 </style>
 <div id="intro">
   <div id="inCard">
@@ -229,48 +221,18 @@ a{color:#3a8bfd}
 <rect x="-13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="0" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="26" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="39" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/>
 <path d="M54.5 25.5L57 28V31.5H54.5Z" fill="#23272B"/><rect x="53.5" y="36" width="3.5" height="3" rx="1" fill="#FFF4C2"/></g></g></svg></div><div><div id="inName">Boston Transit Tracker</div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
     <div id="inBlurb">Live MBTA locations updated in real time.</div>
-    <button type="button" id="inGo" hidden>Set up my map</button>
   </div>
 </div>
 <script>
-// The first run (Boston only, once per device): the card stays for its button, then a word about location and only then
-// the device's own prompt, then a last card. Stored only at the end, so quitting part way shows it again. Five quick taps
-// on the build line in About run it again.
-let firstRun=false;
-try{firstRun=!/^#(sea|seattle)$/i.test(location.hash)&&!localStorage.getItem('welcomed_mbta')}catch(e){} // no storage: never, rather than every time
 // resolves when the screen starts to clear, so the run-in animation isn't spent behind the card
 const splashLeft=new Promise(done=>{
-  const el=document.getElementById('intro'),card=document.getElementById('inCard');
+  const el=document.getElementById('intro');
   let skip=false;try{skip=sessionStorage.getItem('noSplash')==='1';sessionStorage.removeItem('noSplash')}catch(e){} // a change of city reloads: no splash then
-  if(skip){firstRun=false;el.remove();done();return}
+  if(skip){el.remove();done();return}
   let left=false;
   const leave=()=>{if(left)return;left=true;el.classList.add('leaving');
     setTimeout(()=>{el.classList.add('gone');done();setTimeout(()=>el.remove(),700)},500)};
-  if(!firstRun){setTimeout(leave,3000);el.addEventListener('click',leave);return}
-  const step=html=>{card.innerHTML='<div class="inStep">'+html+'</div>'},$id=id=>document.getElementById(id);
-  const go=$id('inGo');go.hidden=false;go.onclick=()=>{if(typeof askCompass==='function')place()}; // once the page's script has run
-  function place(){
-    step('<h2>Find yourself on the map</h2><p>Your location shows as a blue dot. It isn\u2019t stored or sent anywhere.</p>'
-      +'<button type="button" id="inLoc">Use my location</button><button type="button" id="inNo" class="quiet">Not now</button>');
-    let over=false,wait=null;
-    const next=()=>{if(over)return;over=true;clearInterval(wait);ready()};
-    $id('inNo').onclick=()=>{try{localStorage.setItem('locLater_mbta','1')}catch(e){}next()};
-    $id('inLoc').onclick=e=>{
-      e.currentTarget.disabled=true;
-      // the compass first, as it must be asked from the tap itself (iPhone); then the location prompt
-      askCompass().then(()=>{
-        if(over)return;
-        allowPlace();watchPlace();
-        const t0=performance.now();
-        wait=setInterval(()=>{if(me.lat!=null||me.watch==null||performance.now()-t0>30000)next()},250);
-      });
-    };
-  }
-  function ready(){
-    step('<h2>You\u2019re good to go</h2><p>Tap a train, station or line for details. Tap a heart to save a favorite.</p>'
-      +'<button type="button" id="inOpen">Open the map</button>');
-    $id('inOpen').onclick=()=>{try{localStorage.setItem('welcomed_mbta','1')}catch(e){}firstOpened();leave()};
-  }
+  setTimeout(leave,3000);el.addEventListener('click',leave);
 });
 </script>
 <div id="map"></div>
@@ -474,7 +436,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=138,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=139,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -680,33 +642,27 @@ function initMap(){
   if(was){map.setView(was.c,was.z,{animate:false});setStrength(was.strength);brightness.mark()}
   stackWatch??=new ResizeObserver(placeControls);stackWatch.observe(document.querySelector('header .title')); // the panel above can grow
   watchPlace();
-  if(compassNeedsTap()&&!holdPlace)document.addEventListener('click',()=>askCompass(),{once:true,capture:true}); // the first tap anywhere turns the pointer on
-  else listenCompass();
+  if(!compassNeedsTap())listenCompass();
   map.on('mousemove',e=>{mouseAt=e.containerPoint;hoverCursor()});map.on('mouseout',()=>{mouseAt=null;hoverCursor()});
 }
 // Current location: a blue dot, with a triangle for the way the device is pointing. Shared by every city. The browser is
-// asked for location on load. The compass needs a tap first on iPhone and iPad, so the locate button asks for it.
+// asked for location a while after opening (below). The compass needs a tap on iPhone and iPad: the locate button asks,
+// or else the first tap once there is a position.
 // The position is only drawn: it isn't stored or sent anywhere.
 const ME_BLUE='#0A7CFF',ME_FAR=120000; // metres from the city's centre beyond which the button doesn't move the map
 const me={lat:null,lon:null,watch:null,heading:null,shown:null,center:false,compass:false};
-// Nothing is asked for on a first run until its location card, nor after "Not now" there until the locate button is used.
-let holdPlace=firstRun||!!(()=>{try{return localStorage.getItem('locLater_mbta')}catch(e){}})();
-function allowPlace(){holdPlace=false;try{localStorage.removeItem('locLater_mbta')}catch(e){}}
-// When the first run closes: the overview draws itself, then the map flies to you, if you're in its area and haven't
-// touched it meanwhile.
-let openedAt=0;
-function firstOpened(){
-  openedAt=performance.now();
-  if(me.lat==null)return;
-  let touched=false;const mark=()=>touched=true;
-  setTimeout(()=>{addEventListener('pointerdown',mark,true);addEventListener('wheel',mark,true)},800); // not the tap that opened it
-  setTimeout(()=>{removeEventListener('pointerdown',mark,true);removeEventListener('wheel',mark,true);
-    if(!touched&&map&&!panelOpen()&&Math.hypot(...proj(me.lat,me.lon))<=ME_FAR)goToMe()},5000);
-}
+// The location prompt waits, so people see the map first: PLACE_WAIT ms from opening, or at once from the locate button.
+// Where location was already allowed there is no prompt, so the dot shows from the start.
+const PLACE_WAIT=30000;
+let holdPlace=true;
+function allowPlace(){holdPlace=false;watchPlace()}
+setTimeout(allowPlace,PLACE_WAIT);
+navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted')allowPlace()}).catch(()=>{});
 function watchPlace(){
   if(holdPlace||me.watch!=null||!navigator.geolocation)return;
   me.watch=navigator.geolocation.watchPosition(p=>{
     me.lat=p.coords.latitude;me.lon=p.coords.longitude;
+    if(compassNeedsTap()&&!me.tapWait){me.tapWait=true;document.addEventListener('click',()=>askCompass(),{once:true,capture:true})} // the next tap turns the pointer on
     if(me.center){me.center=false;goToMe()}
   },e=>{
     if(e.code!==1)return; // no fix yet, or a passing failure: the watch carries on
@@ -770,7 +726,7 @@ function swoopToStop(w,z){
 // a finger or mouse button on the map stops a flight where it is
 function haltSwoop(){if(!map._flyToFrame)return;map._stop();map._flyToFrame=null;map._moveEnd(true)}
 function locate(){ // the locate button
-  allowPlace();
+  holdPlace=false;
   askCompass().then(ok=>{ // says why, if there is going to be no pointer
     if(!ok)toast('Compass access is off');else setTimeout(()=>{if(me.heading==null)toast('No compass reading from this device')},2000);
   });
@@ -2173,11 +2129,7 @@ async function checkBuild(tapped){
 // On load, then once an hour while on screen (each check downloads only version.json). Looking once a minute at the time of the
 // last check means an hour spent in the background still counts.
 checkBuild();setInterval(()=>{if(!document.hidden&&Date.now()-checked>=3600000)checkBuild()},60000);
-let buildTaps=0,buildTapAt=0; // five quick taps run the first run again
-$('build').addEventListener('click',async e=>{const b=e.currentTarget,now=performance.now();
-  buildTaps=now-buildTapAt<600?buildTaps+1:1;buildTapAt=now;
-  if(buildTaps===5&&START.id==='mbta'){store.set('welcomed_mbta',null);location.reload();return}
-  b.classList.add('busy'); // dims long enough to see
+$('build').addEventListener('click',async e=>{const b=e.currentTarget;b.classList.add('busy'); // dims long enough to see
   await Promise.all([checkBuild(true),new Promise(r=>setTimeout(r,600))]);b.classList.remove('busy')});
 // About
 const setAbout=open=>{$('about').hidden=!open};
@@ -2197,7 +2149,7 @@ navigator.permissions?.query({name:'geolocation'}).then(p=>{const set=()=>placeA
 const panelOpen=()=>['about','city','trip','find','favs'].some(id=>!$(id).hidden);
 function alertMustWait(){
   const now=performance.now();
-  if($('intro')||panelOpen()||(placeAsking&&!holdPlace&&now<120000))busyAt=now; // an unanswered prompt doesn't hold alerts back for good
+  if(panelOpen()||(placeAsking&&!holdPlace&&now<120000))busyAt=now; // an unanswered prompt doesn't hold alerts back for good
   return now-busyAt<5000;
 }
 let alertTimer=null,alertsDue=false;
@@ -2209,7 +2161,7 @@ function renderReview(){
 }
 async function pollAlerts(){
   if(document.hidden||!S?.cars||!map)return;
-  alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},Math.max(0,ALERT_WAIT+openedAt-performance.now()));
+  alertTimer??=setTimeout(()=>{alertsDue=true;pollAlerts()},Math.max(0,ALERT_WAIT-performance.now()));
   if(!alertsDue&&!reviewing)return;
   const seq=++alertSeq,q=[];
   if(on.subway)q.push('filter[route]='+FAM.filter(f=>!isExtra(f.id)).flatMap(f=>f.routes).join(','));
