@@ -9,7 +9,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 115** (published 2026-12-27; 114-115: Seattle boats from WSF, next stop only; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
+- **Live: Build 121** (published 2026-12-27; 116-121: Boston Transit Tracker name, new icon, splash, staged map build, fading controls; 114-115: Seattle boats from WSF, next stop only; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
@@ -21,7 +21,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
-- **Ferries (114-115), now live; nothing unpublished:** Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco added it 2026-12-27). Reason: OneBusAway's ferry data failed on 2026-12-27. Boats seen loading from the real API on the preview the same day. 115: a tapped WSF boat shows only its next stop (live ETA under way; scheduled departure, then "Was due out … late", at the dock). Marco approved scheduled departure for docked boats only.
+- **Ferries (114-115), now live; published:** Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco added it 2026-12-27). Reason: OneBusAway's ferry data failed on 2026-12-27. Boats seen loading from the real API on the preview the same day. 115: a tapped WSF boat shows only its next stop (live ETA under way; scheduled departure, then "Was due out … late", at the dock). Marco approved scheduled departure for docked boats only.
 - **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
 - **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
 
@@ -43,7 +43,7 @@ He would want BART, Muni (rail and buses), cable cars and ferries; BART alone fe
 | `cities/*.js` | One file per city, loaded only when chosen |
 | `version.json` | Build number for the update check |
 | `v0.1/index.html` | Original prototype (archive) |
-| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Original subway-car icon (red car on white). Not the MBTA logo; don't use the MBTA "T" (trademark) |
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Original subway-car icon (red car on white; since 116 it runs off the left edge, as if entering the frame). Not the MBTA logo; don't use the MBTA "T" (trademark) |
 | `HANDOFF.md` | This file |
 
 Marco wants nothing else in the repo: no extra version folders.
@@ -215,4 +215,7 @@ Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Commu
 ## Open items
 
 - Ideas suggested to Marco when he asked what's missing (not requested): "where am I" button, ambient display mode (screen stays awake, controls fade), elevator/escalator outages, favorite stations.
+- **To-do (Marco, 2026-12-27, not yet):** design a first run, following the same pattern as Sky Clock's (`#intro` in `skyclock-src.html`).
 - Later cities: see the San Francisco section (BART code is parked in `cities/sanfrancisco.js`).
+
+- **Builds 116–121, now live; nothing unpublished** (121: splash in Inter Tight, same card layout) (120: only the city word opens the city menu; alerts 30 s after opening, later if a panel or location prompt is up; title and controls fade after 8 s, back on tap or mouse move) on `preview`: new app icon; splash screen in Sky Clock's card style (3 s or a tap, skipped on city change), its train swooshing in; renamed Boston Transit Tracker (tile name "BOS Transit"; Seattle is an unadvertised extra at `#seattle`); after the splash `building()` stages city, lines, stations, cars within 3 s.
