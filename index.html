@@ -448,7 +448,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=143,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=144,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -647,6 +647,7 @@ function initMap(){
       ()=>{closeFind();closeFavs();Object.assign(on,startLayers());applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);map.on('moveend',()=>wantBuses());
+  map.on('move zoom moveend zoomend resize',()=>wake(300)); // flights and glides, which no touch announces
   map.getContainer().addEventListener('pointerdown',haltSwoop,true);
   placeControls();fitHome(); // again, now that the stack is there to be kept clear of
   const was=visits[START.id]; // back from another city: as it was left
@@ -889,7 +890,7 @@ function sprite(fam,l,st){ // rasterised once per colour, step and state at the 
   let e=sprites.get(k);if(e)return e.cv?e:standIn(fam,l,st);
   const m=markerSVG(fam,l,st);e={cv:null,w:m.w,h:m.h,vis:m.vis};sprites.set(k,e);
   const img=new Image();
-  img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(m.w*DPR);c.height=Math.round(m.h*DPR);c.getContext('2d').drawImage(img,0,0,c.width,c.height);e.cv=c};
+  img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(m.w*DPR);c.height=Math.round(m.h*DPR);c.getContext('2d').drawImage(img,0,0,c.width,c.height);e.cv=c;wake(100)};
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(m.svg);
   if(LOOK.shadow){const si=new Image();si.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(m.w*DPR);c.height=Math.round(m.h*DPR);c.getContext('2d').drawImage(si,0,0,c.width,c.height);e.sh=c};si.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(m.shadow)}
   return standIn(fam,l,st);
@@ -2274,7 +2275,35 @@ async function activate(){
   if(S.cars)applyLayers();
 }
 
-function frame(t){draw(t);requestAnimationFrame(frame)}
+// Redrawing the whole map 60 times a second drains a tablet left on as a display, so it is drawn only as often as what
+// moves on it needs: full rate just after a touch or while the map moves, fast enough that a gliding car steps no more
+// than half a pixel (8 to 30 a second), and once a second when everything stands still.
+let awakeUntil=0,drawnAt=0;
+const wake=(ms=1500)=>{awakeUntil=Math.max(awakeUntil,performance.now()+ms)};
+for(const e of ['pointerdown','pointermove','pointerup','wheel','keydown','click','resize'])addEventListener(e,()=>wake(),{capture:true,passive:true});
+function frameRate(now){
+  const building_=!built.done&&(!built.t0||now-built.t0<4000||(built.lines&&now-built.lines<3000)||(built.cars&&now-built.cars<1500)); // the opening sequence
+  if(now<awakeUntil||!map||building_)return Infinity; // every frame, so it keeps step with a 120 Hz screen
+  const z=map.getZoom(),ppm=256*2**z/(40075017*Math.cos(LAT0*Math.PI/180)); // screen pixels per metre
+  let fps=1;
+  for(const v of vehicles.values()){
+    if(!shown.has(lookOf(v.route)?.id))continue;
+    const a=v.anim;
+    if(v.gone||now-v.born<700||(a.warp&&now-a.t0<2*FADE_MS+100))return 30; // a car fading in or out
+    if(!v.hit)continue; // not on screen
+    if(a.dur&&now-a.t0<a.dur+150){ // the extra moment lets the doors open once it has stopped
+      const m=a.pat?Math.abs(a.s1-a.s0):Math.hypot(a.x1-a.x0,a.y1-a.y0);
+      if(m>1)fps=Math.max(fps,Math.min(30,Math.max(8,2*m*ppm/(a.dur/1000))));
+    }
+    if(v.crowd&&v.stopped&&z>=STEP_Z[CROWD_STEP-1])fps=30; // riders getting on and off
+  }
+  if(me.lat!=null&&me.heading!=null&&(me.shown==null||Math.abs(((me.heading-me.shown)%360+540)%360-180)>1.5))fps=Math.max(fps,20);
+  return fps;
+}
+function frame(t){
+  if(t-drawnAt>=1000/frameRate(t)-4){drawnAt=t;draw(t)} // the slack absorbs the screen's own frame timing
+  requestAnimationFrame(frame);
+}
 resize();requestAnimationFrame(frame);setInterval(tickStatus,1000);
 activate();
 </script>
