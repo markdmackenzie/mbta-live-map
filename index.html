@@ -448,7 +448,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=145,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=146,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -882,13 +882,13 @@ function wrapMarker(g,L,h){
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-hw} ${-hh} ${2*hw} ${2*hh}" width="${2*hw}" height="${2*hh}"><defs><filter id="o" x="-50%" y="-50%" width="200%" height="200%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="d"/><feFlood flood-color="#fff"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g filter="url(#o)">${g}</g></svg>`;
   // shadow: the marker's silhouette, blurred and faint; drawn offset straight down on screen so the light always comes from above
   const shadow=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-hw} ${-hh} ${2*hw} ${2*hh}" width="${2*hw}" height="${2*hh}"><defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceAlpha" stdDeviation="${blur||.01}"/><feComponentTransfer><feFuncA type="linear" slope=".35"/></feComponentTransfer></filter></defs><g filter="url(#s)">${g}</g></svg>`;
-  return {svg,shadow,w:2*hw,h:2*hh,vis:h,L};
+  return {svg,shadow,w:2*hw,h:2*hh,vis:h};
 }
 const sprites=new Map();
 function sprite(fam,l,st){ // rasterised once per colour, step and state at the screen's pixel density
   const k=fam.c+'|'+l+'|'+(st?1:0)+'|'+DPR;
   let e=sprites.get(k);if(e)return e.cv?e:standIn(fam,l,st);
-  const m=markerSVG(fam,l,st);e={cv:null,w:m.w,h:m.h,vis:m.vis,L:m.L};sprites.set(k,e);
+  const m=markerSVG(fam,l,st);e={cv:null,w:m.w,h:m.h,vis:m.vis};sprites.set(k,e);
   const img=new Image();
   img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(m.w*DPR);c.height=Math.round(m.h*DPR);c.getContext('2d').drawImage(img,0,0,c.width,c.height);e.cv=c;wake(100)};
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(m.svg);
@@ -1002,7 +1002,7 @@ function drawCar(fam,stopped,X,Y,ang,lw,z,ring,letter,crowd){
   const d=lw/2+e.vis/2+1.5+l*.25,left=Math.cos(ang)<0;
   const px=X-Math.sin(ang)*d,py=Y+Math.cos(ang)*d,rot=left?ang+Math.PI:ang;
   const put=(cv,oy)=>{ctx.save();ctx.translate(px,py+oy);ctx.rotate(rot);if(left)ctx.scale(-1,1);ctx.drawImage(cv,-e.w/2,-e.h/2,e.w,e.h);ctx.restore()};
-  if(ring){ctx.beginPath();ctx.arc(px,py,Math.max(11,(e.L||STEP_LEN[l])*.62+6),0,7);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=fam.dark;ctx.stroke()}
+  if(ring){ctx.beginPath();ctx.arc(px,py,Math.max(11,STEP_LEN[l]*.62+6),0,7);ctx.fillStyle='rgba(255,255,255,.85)';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle=fam.dark;ctx.stroke()}
   if(LOOK.shadow&&e.sh)put(e.sh,LOOK.shadow); // same direction for every car, whichever way it faces
   put(e.cv,0);
   if(crowd&&stopped&&l>=CROWD_STEP){
