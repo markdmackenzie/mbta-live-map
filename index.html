@@ -434,7 +434,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=132,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=133,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -676,11 +676,11 @@ function goToMe(){
 }
 // Flies to a place, pulling out and back in only as far as the distance calls for (van Wijk and Nuij's zoom-and-pan path,
 // which Leaflet's flyTo also follows), but easing in as well as out, which flyTo doesn't.
-function swoopTo(lat,lon,z1){
+function swoopTo(lat,lon,z1,done){
   map._stop();
   const z0=map.getZoom(),size=map.getSize(),from=map.project(map.getCenter(),z0),to=map.project([lat,lon],z0),span=to.subtract(from);
   const w0=Math.max(size.x,size.y),w1=w0/map.getZoomScale(z1,z0),u1=from.distanceTo(to),rho=1.42,r2=rho*rho; // widths and distance in pixels at z0
-  if(u1<1&&z0===z1)return;
+  if(u1<1&&z0===z1){done?.();return}
   let S,at; // the path's length, and [share of the way across, width in view] at a distance s along it
   if(u1<1){S=Math.abs(Math.log(w1/w0))/rho;at=s=>[s/S,w0*Math.exp(Math.sign(w1-w0)*rho*s)]}
   else{
@@ -692,7 +692,7 @@ function swoopTo(lat,lon,z1){
   map._moveStart(true,false);
   const step=now=>{
     const t=Math.min(1,Math.max(0,(now-t0)/ms));
-    if(t===1){map._flyToFrame=null;map._move(L.latLng(lat,lon),z1);map._moveEnd(true);return}
+    if(t===1){map._flyToFrame=null;map._move(L.latLng(lat,lon),z1);map._moveEnd(true);done?.();return}
     const [k,w]=at(t*t*t*(t*(t*6-15)+10)*S); // starts and ends at rest
     map._move(map.unproject(from.add(span.multiplyBy(k)),z0),map.getScaleZoom(w0/w,z0));
     // phones otherwise wait for the map to stop before fetching tiles, leaving a long flight blank
@@ -700,6 +700,13 @@ function swoopTo(lat,lon,z1){
     map._flyToFrame=requestAnimationFrame(step); // the handle Leaflet cancels when anything else moves the map
   };
   map._flyToFrame=requestAnimationFrame(step);
+}
+// the same flight, to where a fit of these bounds would land
+function swoopBounds(bounds,options){const to=map._getBoundsCenterZoom(bounds,options);swoopTo(to.center.lat,to.center.lng,to.zoom)}
+// flies to a stop; once there, the open list is checked for whether it covers it
+function swoopToStop(w,z){
+  const at=map.unproject(L.point(w[0],w[1]),0);
+  swoopTo(at.lat,at.lng,Math.max(map.getZoom(),z),()=>{camera();if(board){board.shown=false;showStop(board)}});
 }
 // a finger or mouse button on the map stops a flight where it is
 function haltSwoop(){if(!map._flyToFrame)return;map._stop();map._flyToFrame=null;map._moveEnd(true)}
@@ -1580,16 +1587,16 @@ async function openFav(x){ // move the map there and open its panel
     if(x.num)busNames[x.bus&&x.t==='station'?x.route:x.id]=x.num;
     if(x.t==='station'){
       if(x.bus){
-        await isolateRoute(x.route);
+        await isolateRoute(x.route,false);
         const g=focus?.busStops?.find(g=>g.ids.some(i=>x.ids.includes(i)));
         if(!g){toast('Couldn\u2019t find that stop');return}
-        const w=g.ws[0];map.setView(map.unproject(L.point(w[0],w[1]),0),Math.max(map.getZoom(),15),{animate:false});camera();
+        const w=g.ws[0];swoopToStop(w,15);
         openBoard({name:g.name,ids:g.ids,w,bus:true});return;
       }
       await Promise.all([S.loadRail(),S.ferry?S.loadFerry():null].map(p=>Promise.resolve(p).catch(()=>{})));
-      showStation(x.name);return;
+      showStation(x.name,true);return;
     }
-    if(x.bus){await isolateRoute(x.id);return}
+    if(x.bus){await isolateRoute(x.id,true);return}
     await openLine(x.id);
   }catch(e){toast('Couldn\u2019t open that favorite')}
 }
@@ -1603,7 +1610,7 @@ async function openLine(id){
   if(!pats.length){toast('Couldn\u2019t open that route');return}
   focusOn(pats,id);
   const ll=pats.flatMap(p=>p.w.map(w=>map.unproject(L.point(w[0],w[1]),0)));
-  map.fitBounds(L.latLngBounds(ll),{paddingTopLeft:[64,90],paddingBottomRight:[24,150]});
+  swoopBounds(L.latLngBounds(ll),{paddingTopLeft:[64,90],paddingBottomRight:[24,150]});
   renderLine();
 }
 
@@ -1761,7 +1768,8 @@ function renderBoard(){
 // If the list covers the tapped stop, slide the map up just enough to show it. Checked as the list opens and once
 // more when the times arrive and it grows; after that the map is left alone.
 function showStop(b){
-  if(b.shown)return;if(b.rows)b.shown=true;
+  if(b.shown||map._flyToFrame)return; // in flight: checked on landing
+  if(b.rows)b.shown=true;
   uncover(tx(b.w),ty(b.w),()=>board===b);
 }
 // if the info panel sits over the tapped spot (X,Y on screen), slide the map up until it is clear
@@ -1873,17 +1881,18 @@ function findRender(){
   $('findList').innerHTML=msg?'<li>Loading&hellip;</li>':found||(!q.trim()||busy?'':allRoutes?'<li>No station or bus line matches.</li>':'<li>Couldn\u2019t load the bus routes. Close and try again.</li>');
 }
 // a searched station: turn on whatever layers it needs, highlight every line that stops there, and list its times
-function showStation(name){
+function showStation(name,fly){ // fly: swoop there rather than jump
   const e=stationMatches(name).find(x=>x.name===name);if(!e)return;
   closeFind();closeTrip();
   if([...e.fams].some(f=>!isExtra(f))&&!on.subway)toggleLayer('subway');
   if(e.fams.has('Rail')&&!on.rail)toggleLayer('rail');
   if(e.fams.has('Ferry')&&!on.ferry)toggleLayer('ferry');
-  map.setView(map.unproject(L.point(e.w[0],e.w[1]),0),Math.max(map.getZoom(),14),{animate:false});camera();
+  if(fly)swoopToStop(e.w,14);
+  else{map.setView(map.unproject(L.point(e.w[0],e.w[1]),0),Math.max(map.getZoom(),14),{animate:false});camera()}
   if(!isolateStation(e.ids)){toast('No lines found for '+name);return}
   openBoard(e);
 }
-async function isolateRoute(id){
+async function isolateRoute(id,fly){ // fly: true swoops to the route, false leaves the map for the caller to move
   closeFind();closeTrip();
   const silver=!!SL[id];
   if(!on.bus&&!(silver&&on.subway))toggleLayer('bus');
@@ -1899,7 +1908,8 @@ async function isolateRoute(id){
   focus={route:id,pats,routes:new Set([id]),...extra};
   renderLine();
   let x0=90,y0=180,x1=-90,y1=-180;for(const p of pats)for(const [a,c] of p.ll){x0=Math.min(x0,a);y0=Math.min(y0,c);x1=Math.max(x1,a);y1=Math.max(y1,c)}
-  map.fitBounds([[x0,y0],[x1,y1]],{paddingTopLeft:[64,90],paddingBottomRight:[24,150]});
+  const frame={paddingTopLeft:[64,90],paddingBottomRight:[24,150]};
+  if(fly)swoopBounds(L.latLngBounds([[x0,y0],[x1,y1]]),frame);else if(fly!==false)map.fitBounds([[x0,y0],[x1,y1]],frame);
   const f=focus;
   try{const r=await S.get('/vehicles?filter[route]='+id+'&fields[vehicle]=latitude');if(f===focus&&!r.data.length)toast('No buses on route '+busName(id)+' right now')}catch(e){}
 }
