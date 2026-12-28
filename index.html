@@ -210,7 +210,7 @@ a{color:#3a8bfd}
 <path d="M-16 21H50L53 24V32H-16Z" fill="#C8CBCF"/>
 <rect x="-13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="0" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="26" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="39" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/>
 <path d="M54.5 25.5L57 28V31.5H54.5Z" fill="#23272B"/><rect x="53.5" y="36" width="3.5" height="3" rx="1" fill="#FFF4C2"/></g></g></svg></div><div><div id="inName">Boston Transit Tracker</div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
-    <div id="inBlurb">Live MBTA locations updated every 10 seconds.</div>
+    <div id="inBlurb">Live MBTA locations updated in real time.</div>
   </div>
 </div>
 <script>
@@ -425,7 +425,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=124,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=125,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
