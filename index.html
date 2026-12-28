@@ -436,7 +436,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=136,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=137,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -891,10 +891,10 @@ function inSpan(p,fam,from,to){ // is the car between these two stations on the 
 }
 // A city's letter or number on a car, from the zoom LETTER_Z
 function carLetter(v,p,z){return S.letter&&z>=LETTER_Z?S.letter(v,p):null}
-// Riders at a station stop: silhouettes in the light of the open doors that turn into short dashes on the platform, drawn only with the largest car art
-// (zoom STEP_Z[CROWD_STEP-1], 16). A rush off, a pause, a rush on, then the odd straggler while the doors stay open.
+// Riders at a station stop: silhouettes in the light of the open doors that turn into short dashes on the platform, drawn whenever the full car with opening doors is
+// (zoom STEP_Z[CROWD_STEP-1], 15.25, and closer). A rush off, a pause, a rush on, then the odd straggler while the doors stay open.
 // The clock starts when the doors open, so zooming in on a train that has been waiting shows only stragglers.
-const CROWD_STEP=7;
+const CROWD_STEP=6; // the first step with the full car, whose doors open
 // off/on: riders in each rush; late: which way stragglers go; every: seconds between stragglers
 const CROWDS={
   subway:{off:24,on:18,late:'on',every:[2.5,6.5]},
