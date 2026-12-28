@@ -9,10 +9,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-26)
 
-- **Live: Build 134** (published 2026-12-27; 122-134: favorites, and favorites/search picks swoop there; 116-121: Boston Transit Tracker name, new icon, splash, staged map build, fading controls; 114-115: Seattle boats from WSF, next stop only; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
-- **Unpublished: Build 135** on `preview`: tapping a car while the controls are faded should open its panel as well as bring them back (Marco saw only the controls return). Controls now reappear on `click`, not `pointerup`; suspected iOS hover-reveal behavior, not reproducible in Chromium, awaiting his iPhone test.
-- **Unpublished: Build 136** on `preview`: the line panel lists the end stops of each branch or variation (`lineVariants`/`renderLine`), narrowed to what runs where the line was tapped. A tap on the Red Line trunk also lists Mattapan. Ends come from the route-pattern data, not a hardcoded list.
-- **Unpublished: Build 137** on `preview`: riders animate at every zoom that shows the full car with opening doors (15.25 and closer, was 16). Keep the two thresholds together.
+- **Live: Build 137** (published 2026-12-27; 135: a tap on a car while the controls are faded brings them back and opens its panel; 136: the line panel lists the end stops of each branch or variation, narrowed to where the line was tapped (`lineVariants`; a Red Line trunk tap adds Mattapan); 137: riders animate wherever the full car's doors open, zoom 15.25 and closer; 122-134: favorites, and favorites/search picks swoop there; 116-121: Boston Transit Tracker name, new icon, splash, staged map build, fading controls; 114-115: Seattle boats from WSF, next stop only; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
@@ -26,7 +23,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 - **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Ferries (114-115), now live; published:** Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco added it 2026-12-27). Reason: OneBusAway's ferry data failed on 2026-12-27. Boats seen loading from the real API on the preview the same day. 115: a tapped WSF boat shows only its next stop (live ETA under way; scheduled departure, then "Was due out … late", at the dock). Marco approved scheduled departure for docked boats only.
 - **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
-- **Next:** no change requested. San Francisco is undecided (below). The nicer city switcher he named is the likely next job; don't start it until he asks.
+- **Next:** the first-run design (his to-do, under Open items). Don't start it until he asks.
 
 ## San Francisco (discussed 2026-12-26, undecided)
 
