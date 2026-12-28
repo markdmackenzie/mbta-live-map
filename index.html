@@ -118,6 +118,7 @@ a{color:#3a8bfd}
 .leaflet-top.leaflet-left.two{display:grid;grid-template-columns:auto auto;align-items:start} /* and, shorter still, two columns */
 @media(max-width:599px){#trip{left:var(--side,60px);right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
 #trip.board #tripStops{max-height:min(46vh,330px)}
+#trip #tripStops:has(li.ends){max-height:min(46vh,360px)} /* four Green Line branches fit without scrolling */
 #trip.board #tripEnd{display:none}
 #trip li.dirh{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;line-height:18px;border-bottom:1px solid var(--line);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #trip li.dirh:first-child{margin-top:0}
