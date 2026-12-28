@@ -151,8 +151,7 @@ a{color:#3a8bfd}
 #favAdd i svg{width:18px;height:18px;fill:currentColor}
 #favAdd span{flex:1;min-width:0;overflow-wrap:anywhere}
 .leaflet-bar a.on svg path{fill:currentColor} /* the heart, filled while the list is open */
-#favList{max-height:50vh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-body:has(#trip:not([hidden])) #favList{max-height:26vh} /* leave the info panel and its heart in reach */
+#favList{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #favList>p{margin:6px 0 8px;font-size:14px;line-height:1.45;color:var(--mute)}
 #favList h3{margin:0;padding-top:8px;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .favRows .row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
@@ -434,7 +433,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=129,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=130,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1430,11 +1429,18 @@ const closeFavs=()=>{$('favs').hidden=true;markFavBtn(false);endDrag();setFavEdi
 const favName=x=>x.name+(x.t==='station'&&x.bus?' (bus '+x.num+')':'');
 // what the open panel's heading heart would add; nothing when no panel is open or it lists several lines
 const panelFav=()=>!$('trip').hidden&&!$('tripStar').hidden?offered[$('tripStar').dataset.fav]:null;
+function fitFavs(){ // as tall as it needs, to 40px short of the bottom of the screen; then it scrolls
+  if($('favs').hidden)return;
+  const list=$('favList'),r=list.getBoundingClientRect(),below=$('favs').getBoundingClientRect().bottom-r.bottom;
+  list.style.maxHeight=Math.max(120,innerHeight-40-r.top-below)+'px';
+}
+addEventListener('resize',fitFavs);
 function paintAdd(){
-  const b=$('favAdd'),e=panelFav();b.hidden=!e;if(!e)return;
+  const b=$('favAdd'),e=panelFav();b.hidden=!e;if(!e){fitFavs();return}
   const is=favs().some(x=>x.key===e.key);b.disabled=is;
   b.firstElementChild.innerHTML=is?'<svg viewBox="0 0 24 24"><path d="'+STAR+'"/></svg>':'+';
   b.lastElementChild.textContent=is?favName(e)+' is a favorite':'Add '+favName(e)+' to favorites';
+  fitFavs();
 }
 $('favAdd').onclick=()=>{const e=panelFav();if(e&&!favs().some(x=>x.key===e.key))toggleFav(e.key)};
 { // the row follows the panel, however the panel changes
