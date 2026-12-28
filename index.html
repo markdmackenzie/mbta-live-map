@@ -144,6 +144,13 @@ a{color:#3a8bfd}
 #favs[hidden]{display:none}
 #favs h2{font-size:16px;margin:8px 0 2px}
 #favsClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:40px;cursor:pointer}
+#favAdd{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;padding:8px 2px;border:0;border-top:1px solid var(--line);background:transparent;font:14px/1.3 "Inter Tight",system-ui,sans-serif;color:var(--ink);text-align:left;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#favAdd[hidden]{display:none}
+#favAdd:disabled{color:var(--mute);cursor:default}
+#favAdd i{flex:none;min-width:2em;display:flex;justify-content:center;font-style:normal;font-size:22px;line-height:18px}
+#favAdd i svg{width:18px;height:18px;fill:currentColor}
+#favAdd span{flex:1;min-width:0;overflow-wrap:anywhere}
+.leaflet-bar a.on svg path{fill:currentColor} /* the heart, filled while the list is open */
 #favList{max-height:50vh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 body:has(#trip:not([hidden])) #favList{max-height:26vh} /* leave the info panel and its heart in reach */
 #favList>p{margin:6px 0 8px;font-size:14px;line-height:1.45;color:var(--mute)}
@@ -271,6 +278,7 @@ const splashLeft=new Promise(done=>{
 </section>
 <section class="box" id="favs" aria-label="Favorites" hidden>
   <div class="th"><h2>Favorites</h2><button type="button" id="favsDone">Done</button><button type="button" id="favsClose" aria-label="Close favorites">&times;</button></div>
+  <button type="button" id="favAdd" hidden><i aria-hidden="true"></i><span></span></button>
   <div id="favList" class="favRows"></div>
 </section>
 <div class="box" id="toast" role="status" hidden></div>
@@ -426,7 +434,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=128,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=129,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -586,14 +594,14 @@ function initMap(){
   // plus, a draggable slider, minus. The mouse wheel over any of the three steps it too.
   const stepper=({names,icons,get,set,step})=>{
     const el=L.DomUtil.create('div','zs');
-    const nudge=d=>{set(Math.min(1,Math.max(0,get()+d*step)));mark()};
+    const nudge=d=>{closeFavs();set(Math.min(1,Math.max(0,get()+d*step)));mark()};
     const up=button(el,names[0],icons[0],()=>nudge(1));
     const track=L.DomUtil.create('div','track',el);L.DomUtil.create('i','',track);
     track.setAttribute('role','slider');track.setAttribute('aria-label',names[2]);track.setAttribute('aria-orientation','vertical');track.tabIndex=0;
     const down=button(el,names[1],icons[1],()=>nudge(-1));
     const mark=()=>{const v=get();track.style.setProperty('--v',v);track.setAttribute('aria-valuenow',Math.round(v*100));
       up.classList.toggle('leaflet-disabled',v>.999);down.classList.toggle('leaflet-disabled',v<.001)};
-    const drag=e=>{const r=track.getBoundingClientRect();set(Math.min(1,Math.max(0,1-(e.clientY-r.top-7)/(r.height-14))));mark()};
+    const drag=e=>{closeFavs();const r=track.getBoundingClientRect();set(Math.min(1,Math.max(0,1-(e.clientY-r.top-7)/(r.height-14))));mark()};
     let held=false;
     L.DomEvent.on(track,'pointerdown',e=>{held=true;try{track.setPointerCapture(e.pointerId)}catch(_){}drag(e);L.DomEvent.stop(e)});
     L.DomEvent.on(track,'pointermove',e=>{if(held)drag(e)});
@@ -605,7 +613,7 @@ function initMap(){
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar');
     findBtn=button(bar,'Search stations and bus lines',icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20'),openFind);
     favBtn=button(bar,'Favorites',icon(STAR),openFavs);
-    button(bar,'Show my location',icon('M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 2v4M12 18v4M2 12h4M18 12h4'),locate);
+    button(bar,'Show my location',icon('M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 2v4M12 18v4M2 12h4M18 12h4'),a=>{closeFavs();locate(a)});
     return bar});
   const Z0=map.getMinZoom(),Z1=map.getMaxZoom();
   control(()=>{const el=stepper({names:['Zoom in','Zoom out','Zoom level'],icons:[icon('M5 12H19M12 5V19'),icon('M5 12H19')],
@@ -1417,19 +1425,34 @@ function renderLine(){ // a line is picked out, with no car or stop chosen
   $('tripStops').innerHTML=routes.map(r=>{const e=routeFav(r);offered[e.key]=e;return '<li class="favrow"><span>'+esc(e.name)+'</span><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'}).join('');
   $('tripStops').querySelectorAll('.star').forEach(paintStar);
 }
-const closeFavs=()=>{$('favs').hidden=true;endDrag();setFavEdit(false)};
+function markFavBtn(open){favBtn?.classList.toggle('on',open);favBtn?.setAttribute('aria-expanded',open)}
+const closeFavs=()=>{$('favs').hidden=true;markFavBtn(false);endDrag();setFavEdit(false)};
+const favName=x=>x.name+(x.t==='station'&&x.bus?' (bus '+x.num+')':'');
+// what the open panel's heading heart would add; nothing when no panel is open or it lists several lines
+const panelFav=()=>!$('trip').hidden&&!$('tripStar').hidden?offered[$('tripStar').dataset.fav]:null;
+function paintAdd(){
+  const b=$('favAdd'),e=panelFav();b.hidden=!e;if(!e)return;
+  const is=favs().some(x=>x.key===e.key);b.disabled=is;
+  b.firstElementChild.innerHTML=is?'<svg viewBox="0 0 24 24"><path d="'+STAR+'"/></svg>':'+';
+  b.lastElementChild.textContent=is?favName(e)+' is a favorite':'Add '+favName(e)+' to favorites';
+}
+$('favAdd').onclick=()=>{const e=panelFav();if(e&&!favs().some(x=>x.key===e.key))toggleFav(e.key)};
+{ // the row follows the panel, however the panel changes
+  const watch=new MutationObserver(()=>{if($('favs').hidden||drag)return;paintAdd();if(!favs().length)renderFavs()});
+  for(const id of ['trip','tripStar'])watch.observe($(id),{attributes:true,attributeFilter:['hidden','data-fav']});
+}
 function openFavs(){
   if(!$('favs').hidden){closeFavs();return}
   closeFind();
-  $('favs').style.top=findBtn.getBoundingClientRect().top+'px';$('favs').hidden=false;renderFavs();
+  $('favs').style.top=findBtn.getBoundingClientRect().top+'px';$('favs').hidden=false;markFavBtn(true);renderFavs();
 }
 function setFavEdit(v){$('favList').classList.toggle('edit',v);$('favs').classList.toggle('editing',v)}
 function renderFavs(){
-  const a=favs();
-  if(!a.length){setFavEdit(false);$('favList').innerHTML='<p>Tap a station, line or vehicle, then tap the heart to add it here.</p>';return}
+  const a=favs();paintAdd();
+  if(!a.length){setFavEdit(false);$('favList').innerHTML=panelFav()?'':'<p>Tap a station, line or vehicle, then tap the heart to add it here.</p>';return}
   $('favList').innerHTML=[['station','Stations'],['route','Routes']].map(([t,title])=>{
     const g=a.filter(x=>x.t===t);if(!g.length)return '';
-    return '<h3>'+title+'</h3>'+g.map(x=>{const name=esc(x.name+(x.t==='station'&&x.bus?' (bus '+x.num+')':''));
+    return '<h3>'+title+'</h3>'+g.map(x=>{const name=esc(favName(x));
       return '<div class="row" data-k="'+esc(x.key)+'" data-g="'+t+'"><span class="grip" aria-hidden="true"></span><button type="button" class="go"><i>'+x.colors.map(c=>'<u style="--c:'+esc(c)+'"></u>').join('')+'</i><span>'+name+'</span></button><button type="button" class="del" aria-label="Remove '+name+'"></button></div>'}).join('');
   }).join('');
 }
