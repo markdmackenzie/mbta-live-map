@@ -132,6 +132,48 @@ a{color:#3a8bfd}
 @media(max-width:420px){#trip.board #tripStops{scrollbar-gutter:auto} #trip li.cols{gap:8px} #trip .cols p strong{min-width:3.15em} #trip .cols p small{font-size:12px} #trip .cols p em.in{margin-left:2px;font-size:10px}} /* narrow panel: keep "sched" from being cut off */
 #find{position:fixed;left:var(--side,60px);top:var(--hdr,76px);width:min(340px,calc(100vw - var(--side,60px) - 12px));padding:8px;z-index:1100} /* right of the buttons; top is set on open */
 #find[hidden]{display:none}
+.th>div:first-child{flex:1;min-width:0}
+.star{border:0;background:transparent;color:#8a8f96;width:40px;height:36px;margin:-4px 0 0;padding:0;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
+.star[hidden]{display:none}
+.star[aria-pressed=true]{color:#ff5a6e}
+.star svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;fill:none}
+.star[aria-pressed=true] svg{fill:currentColor}
+#trip li.favrow{align-items:center;line-height:36px}
+#trip li.favrow .star{margin:0}
+#favs{position:fixed;left:var(--side,60px);top:var(--hdr,76px);width:min(340px,calc(100vw - var(--side,60px) - 12px));padding:8px 10px;z-index:1100}
+#favs[hidden]{display:none}
+#favs h2{font-size:16px;margin:8px 0 2px}
+#favsClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:40px;cursor:pointer}
+#favAdd{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;padding:8px 2px;border:0;border-top:1px solid var(--line);background:transparent;font:14px/1.3 "Inter Tight",system-ui,sans-serif;color:var(--ink);text-align:left;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#favAdd[hidden]{display:none}
+#favAdd:disabled{color:var(--mute);cursor:default}
+#favAdd i{flex:none;min-width:2em;display:flex;justify-content:center;font-style:normal;font-size:22px;line-height:18px}
+#favAdd i svg{width:18px;height:18px;fill:currentColor}
+#favAdd span{flex:1;min-width:0;overflow-wrap:anywhere}
+.leaflet-bar a[title=Favorites] svg{width:21px;height:21px} /* the heart is drawn fuller than its neighbours */
+.leaflet-bar a.on svg path{fill:currentColor} /* the heart, filled while the list is open */
+#favList{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#favList>p{margin:6px 0 8px;font-size:14px;line-height:1.45;color:var(--mute)}
+#favList h3{margin:0;padding-top:8px;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.favRows .row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+#favList .row{transition:margin .18s ease,height .18s ease}
+.favRows .go{display:flex;flex:1;min-width:0;gap:10px;align-items:center;border:0;background:transparent;font:14px/1.3 "Inter Tight",system-ui,sans-serif;color:var(--ink);text-align:left;padding:8px 2px;min-height:44px;cursor:pointer}
+.favRows i{flex:none;display:flex;gap:2px;min-width:2em;justify-content:center}
+.favRows i u{width:6px;height:16px;border-radius:2px;background:var(--c)}
+.favRows .grip,.favRows .del{display:none}
+.favRows.edit .row{touch-action:none;cursor:grab}
+.favRows.edit .go{cursor:inherit}
+.favRows.edit .grip{display:block;flex:none;width:14px;height:10px;margin-left:2px;opacity:.55;background:linear-gradient(var(--ink),var(--ink)) 0 0/100% 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 50%/100% 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/100% 1.5px no-repeat}
+.favRows.edit .del{display:block;position:relative;flex:none;width:26px;height:26px;padding:0;margin-right:2px;border:0;border-radius:50%;background:#e5484d;cursor:pointer}
+.favRows .del::before{content:'';position:absolute;left:7px;right:7px;top:12px;height:2px;border-radius:1px;background:#fff}
+.favRows .del::after{content:'';position:absolute;inset:-8px -2px -8px -8px}
+#favList .row.lifted{visibility:hidden}
+.favGhost{position:fixed;z-index:1200;pointer-events:none;opacity:.45}
+.favGhost .row{background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:0 2px}
+#favsDone{display:none;margin-left:auto;margin-right:2px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font:600 13px "Inter Tight",system-ui,sans-serif;padding:6px 10px;cursor:pointer}
+#favs.editing #favsDone{display:block}
+#favs.editing #favsClose{display:none}
+#favs .th{min-height:40px;align-items:center}
 .fh{display:flex;gap:4px;align-items:center}
 #findQ{flex:1;font:16px "Inter Tight",system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text} /* 16px stops iPhone zooming in */
 #findClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:40px;cursor:pointer}
@@ -176,7 +218,7 @@ a{color:#3a8bfd}
 <path d="M-16 21H50L53 24V32H-16Z" fill="#C8CBCF"/>
 <rect x="-13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="0" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="13" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="26" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/><rect x="39" y="23.5" width="9" height="6" rx="1.5" fill="#23272B"/>
 <path d="M54.5 25.5L57 28V31.5H54.5Z" fill="#23272B"/><rect x="53.5" y="36" width="3.5" height="3" rx="1" fill="#FFF4C2"/></g></g></svg></div><div><div id="inName">Boston Transit Tracker</div><div id="inCopy">&copy; 2026&ndash;2027 Mark MacKenzie</div></div></div>
-    <div id="inBlurb">Live MBTA locations updated every 10 seconds.</div>
+    <div id="inBlurb">Live MBTA locations updated in real time.</div>
   </div>
 </div>
 <script>
@@ -227,12 +269,17 @@ const splashLeft=new Promise(done=>{
   <button type="button" id="alertOk">Dismiss</button>
 </div></div>
 <section class="box" id="trip" aria-label="Trip details" hidden>
-  <div class="th"><div><h2 id="tripTitle"></h2><div id="tripFrom"></div></div><button type="button" id="tripClose" aria-label="Close">&times;</button></div>
+  <div class="th"><div><h2 id="tripTitle"></h2><div id="tripFrom"></div></div><button type="button" class="star" id="tripStar" hidden></button><button type="button" id="tripClose" aria-label="Close">&times;</button></div>
   <ol id="tripStops"></ol><ol id="tripEnd"></ol><div id="tripNote"></div>
 </section>
 <section class="box" id="find" aria-label="Search stations and bus lines" hidden>
   <div class="fh"><input id="findQ" type="search" placeholder="Station or bus line" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" id="findClose" aria-label="Close search">&times;</button></div>
   <ul id="findList"></ul>
+</section>
+<section class="box" id="favs" aria-label="Favorites" hidden>
+  <div class="th"><h2>Favorites</h2><button type="button" id="favsDone">Done</button><button type="button" id="favsClose" aria-label="Close favorites">&times;</button></div>
+  <button type="button" id="favAdd" hidden><i aria-hidden="true"></i><span></span></button>
+  <div id="favList" class="favRows"></div>
 </section>
 <div class="box" id="toast" role="status" hidden></div>
 <div class="box" id="msg" style="display:none"></div>
@@ -387,7 +434,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=121,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=134,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -547,14 +594,14 @@ function initMap(){
   // plus, a draggable slider, minus. The mouse wheel over any of the three steps it too.
   const stepper=({names,icons,get,set,step})=>{
     const el=L.DomUtil.create('div','zs');
-    const nudge=d=>{set(Math.min(1,Math.max(0,get()+d*step)));mark()};
+    const nudge=d=>{closeFavs();set(Math.min(1,Math.max(0,get()+d*step)));mark()};
     const up=button(el,names[0],icons[0],()=>nudge(1));
     const track=L.DomUtil.create('div','track',el);L.DomUtil.create('i','',track);
     track.setAttribute('role','slider');track.setAttribute('aria-label',names[2]);track.setAttribute('aria-orientation','vertical');track.tabIndex=0;
     const down=button(el,names[1],icons[1],()=>nudge(-1));
     const mark=()=>{const v=get();track.style.setProperty('--v',v);track.setAttribute('aria-valuenow',Math.round(v*100));
       up.classList.toggle('leaflet-disabled',v>.999);down.classList.toggle('leaflet-disabled',v<.001)};
-    const drag=e=>{const r=track.getBoundingClientRect();set(Math.min(1,Math.max(0,1-(e.clientY-r.top-7)/(r.height-14))));mark()};
+    const drag=e=>{closeFavs();const r=track.getBoundingClientRect();set(Math.min(1,Math.max(0,1-(e.clientY-r.top-7)/(r.height-14))));mark()};
     let held=false;
     L.DomEvent.on(track,'pointerdown',e=>{held=true;try{track.setPointerCapture(e.pointerId)}catch(_){}drag(e);L.DomEvent.stop(e)});
     L.DomEvent.on(track,'pointermove',e=>{if(held)drag(e)});
@@ -565,7 +612,8 @@ function initMap(){
   };
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar');
     findBtn=button(bar,'Search stations and bus lines',icon('M10.5 17a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13ZM15.5 15.5L20 20'),openFind);
-    button(bar,'Show my location',icon('M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 2v4M12 18v4M2 12h4M18 12h4'),locate);
+    favBtn=button(bar,'Favorites',icon(STAR),openFavs);
+    button(bar,'Show my location',icon('M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12ZM12 2v4M12 18v4M2 12h4M18 12h4'),a=>{closeFavs();locate(a)});
     return bar});
   const Z0=map.getMinZoom(),Z1=map.getMaxZoom();
   control(()=>{const el=stepper({names:['Zoom in','Zoom out','Zoom level'],icons:[icon('M5 12H19M12 5V19'),icon('M5 12H19')],
@@ -577,7 +625,7 @@ function initMap(){
     get:()=>strength,set:setStrength,step:.07}));
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
     button(bar,'Reset to the starting view',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
-      ()=>{closeFind();Object.assign(on,startLayers());applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
+      ()=>{closeFind();closeFavs();Object.assign(on,startLayers());applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);map.on('moveend',()=>wantBuses());
   map.getContainer().addEventListener('pointerdown',haltSwoop,true);
@@ -628,11 +676,11 @@ function goToMe(){
 }
 // Flies to a place, pulling out and back in only as far as the distance calls for (van Wijk and Nuij's zoom-and-pan path,
 // which Leaflet's flyTo also follows), but easing in as well as out, which flyTo doesn't.
-function swoopTo(lat,lon,z1){
+function swoopTo(lat,lon,z1,done){
   map._stop();
   const z0=map.getZoom(),size=map.getSize(),from=map.project(map.getCenter(),z0),to=map.project([lat,lon],z0),span=to.subtract(from);
   const w0=Math.max(size.x,size.y),w1=w0/map.getZoomScale(z1,z0),u1=from.distanceTo(to),rho=1.42,r2=rho*rho; // widths and distance in pixels at z0
-  if(u1<1&&z0===z1)return;
+  if(u1<1&&z0===z1){done?.();return}
   let S,at; // the path's length, and [share of the way across, width in view] at a distance s along it
   if(u1<1){S=Math.abs(Math.log(w1/w0))/rho;at=s=>[s/S,w0*Math.exp(Math.sign(w1-w0)*rho*s)]}
   else{
@@ -644,7 +692,7 @@ function swoopTo(lat,lon,z1){
   map._moveStart(true,false);
   const step=now=>{
     const t=Math.min(1,Math.max(0,(now-t0)/ms));
-    if(t===1){map._flyToFrame=null;map._move(L.latLng(lat,lon),z1);map._moveEnd(true);return}
+    if(t===1){map._flyToFrame=null;map._move(L.latLng(lat,lon),z1);map._moveEnd(true);done?.();return}
     const [k,w]=at(t*t*t*(t*(t*6-15)+10)*S); // starts and ends at rest
     map._move(map.unproject(from.add(span.multiplyBy(k)),z0),map.getScaleZoom(w0/w,z0));
     // phones otherwise wait for the map to stop before fetching tiles, leaving a long flight blank
@@ -652,6 +700,13 @@ function swoopTo(lat,lon,z1){
     map._flyToFrame=requestAnimationFrame(step); // the handle Leaflet cancels when anything else moves the map
   };
   map._flyToFrame=requestAnimationFrame(step);
+}
+// the same flight, to where a fit of these bounds would land
+function swoopBounds(bounds,options){const to=map._getBoundsCenterZoom(bounds,options);swoopTo(to.center.lat,to.center.lng,to.zoom)}
+// flies to a stop; once there, the open list is checked for whether it covers it
+function swoopToStop(w,z){
+  const at=map.unproject(L.point(w[0],w[1]),0);
+  swoopTo(at.lat,at.lng,Math.max(map.getZoom(),z),()=>{camera();if(board){board.shown=false;showStop(board)}});
 }
 // a finger or mouse button on the map stops a flight where it is
 function haltSwoop(){if(!map._flyToFrame)return;map._stop();map._flyToFrame=null;map._moveEnd(true)}
@@ -1198,6 +1253,7 @@ function renderTrip(){
   const fam=lookOf(f.route);$('trip').hidden=false;$('trip').style.setProperty('--c',fam.id==='Silver'?'#4A6580':fam.c);
   $('tripTitle').textContent=lineName(f.route)+' to '+(f.headsign||nm(ids[ids.length-1]));
   $('tripFrom').textContent=[S.vehicleName?.(f.vid),ids.length?'From '+nm(ids[0]):''].filter(Boolean).join(' \u00b7 '); // the vehicle's own name, where it has one
+  setStar(routeFav(f.route));
   const late=v&&!v.gone?S.lateness?.(f.vid):null; // whole minutes behind schedule (negative: ahead)
   if(late!=null){const b=document.createElement('b');b.textContent=late>2?late+' min late':late<-2?-late+' min early':'On time';if(late>2)b.style.color='#B3261E';
     $('tripFrom').append($('tripFrom').textContent?' \u00b7 ':'',b)}
@@ -1267,6 +1323,7 @@ function selectBusLine(){ // same line, now with every bus on the route at full 
   closeTrip();
   const f=focus={route,pats:[pat],routes:new Set([route]),stopIds,pids,busStops};
   loadBusRoute(route).then(r=>{if(f===focus)Object.assign(f,{pats:r.pats,pids:r.pids,busStops:r.stops})}).catch(()=>{}); // both directions
+  renderLine();
 }
 const redBranch=ids=>{const n=ids.map(i=>stopInfo[i]?.name);return n.includes('Braintree')?'Braintree':n.includes('Ashmont')?'Ashmont':null};
 function onLine(v){
@@ -1311,6 +1368,8 @@ function tapMap(e){
   if(!S.cars)return;
   if(!$('find').hidden){closeFind();return}
   const pt=e.containerPoint;
+  // favorites stay open while something is tapped, so a new heart shows up in the list; a tap on bare map closes them
+  if(!$('favs').hidden&&!(busStopAt(pt)||stationAt(pt)||carAt(pt)||busLineAt(pt)||lineAt(pt))){closeFavs();return}
   const bn=busStopAt(pt,true);if(bn){openBoard(bn);return}
   const sn=stationAt(pt,true);if(sn){pickStation(sn);return}
   const best=carAt(pt);
@@ -1320,12 +1379,239 @@ function tapMap(e){
   if(board){closeBoard();return} // first tap away closes the list, the line stays
   if(busLineAt(pt)){selectBusLine();return} // it's drawn on top, so it wins over lines underneath
   const line=lineAt(pt);
-  if(line)selectLine(line,pt);else closeTrip();
+  if(line){selectLine(line,pt);renderLine()}else closeTrip();
 }
 // a station on the line already isolated keeps that isolation; any other isolates the lines that stop there
 function pickStation(s){
   if(!(focus&&lookOf(focus.route)!==BUS&&s.ids.some(i=>focus.pids.has(i)))&&!isolateStation(s.ids))return;
   openBoard(s);
+}
+
+/* ================= line panel and favorites ================= */
+// Favorites are stations and routes, kept per city on this device only. Newest first; the person can reorder.
+const STAR='M12 20.7 3.15 12.15A5.25 5.25 0 0 1 10.8 4.95L12 6.15l1.2-1.2a5.25 5.25 0 0 1 7.65 7.2z'; // the favorites heart, Sky Clock's shape
+const favKey=()=>'favs_'+START.id;
+const favs=()=>{try{const a=JSON.parse(store.get(favKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
+const saveFavs=a=>store.set(favKey(),JSON.stringify(a));
+const offered={}; // key -> the entry behind each star on screen
+const colorOf=f=>!f?'#3f444b':f.id==='Silver'?'#4A6580':f.c;
+function routeFav(r){
+  const fam=lookOf(r)||famOf[r];let name=lineName(r);
+  if(fam?.id==='Ferry'&&name==='Ferry'&&S.tagOf(r))name='Ferry to '+S.tagOf(r);
+  const bus=famOf[r]===BUS||!famOf[r];
+  return {t:'route',key:'r:'+r,id:r,name,colors:[colorOf(fam||BUS)],bus,num:bus?busName(r):undefined};
+}
+function stationFav(b){
+  const fams=b.bus?[BUS]:[...new Set(b.routes.map(r=>lookOf(r)).filter(Boolean))];
+  const route=b.bus?b.routes[0]:undefined;
+  return {t:'station',key:'s:'+b.name+(b.bus?'@'+route:''),name:b.name,colors:fams.map(colorOf),bus:!!b.bus,route,num:b.bus?busName(route):undefined,ids:b.bus?b.ids:undefined};
+}
+function paintStar(btn){
+  const e=offered[btn.dataset.fav],is=favs().some(x=>x.key===e.key);
+  btn.setAttribute('aria-pressed',is);btn.setAttribute('aria-label',(is?'Remove ':'Add ')+e.name+(is?' from':' to')+' favorites');btn.title=is?'Remove from favorites':'Add to favorites';
+  btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+STAR+'"/></svg>';
+}
+function setStar(e){ // the star in the panel's heading; none when the panel lists several lines, each with its own
+  const b=$('tripStar');b.hidden=!e;
+  if(e){offered[e.key]=e;b.dataset.fav=e.key;paintStar(b)}
+}
+function toggleFav(key){
+  const a=favs(),i=a.findIndex(x=>x.key===key);
+  if(i<0)a.unshift(offered[key]);else a.splice(i,1);
+  saveFavs(a);$('trip').querySelectorAll('.star[data-fav]').forEach(paintStar);
+  if(!$('favs').hidden){endDrag();renderFavs()} // the list shows it at once
+}
+$('trip').addEventListener('click',e=>{const b=e.target.closest('.star');if(b)toggleFav(b.dataset.fav)});
+function renderLine(){ // a line is picked out, with no car or stop chosen
+  const f=focus;if(!f||f.vid||board)return;
+  const routes=[...f.routes].sort(),fam=lookOf(routes[0])||BUS,el=$('trip');
+  el.hidden=false;el.classList.remove('board');el.style.setProperty('--c',colorOf(fam));
+  $('tripFrom').textContent='';$('tripEnd').innerHTML='';$('tripNote').textContent='';
+  if(routes.length===1){$('tripTitle').textContent=routeFav(routes[0]).name;$('tripStops').innerHTML='';setStar(routeFav(routes[0]));return}
+  $('tripTitle').textContent=fam===BUS?'Bus routes':famName(fam.id);setStar(null);
+  $('tripStops').innerHTML=routes.map(r=>{const e=routeFav(r);offered[e.key]=e;return '<li class="favrow"><span>'+esc(e.name)+'</span><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'}).join('');
+  $('tripStops').querySelectorAll('.star').forEach(paintStar);
+}
+function markFavBtn(open){favBtn?.classList.toggle('on',open);favBtn?.setAttribute('aria-expanded',open)}
+const closeFavs=()=>{$('favs').hidden=true;markFavBtn(false);endDrag();setFavEdit(false)};
+const favName=x=>x.name+(x.t==='station'&&x.bus?' (bus '+x.num+')':'');
+// what the open panel's heading heart would add; nothing when no panel is open or it lists several lines
+const panelFav=()=>!$('trip').hidden&&!$('tripStar').hidden?offered[$('tripStar').dataset.fav]:null;
+function fitFavs(){ // as tall as it needs, to 40px short of the bottom of the screen, or 20px short of an open info panel; then it scrolls
+  if($('favs').hidden)return;
+  const list=$('favList'),r=list.getBoundingClientRect(),below=$('favs').getBoundingClientRect().bottom-r.bottom;
+  const end=Math.min(innerHeight-40,$('trip').hidden?Infinity:$('trip').getBoundingClientRect().top-20);
+  list.style.maxHeight=Math.max(44,end-r.top-below)+'px';
+}
+addEventListener('resize',fitFavs);
+new ResizeObserver(fitFavs).observe($('trip')); // the panel opening, closing or changing height
+function paintAdd(){
+  const b=$('favAdd'),e=panelFav();b.hidden=!e;if(!e){fitFavs();return}
+  const is=favs().some(x=>x.key===e.key);b.disabled=is;
+  b.firstElementChild.innerHTML=is?'<svg viewBox="0 0 24 24"><path d="'+STAR+'"/></svg>':'+';
+  b.lastElementChild.textContent=is?favName(e)+' is a favorite':'Add '+favName(e)+' to favorites';
+  fitFavs();
+}
+$('favAdd').onclick=()=>{const e=panelFav();if(e&&!favs().some(x=>x.key===e.key))toggleFav(e.key)};
+{ // the row follows the panel, however the panel changes
+  const watch=new MutationObserver(()=>{if($('favs').hidden||drag)return;paintAdd();if(!favs().length)renderFavs()});
+  for(const id of ['trip','tripStar'])watch.observe($(id),{attributes:true,attributeFilter:['hidden','data-fav']});
+}
+function openFavs(){
+  if(!$('favs').hidden){closeFavs();return}
+  closeFind();
+  $('favs').style.top=findBtn.getBoundingClientRect().top+'px';$('favs').hidden=false;markFavBtn(true);renderFavs();
+}
+function setFavEdit(v){$('favList').classList.toggle('edit',v);$('favs').classList.toggle('editing',v)}
+function renderFavs(){
+  const a=favs();paintAdd();
+  if(!a.length){setFavEdit(false);$('favList').innerHTML=panelFav()?'':'<p>Tap a station, line or vehicle, then tap the heart to add it here.</p>';return}
+  $('favList').innerHTML=[['station','Stations'],['route','Routes']].map(([t,title])=>{
+    const g=a.filter(x=>x.t===t);if(!g.length)return '';
+    return '<h3>'+title+'</h3>'+g.map(x=>{const name=esc(favName(x));
+      return '<div class="row" data-k="'+esc(x.key)+'" data-g="'+t+'"><span class="grip" aria-hidden="true"></span><button type="button" class="go"><i>'+x.colors.map(c=>'<u style="--c:'+esc(c)+'"></u>').join('')+'</i><span>'+name+'</span></button><button type="button" class="del" aria-label="Remove '+name+'"></button></div>'}).join('');
+  }).join('');
+}
+function deleteFav(key){
+  saveFavs(favs().filter(x=>x.key!==key));renderFavs();
+  $('trip').querySelectorAll('.star[data-fav]').forEach(paintStar);
+}
+function moveFav(key,group,at){ // put it at position "at" (counted before it is lifted out) within its group
+  const a=favs(),g=a.filter(x=>x.t===group),from=g.findIndex(x=>x.key===key);if(from<0)return;
+  const [item]=g.splice(from,1);g.splice(at>from?at-1:at,0,item);
+  let n=0;saveFavs(a.map(x=>x.t===group?g[n++]:x));
+}
+// Editing, as in Sky Clock: long press, swipe left or right-click shows the grips and delete buttons.
+// Dragging lifts a ghost of the row and leaves its place empty; a gap opens wherever it can be dropped.
+let press=null,drag=null,swallow=false;
+const dropPress=()=>{if(press)clearTimeout(press.timer);press=null};
+function lift(p){
+  dropPress();
+  const list=$('favList'),row=p.row,r=row.getBoundingClientRect(),top=list.getBoundingClientRect().top;
+  const group=row.dataset.g,rows=[...list.querySelectorAll('.row[data-g="'+group+'"]')];
+  const tops=rows.map(x=>x.getBoundingClientRect().top-top+list.scrollTop);
+  tops.push(tops[tops.length-1]+rows[rows.length-1].offsetHeight); // the boundaries between rows, as the list lies now
+  const ghost=document.createElement('div');ghost.className='favRows edit favGhost';ghost.appendChild(row.cloneNode(true));
+  ghost.style.width=r.width+'px';ghost.style.left=r.left+'px';ghost.style.top=r.top+'px';document.body.appendChild(ghost);
+  row.classList.add('lifted');
+  drag={id:p.id,row,rows,tops,group,from:rows.indexOf(row),at:null,ghost,h:r.height,left:r.left,dx:p.x-r.left,dy:p.y-r.top,x:p.x,y:p.y,raf:0};
+  try{list.setPointerCapture(p.id)}catch(_){}
+  drag.raf=requestAnimationFrame(autoScroll);
+}
+function openGap(at){
+  const d=drag;d.at=at;
+  d.rows.forEach((row,i)=>{row.style.marginTop=at===i?d.h+'px':'';row.style.marginBottom=at===d.rows.length&&i===at-1?d.h+'px':''});
+}
+function aim(){
+  const d=drag,list=$('favList'),box=$('favs').getBoundingClientRect();
+  d.ghost.style.left=(d.x-d.dx)+'px';d.ghost.style.top=(d.y-d.dy)+'px';
+  const y=d.y-d.dy+d.h/2-list.getBoundingClientRect().top+list.scrollTop,n=d.rows.length;
+  let at=null;
+  if(d.x>box.left-30&&d.x<box.right+30){
+    const inside=(i,slack)=>{const b=d.tops[i],open=d.at===i;
+      return y>=b-d.h*(i===0?1:.45)-slack&&y<=b+d.h*(open?(i===n?2:1.1):(i===n?1:.45))+slack};
+    // the two boundaries touching the empty place would leave the order as it is
+    const legal=i=>i!==d.from&&i!==d.from+1;
+    if(d.at!==null&&inside(d.at,4))at=d.at;
+    else for(let i=0;i<=n;i++)if(legal(i)&&inside(i,0)){at=i;break}
+  }
+  if(at!==d.at)openGap(at);
+}
+function autoScroll(){
+  if(!drag)return;
+  const list=$('favList'),r=list.getBoundingClientRect(),old=list.scrollTop;
+  if(list.scrollHeight>list.clientHeight+1){
+    if(drag.y<r.top+28)list.scrollTop-=6;else if(drag.y>r.bottom-28)list.scrollTop+=6;
+    if(list.scrollTop!==old)aim();
+  }
+  drag.raf=requestAnimationFrame(autoScroll);
+}
+function release(cancelled){ // glide into the gap, or back to the empty place
+  const d=drag;if(!d||d.done)return;d.done=true;cancelAnimationFrame(d.raf);
+  const list=$('favList'),at=cancelled?null:d.at,top=list.getBoundingClientRect().top-list.scrollTop;
+  let y=d.tops[d.from];
+  if(at!==null){
+    y=d.tops[at]-(at>d.from?d.h:0);
+    d.row.style.overflow='hidden';d.row.style.height='0px';d.row.style.borderTopWidth='0';
+  }else openGap(null);
+  d.ghost.style.transition='left .18s ease,top .18s ease,opacity .18s ease';
+  d.ghost.style.left=d.left+'px';d.ghost.style.top=(top+y)+'px';d.ghost.style.opacity='.9';
+  d.timer=setTimeout(()=>{
+    const key=d.row.dataset.k,scroll=list.scrollTop;
+    endDrag();
+    if(at!==null){moveFav(key,d.group,at);renderFavs();list.scrollTop=scroll}
+  },200);
+}
+function endDrag(){
+  dropPress();
+  const d=drag;if(!d)return;drag=null;
+  cancelAnimationFrame(d.raf);clearTimeout(d.timer);d.ghost.remove();
+  d.row.classList.remove('lifted');d.rows.forEach(r=>{r.style.marginTop=r.style.marginBottom=r.style.height=r.style.overflow=r.style.borderTopWidth=''});
+}
+{
+  const list=$('favList');
+  list.addEventListener('pointerdown',e=>{
+    swallow=false;dropPress();
+    const row=e.target.closest('.row');if(!row||e.button||drag||e.target.closest('.del'))return;
+    const p=press={row,id:e.pointerId,x:e.clientX,y:e.clientY};
+    const editing=list.classList.contains('edit');
+    p.timer=setTimeout(()=>{ // nothing is redrawn here: redrawing under a finger would end the touch
+      if(!editing){setFavEdit(true);swallow=true;navigator.vibrate?.(10)}
+      lift(p);
+    },editing?150:450);
+  });
+  list.addEventListener('pointermove',e=>{
+    if(drag){if(e.pointerId===drag.id&&!drag.done){drag.x=e.clientX;drag.y=e.clientY;aim()}return}
+    if(!press||e.pointerId!==press.id)return;
+    const dx=e.clientX-press.x,dy=e.clientY-press.y;
+    if(list.classList.contains('edit')){if(Math.hypot(dx,dy)>4){lift(press);drag.x=e.clientX;drag.y=e.clientY;aim()}return}
+    if(dx<-50&&Math.abs(dy)<30){dropPress();setFavEdit(true);swallow=true}else if(Math.hypot(dx,dy)>8)clearTimeout(press.timer);
+  });
+  const up=cancelled=>e=>{if(drag){if(e.pointerId===drag.id)release(cancelled)}else dropPress()};
+  list.addEventListener('pointerup',up(false));list.addEventListener('pointercancel',up(true));
+  list.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+  list.addEventListener('contextmenu',e=>{if(e.target.closest('.row')){e.preventDefault();if(!drag){dropPress();setFavEdit(true)}}});
+  list.addEventListener('click',e=>{
+    const row=e.target.closest('.row');if(!row)return;
+    if(e.target.closest('.del')){deleteFav(row.dataset.k);return}
+    if(swallow){swallow=false;return} // the click that ends a swipe or long press
+    if(list.classList.contains('edit'))return;
+    const x=favs().find(f=>f.key===row.dataset.k);if(x){closeFavs();openFav(x)}
+  });
+}
+$('favsDone').onclick=()=>{endDrag();setFavEdit(false)};
+$('favsClose').onclick=closeFavs;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFavs()});
+async function openFav(x){ // move the map there and open its panel
+  try{
+    if(x.num)busNames[x.bus&&x.t==='station'?x.route:x.id]=x.num;
+    if(x.t==='station'){
+      if(x.bus){
+        await isolateRoute(x.route,false);
+        const g=focus?.busStops?.find(g=>g.ids.some(i=>x.ids.includes(i)));
+        if(!g){toast('Couldn\u2019t find that stop');return}
+        const w=g.ws[0];swoopToStop(w,15);
+        openBoard({name:g.name,ids:g.ids,w,bus:true});return;
+      }
+      await Promise.all([S.loadRail(),S.ferry?S.loadFerry():null].map(p=>Promise.resolve(p).catch(()=>{})));
+      showStation(x.name,true);return;
+    }
+    if(x.bus){await isolateRoute(x.id,true);return}
+    await openLine(x.id);
+  }catch(e){toast('Couldn\u2019t open that favorite')}
+}
+async function openLine(id){
+  closeFind();closeTrip();
+  if(famOf[id]?.id==='Rail'||(!famOf[id]&&S.rail))await S.loadRail();
+  if(famOf[id]?.id==='Ferry')await S.loadFerry();
+  const layer=famOf[id]?.id==='Rail'?'rail':famOf[id]?.id==='Ferry'?'ferry':'subway';
+  if(!on[layer])toggleLayer(layer);
+  const pats=patterns.filter(p=>p.route===id);
+  if(!pats.length){toast('Couldn\u2019t open that route');return}
+  focusOn(pats,id);
+  const ll=pats.flatMap(p=>p.w.map(w=>map.unproject(L.point(w[0],w[1]),0)));
+  swoopBounds(L.latLngBounds(ll),{paddingTopLeft:[64,90],paddingBottomRight:[24,150]});
+  renderLine();
 }
 
 /* ================= stop board ================= */
@@ -1396,7 +1682,7 @@ function openBoard(stop){
     const here=routes.filter(r=>railStops[r]?stop.ids.some(i=>railStops[r].has(i)):patterns.some(p=>p.route===r&&p.stopIds.some(i=>stop.ids.includes(stopInfo[i]?.pid||i))));
     if(here.length)routes=here;
   }
-  const b=board={name:stop.name,ids:stop.ids,w:stop.w,routes,branches,sched:null,rows:null,failed:false};
+  const b=board={bus:!!stop.bus,name:stop.name,ids:stop.ids,w:stop.w,routes,branches,sched:null,rows:null,failed:false};
   $('tripStops').scrollTop=0;
   b.timer=setInterval(()=>{if(!document.hidden)loadBoard(b)},15000);
   renderBoard();loadBoard(b);
@@ -1463,6 +1749,7 @@ function renderBoard(){
   const keys=Object.keys(groups).sort((a,c)=>isExtra(a)-isExtra(c)),one=keys.length===1?lookOf(groups[keys[0]][0]):null;
   el.hidden=false;el.classList.add('board');el.style.setProperty('--c',!one?'#3f444b':one.id==='Silver'?'#4A6580':one.c);
   $('tripTitle').textContent=b.name;
+  setStar(stationFav(b));
   $('tripFrom').textContent=bus?'Bus '+busName(b.routes[0]):keys.length>1?keys.map(famName).join(', '):b.routes.length>1?famName(keys[0])+' '+b.routes.map(tagOf).filter((t,i,a)=>t!==b.name&&a.indexOf(t)===i).join(', '):lineName(b.routes[0]);
   let html='';
   if(b.rows)for(const k of keys){
@@ -1481,7 +1768,8 @@ function renderBoard(){
 // If the list covers the tapped stop, slide the map up just enough to show it. Checked as the list opens and once
 // more when the times arrive and it grows; after that the map is left alone.
 function showStop(b){
-  if(b.shown)return;if(b.rows)b.shown=true;
+  if(b.shown||map._flyToFrame)return; // in flight: checked on landing
+  if(b.rows)b.shown=true;
   uncover(tx(b.w),ty(b.w),()=>board===b);
 }
 // if the info panel sits over the tapped spot (X,Y on screen), slide the map up until it is clear
@@ -1544,12 +1832,13 @@ function loadBusRoute(route){
   busRoutes.set(route,p);p.catch(()=>busRoutes.delete(route));
   return p;
 }
-let allRoutes=null,toastTimer=null,findBtn=null;
+let allRoutes=null,toastTimer=null,findBtn=null,favBtn=null;
 const findWait={};
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,4000)}
 const closeFind=()=>{$('findQ').blur();$('find').hidden=true};
 async function openFind(){
   if(!$('find').hidden){closeFind();return}
+  closeFavs();
   $('find').style.top=findBtn.getBoundingClientRect().top+'px'; // beside its button, right under the title panel
   $('find').hidden=false;$('findQ').value='';findWait.wait=null;findWait.failed=false;findRender();$('findQ').focus(); // focus inside the tap, or iPhone won't raise the keyboard
   S.loadRail().then(findRender).catch(()=>{}); // rail stations are searchable even with that layer off
@@ -1592,17 +1881,18 @@ function findRender(){
   $('findList').innerHTML=msg?'<li>Loading&hellip;</li>':found||(!q.trim()||busy?'':allRoutes?'<li>No station or bus line matches.</li>':'<li>Couldn\u2019t load the bus routes. Close and try again.</li>');
 }
 // a searched station: turn on whatever layers it needs, highlight every line that stops there, and list its times
-function showStation(name){
+function showStation(name,fly){ // fly: swoop there rather than jump
   const e=stationMatches(name).find(x=>x.name===name);if(!e)return;
   closeFind();closeTrip();
   if([...e.fams].some(f=>!isExtra(f))&&!on.subway)toggleLayer('subway');
   if(e.fams.has('Rail')&&!on.rail)toggleLayer('rail');
   if(e.fams.has('Ferry')&&!on.ferry)toggleLayer('ferry');
-  map.setView(map.unproject(L.point(e.w[0],e.w[1]),0),Math.max(map.getZoom(),14),{animate:false});camera();
+  if(fly)swoopToStop(e.w,14);
+  else{map.setView(map.unproject(L.point(e.w[0],e.w[1]),0),Math.max(map.getZoom(),14),{animate:false});camera()}
   if(!isolateStation(e.ids)){toast('No lines found for '+name);return}
   openBoard(e);
 }
-async function isolateRoute(id){
+async function isolateRoute(id,fly){ // fly: true swoops to the route, false leaves the map for the caller to move
   closeFind();closeTrip();
   const silver=!!SL[id];
   if(!on.bus&&!(silver&&on.subway))toggleLayer('bus');
@@ -1616,14 +1906,16 @@ async function isolateRoute(id){
   }catch(e){toast('Couldn\u2019t load that route');return}
   closeTrip();
   focus={route:id,pats,routes:new Set([id]),...extra};
+  renderLine();
   let x0=90,y0=180,x1=-90,y1=-180;for(const p of pats)for(const [a,c] of p.ll){x0=Math.min(x0,a);y0=Math.min(y0,c);x1=Math.max(x1,a);y1=Math.max(y1,c)}
-  map.fitBounds([[x0,y0],[x1,y1]],{paddingTopLeft:[64,90],paddingBottomRight:[24,80]});
+  const frame={paddingTopLeft:[64,90],paddingBottomRight:[24,150]};
+  if(fly)swoopBounds(L.latLngBounds([[x0,y0],[x1,y1]]),frame);else if(fly!==false)map.fitBounds([[x0,y0],[x1,y1]],frame);
   const f=focus;
   try{const r=await S.get('/vehicles?filter[route]='+id+'&fields[vehicle]=latitude');if(f===focus&&!r.data.length)toast('No buses on route '+busName(id)+' right now')}catch(e){}
 }
 $('findQ').addEventListener('input',findRender);
 $('findQ').addEventListener('keydown',e=>{if(e.key==='Enter'){$('findList').querySelector('button')?.click()}else if(e.key==='Escape'){e.stopPropagation();closeFind()}});
-$('findList').addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.dataset.r?isolateRoute(b.dataset.r):showStation(b.dataset.s)});
+$('findList').addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.dataset.r?isolateRoute(b.dataset.r,true):showStation(b.dataset.s,true)});
 $('findClose').onclick=closeFind;
 
 /* ================= bus layer ================= */
@@ -1797,7 +2089,7 @@ const ALERT_WAIT=30000; // ms from opening, so people see the map before any ale
 // Nor over one of our panels or the location prompt: then it waits until 5 s after that has gone.
 let placeAsking=false,busyAt=-1e9;
 navigator.permissions?.query({name:'geolocation'}).then(p=>{const set=()=>placeAsking=p.state==='prompt';set();p.onchange=set}).catch(()=>{});
-const panelOpen=()=>['about','city','trip','find'].some(id=>!$(id).hidden);
+const panelOpen=()=>['about','city','trip','find','favs'].some(id=>!$(id).hidden);
 function alertMustWait(){
   const now=performance.now();
   if(panelOpen()||(placeAsking&&now<120000))busyAt=now; // an unanswered prompt doesn't hold alerts back for good
