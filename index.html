@@ -434,7 +434,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=133,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=134,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1915,7 +1915,7 @@ async function isolateRoute(id,fly){ // fly: true swoops to the route, false lea
 }
 $('findQ').addEventListener('input',findRender);
 $('findQ').addEventListener('keydown',e=>{if(e.key==='Enter'){$('findList').querySelector('button')?.click()}else if(e.key==='Escape'){e.stopPropagation();closeFind()}});
-$('findList').addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.dataset.r?isolateRoute(b.dataset.r):showStation(b.dataset.s)});
+$('findList').addEventListener('click',e=>{const b=e.target.closest('button');if(b)b.dataset.r?isolateRoute(b.dataset.r,true):showStation(b.dataset.s,true)});
 $('findClose').onclick=closeFind;
 
 /* ================= bus layer ================= */
