@@ -1,17 +1,30 @@
-# MBTA Service Map — handoff
+# Boston Transit Tracker (MBTA Service Map) — handoff
 
 Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, ferry) and Seattle (Link, bus, Washington State Ferries). Portfolio project by Mark MacKenzie (Marco).
 
 - **Live:** https://markdmackenzie.github.io/mbta-live-map/ (current build)
 - **Prototype archive:** https://markdmackenzie.github.io/mbta-live-map/v0.1/ (original canvas-only prototype; leave untouched)
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
-- **Branch for current work:** `preview`. The copy of this file on `main` is older.
+- **Branch for current work:** `preview`. Read this file there; the copy on `main` may be older.
 
-## Where things stand (2026-12-26)
+## Where things stand (2026-12-27, end of day)
 
-- **Live: Build 150** (published 2026-12-27; 138-139: the location prompt waits 30 s from opening, or comes at once from the locate button, and on iPhone the compass prompt follows on the next tap (a three-card first run was built and dropped as too heavy); 140-142: touch icon on a #bfbfbf to #f2f2f2 gradient, which iOS left alone in Dark mode at 141 where plain white turned black, and a 1.35x larger car in the icons and splash; 135: a tap on a car while the controls are faded brings them back and opens its panel; 136: the line panel lists the end stops of each branch or variation, narrowed to where the line was tapped (`lineVariants`; a Red Line trunk tap adds Mattapan); 137: riders animate wherever the full car's doors open, zoom 15.25 and closer; 122-134: favorites, and favorites/search picks swoop there; 116-121: Boston Transit Tracker name, new icon, splash, staged map build, fading controls; 114-115: Seattle boats from WSF, next stop only; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track). Since Build 96:
-- Since 142: two-column controls; 'Seattle Transit Tracker'; the canvas redraws only as often as needed (`frameRate`; anything new that animates must be counted there or call `wake()`), for battery on an iPad ambient display; Seattle's own splash picture, favicon, Home Screen icon and name. A detailed ferry marker was tried and rejected (too fussy): keep marker art simple.
-- 149-150: the Boston icon car has the same footprint as Seattle's; the Seattle icon and splash car has windows in place of doors (map trains keep doors). No T logo (MBTA trademark).
+- **Live: Build 150**, published 2026-12-27. `preview` has nothing unpublished except this file.
+- **Next:** nothing requested. Marco is continuing in a new chat; wait for his change request.
+- **Not yet confirmed by Marco on his devices:** whether Build 144's redraw limit fixes the iPad battery drain (it drained even while plugged in; also suggested lower brightness and a 20 W+ charger); the new Home Screen icons (iOS keeps the old picture until the icon is deleted and re-added); whether `#seattle` Add to Home Screen gives the train icon, "SEA Transit", and opens to Seattle; the two-column controls in landscape.
+- **Waiting on Marco:** how the Seattle buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone; a personal OneBusAway key (requested 2026-12-24).
+
+### Recent builds
+
+- 143: two-column controls on short screens: left search, favorites, locate, reset; right plus, minus, darker, lighter; eight 40px buttons, both stacks the same height. "Seattle Transit Tracker".
+- 144: battery. The canvas is redrawn only as often as needed (`frameRate` at the end of `index.html`: every frame after a touch or while the map moves or builds, 8-30 a second while something moves, once a second when still). **Anything new that animates on the canvas must be counted there or call `wake()`.**
+- 145-146: a detailed ferry marker drawn from a photo of the MV Wenatchee was tried and rejected (too fussy, like a photo squeezed small), then removed. Keep marker art simple.
+- 147-150: Seattle has its own splash picture, favicon, Home Screen icon and name, swapped in by a script at the top of the body when the hash is `#seattle`. The icon car is the Link car's front end with windows in place of doors and no dark joint (map trains keep both). Boston's icon car has the same footprint (body top and bottom, wheel line, right edge).
+- No MBTA "T" or Sound Transit logo anywhere (trademarks; Marco asked, was advised against).
+
+### Older history
+
+- 138-139: the location prompt waits 30 s from opening, or comes at once from the locate button, and on iPhone the compass prompt follows on the next tap (a three-card first run was built and dropped as too heavy); 140-142: touch icon on a #bfbfbf to #f2f2f2 gradient, which iOS left alone in Dark mode at 141 where plain white turned black, and a 1.35x larger car in the icons and splash; 135: a tap on a car while the controls are faded brings them back and opens its panel; 136: the line panel lists the end stops of each branch or variation, narrowed to where the line was tapped (`lineVariants`; a Red Line trunk tap adds Mattapan); 137: riders animate wherever the full car's doors open, zoom 15.25 and closer; 122-134: favorites, and favorites/search picks swoop there; 116-121: Boston Transit Tracker name, new icon, splash, staged map build, fading controls; 114-115: Seattle boats from WSF, next stop only; 110-113: on first load `runIn()` shows up to 24 moving subway cars finishing the last few seconds of their run, landing at different times; 108-109: riders only board at the first stop and only get off at the last, and trip-view station dots sit on the chosen track.
   - 97: stops the page itself being zoomed
   - 98: Community, Pierce, Everett, Kitsap and Intercity Transit buses in Seattle, downloaded by map area (see Seattle buses below)
   - 99-100: the locate button flies to you (`swoopTo`: zoom-and-pan path, eased both ends; a touch stops it); stronger ferry lines. 99 would not load (a comment swallowed the rest of a line): syntax-check the script in `index.html`, not just the city files, and load the page after the last edit
@@ -22,10 +35,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
   - 105: Boston opens (and Reset returns) to downtown at zoom 13.25, from Marco's screenshot (`home` in `cities/boston.js`)
   - 106: Seattle opens at 47.606, -122.347, zoom 11.5 (`home` in `cities/seattle.js`)
   - 107: Seattle starts with Ferry on (`startOn`). Within a session each city keeps its zoom, centre, brightness and layer toggles across city changes (`visits` / `leaveCity`, sessionStorage); a new load starts from defaults
-- **Waiting on Marco:** how the new buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone.
 - **Ferries (114-115), now live; published:** Seattle boats can come from WSF's vessel API (JSONP) when `WSF_CODE` in `cities/seattle.js` is filled in (Marco added it 2026-12-27). Reason: OneBusAway's ferry data failed on 2026-12-27. Boats seen loading from the real API on the preview the same day. 115: a tapped WSF boat shows only its next stop (live ETA under way; scheduled departure, then "Was due out … late", at the dock). Marco approved scheduled departure for docked boats only.
-- **Waiting on him:** personal OneBusAway key (requested 2026-12-24).
-- **Next:** nothing requested.
 
 ## San Francisco (discussed 2026-12-26, undecided)
 
@@ -45,13 +55,15 @@ He would want BART, Muni (rail and buses), cable cars and ferries; BART alone fe
 | `cities/*.js` | One file per city, loaded only when chosen |
 | `version.json` | Build number for the update check |
 | `v0.1/index.html` | Original prototype (archive) |
-| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Original subway-car icon (red car on white; since 116 it runs off the left edge, as if entering the frame). Not the MBTA logo; don't use the MBTA "T" (trademark) |
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Boston icon: red car running off the left edge; touch icon on a #bfbfbf to #f2f2f2 gradient |
+| `favicon-seattle.svg`, `favicon-seattle-32.png`, `apple-touch-icon-seattle.png` | Seattle icon: Link car, same footprint and gradient |
 | `HANDOFF.md` | This file |
 
 Marco wants nothing else in the repo: no extra version folders.
 
 ## Working agreement (Marco's preferences)
 
+- **Never use his computer** (including its built-in browser, or anything else on it) without his explicit permission, in any chat. Use the cloud browser for live checks.
 - **Loading messages (all of them, and in all his projects):** nothing for 2 s; once shown, at least 1 s. Use `waitMsg` in `index.html` (the bus/ferry spinner has its own equivalent, `loadNote`).
 - Take change requests as given; keep changes targeted to what he asked. Don't add features or UI he hasn't asked for.
 - **Review first:** push changes to the `preview` branch and give him the link. **Publish only when he says so.**
@@ -65,7 +77,7 @@ Marco wants nothing else in the repo: no extra version folders.
 
 ## Architecture (`index.html`)
 
-Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything else is drawn on a full-screen `<canvas id="ov">` overlay every animation frame in `draw()`: lines, station dots, station names, train markers.
+Leaflet 1.9.4 (from unpkg) provides the basemap, panning and zooming. Everything else is drawn on a full-screen `<canvas id="ov">` overlay by `draw()`, as often as `frameRate` asks (Build 144): lines, station dots, station names, train markers.
 
 - **Bay Area (BART), parked:** `cities/sanfrancisco.js`, not listed in `CITIES`. Untested against the live feed (estimates positions from ETD arrival times; track shapes from OpenStreetMap via Overpass, cached 30 days). Don't remove it. It doesn't set `cars:true`, so taps, layers and alerts are off for it until that's sorted when it's revived.
 - **MBTA data:** V3 API with a built-in key, polls `/vehicles` (revenue only) every 10 s (Build 69, Marco's call to save phone data; was 3 s); drops the key if it is rejected. Silver Line buses off route are drawn where they report; the app reloads itself when a newer `BUILD` is published. Route shapes and stops from `/route_patterns` at load.
@@ -131,8 +143,8 @@ Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (
 
 - Preview: push to `preview`, then give a commit-pinned link `https://raw.githack.com/markdmackenzie/mbta-live-map/<shortsha>/index.html`. raw.githack is only a proxy of this repo; nothing is uploaded to it. (GitHub Pages deploys only `main`.)
 - **Seattle is live** (Build 87) on the shared `TEST` key; Marco is fine with that while only he and friends use it. Publishing `index.html` publishes every city.
-- **Don't fast-forward `main` to `preview`.** On `main`: `git checkout preview -- index.html cities version.json HANDOFF.md`, commit, push, then merge `main` back into `preview`.
-- Verify the deploy: `gh api "repos/markdmackenzie/mbta-live-map/deployments?sha=<full sha>"`, then that deployment's `/statuses` should show `success` (about 1–2 minutes).
+- **Don't fast-forward `main` to `preview`.** On `main`: `git pull --ff-only`, `git fetch origin main`, `git diff origin/main preview --stat`, then `git checkout preview -- <every file listed>` (icons included), commit "Publish Build N", push, then merge `main` back into `preview`. `preview` has no upstream: push with `git push origin preview`.
+- Verify the deploy after ~100 s by fetching `https://markdmackenzie.github.io/mbta-live-map/version.json?v=N`, or: `gh api "repos/markdmackenzie/mbta-live-map/deployments?sha=<full sha>"`, then that deployment's `/statuses` should show `success` (about 1–2 minutes).
 
 ### Stations, search and brightness (Build 57)
 
@@ -145,7 +157,7 @@ Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (
 ### On-screen UI (Marco wants only this; Build 61)
 
 - **Title module** (top-left): "MBTA Service Map", then the layer toggles, then "N vehicles · updated N seconds ago" (only the last part changes length). No status dot. "About" sits at the right of the title row (Build 72).
-- **One vertical stack under it:** search, locate, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
+- **One vertical stack under it:** search, favorites, locate, zoom (+, slider, −), brightness (gray circle, slider, white circle), reset (view and brightness). Sliders drag, and take the mouse wheel. Short screens (under 520 px) hide the sliders.
 - **Never cover the tapped thing:** when a panel opens over the tapped car or stop, `uncover` slides the map up (stops: `showStop`; cars: `showCar`).
 - **Focused name:** the station or stop whose arrivals are showing is one point larger and black (`hasFocus`), at any zoom.
 - **Arrivals / trip panel:** bottom right; on phones it fills the width right of the stack.
@@ -155,7 +167,7 @@ Four independent toggles in the title panel: Subway, Bus, Commuter Rail, Ferry (
 
 ### Current location (Build 95)
 
-Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities get it with no work. Location is asked for on load; the dot (`#0A7CFF`, grows with the zoom steps, drawn last) doesn't move the map. The locate button under Search centres on it (not if more than 120 km from the city) and, where the browser requires a tap (iPhone, iPad), asks for compass access for the pointer. Position is not stored or sent. From Build 96 the first tap anywhere also asks for the compass; Marco saw the dot but no pointer on Build 95, so confirm on his device (a toast says if access is off or no reading arrives).
+Shared in `index.html` (`me`, `watchPlace`, `locate`, `drawMe`), so new cities get it with no work. Location is asked for 30 s after opening, or at once from the locate button or if already granted (Build 139); the dot (`#0A7CFF`, grows with the zoom steps, drawn last) doesn't move the map. The locate button under Search centres on it (not if more than 120 km from the city) and, where the browser requires a tap (iPhone, iPad), asks for compass access for the pointer. Position is not stored or sent. From Build 96 the first tap anywhere also asks for the compass; Marco saw the dot but no pointer on Build 95, so confirm on his device (a toast says if access is off or no reading arrives).
 
 **Left stack (Build 96, Marco's order):** as the screen gets shorter, `fitStack()` shrinks the two sliders (min 44 px), then drops them for plus and minus only, then goes to two columns (`--side` moves the panels beside it).
 
@@ -178,7 +190,7 @@ Subway layer only (Seattle: plus Ferry), default brightness (basemap at 75%, Bui
 
 ## Testing approach
 
-The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is headless Chromium (Playwright) with mocked API responses (a simplified downtown Boston) and a locally served Leaflet (`npm pack leaflet@1.9.4`); the harness lived outside the repo, so rebuild it as needed. Fonts and tiles are blocked there, so text widths differ. Live API JSON can be viewed by opening the URL in a browser tool. Marco's iPhone is the real test.
+The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is headless Chromium (Playwright) with mocked API responses (a simplified downtown Boston) and a locally served Leaflet (`npm pack leaflet@1.9.4`); the harness lived outside the repo, so rebuild it as needed (serve the repo through `page.route` at `https://app.test/` when geolocation matters). The icon PNGs are screenshots of the favicon SVGs at 180 and 32 px in the same Chromium, the touch icons with the gradient in place of the white square. The Boston splash art is inline in `index.html`; Seattle's is in `<template id="seaArt">`: change each together with its favicon. Fonts and tiles are blocked there, so text widths differ. Live API JSON can be viewed by opening the URL in a browser tool. Marco's iPhone is the real test.
 
 ## Known caveats / possible next items
 
@@ -186,6 +198,7 @@ The development shell can't reach MBTA, BART, CARTO or map tiles. Testing is hea
 - Government Center's name may cross the Blue Line to stay next to its dot.
 - Cars on near-north–south track flip left/right when their heading crosses vertical (softening not yet done; mention only if it comes up).
 - Zoomed all the way out on a phone, the minimum zoom may start at marker step 2 or 3.
+- Not tested live: line-panel end stops for ferries, Seattle and branched rail lines.
 - UI cleanup is ongoing; Marco leads it. Don't add features or UI he hasn't asked for.
 
 ## Cities (Build 88: one file per city)
@@ -207,7 +220,7 @@ Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Commu
 
 - Fourth toggle "Ferry" (`S.ferry`). `loadExtra('Ferry',4)` fetches the routes on first use; dock names drop gate and North/South so Long Wharf is one stop. Dashed teal `#008EAA` routes; boat marker in `cities/boston.js` (`boatMarker`, through the adapter's `markers`). Boats off their drawn route are shown where they report. No riders animation.
 - Built and checked with mock vehicles only; not yet seen with live boats. `boatMarker` is in `index.html`, shared.
-- **Seattle (WSF, OBA agency 95):** `loadFerries()` in `cities/seattle.js`. Each direction is its own route (38), so track and docks are fetched once per crossing (19 requests, cached a day) and mirrored, busiest first, drawn as they arrive. Boats: one `vehicles-for-agency/95` request per poll, only those on a predicted trip, at their reported `location` (not `tripStatus.position`, which was kilometres off for some). WSDOT's own vessel API (needs an access code) is not used. Boat names: `BOATS` maps WSF vessel numbers (the number in the OBA vehicle id) to names, shown in the trip panel through the adapter's `vehicleName`.
+- **Seattle (WSF, OBA agency 95):** `loadFerries()` in `cities/seattle.js`. Each direction is its own route (38), so track and docks are fetched once per crossing (19 requests, cached a day) and mirrored, busiest first, drawn as they arrive. Boats: one `vehicles-for-agency/95` request per poll, only those on a predicted trip, at their reported `location` (not `tripStatus.position`, which was kilometres off for some). That is the fallback: since Build 114 boats come from WSDOT's vessel API when `WSF_CODE` is set (it is). Boat names: `BOATS` maps WSF vessel numbers (the number in the OBA vehicle id) to names, shown in the trip panel through the adapter's `vehicleName`.
 - `boatMarker` (Build 93): as long as a train at every step, a quarter taller than a train at steps 1-6 (Marco wants boats to look as large as trains).
 
 ## Vehicle movement (Build 90)
@@ -220,6 +233,6 @@ Measured 2026-12-26, compressed, per poll: Metro 162 KB, Sound Transit 33, Commu
 - First run: decided against (Marco, 2026-12-27). Don't propose it again.
 - Later cities: see the San Francisco section (BART code is parked in `cities/sanfrancisco.js`).
 
-- **Builds 116–121, now live** (121: splash in Inter Tight, same card layout) (120: only the city word opens the city menu; alerts 30 s after opening, later if a panel or location prompt is up; title and controls fade after 8 s, back on tap or mouse move) on `preview`: new app icon; splash screen in Sky Clock's card style (3 s or a tap, skipped on city change), its train swooshing in; renamed Boston Transit Tracker (tile name "BOS Transit"; Seattle is an unadvertised extra at `#seattle`); after the splash `building()` stages city, lines, stations, cars within 3 s.
+- **Builds 116–121** (121: splash in Inter Tight, same card layout) (120: only the city word opens the city menu; alerts 30 s after opening, later if a panel or location prompt is up; title and controls fade after 8 s, back on tap or mouse move): new app icon; splash screen in Sky Clock's card style (3 s or a tap, skipped on city change), its train swooshing in; renamed Boston Transit Tracker (tile name "BOS Transit"; Seattle is an unadvertised extra at `#seattle`); after the splash `building()` stages city, lines, stations, cars within 3 s.
 
 - **Favorites** (Builds 122-134, spec agreed with Marco; matches Sky Clock's interaction pattern, keep it that way): heart in the trip, stop and line panels (a tapped line opens a panel; shared track lists each route with its own heart); heart button under search, filled while the list is open. List: add row for the open panel's selection, then Stations and Routes, newest first; tap swoops there (`swoopTo`, also used by search results). Long press / swipe left / right-click = edit mode (grips, red minus, Done in place of the X); drag leaves a gap and a ghost, legal drops open a space. List stops 40px above the screen bottom or 20px above an open info panel (applies even when side by side on wide screens). Other map buttons close it. `localStorage` `favs_<city id>`.
