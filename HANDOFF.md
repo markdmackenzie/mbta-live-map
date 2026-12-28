@@ -9,7 +9,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 
 ## Where things stand (2026-12-27, end of day)
 
-- **Live: Build 150**, published 2026-12-27. `preview` has nothing unpublished except this file.
+- **Live: Build 150**, published 2026-12-27. Unpublished: Build 151, awaiting Marco's review.
 - **Next:** nothing requested. Marco is continuing in a new chat; wait for his change request.
 - **Not yet confirmed by Marco on his devices:** whether Build 144's redraw limit fixes the iPad battery drain (it drained even while plugged in; also suggested lower brightness and a 20 W+ charger); the new Home Screen icons (iOS keeps the old picture until the icon is deleted and re-added); whether `#seattle` Add to Home Screen gives the train icon, "SEA Transit", and opens to Seattle; the two-column controls in landscape.
 - **Waiting on Marco:** how the Seattle buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone; a personal OneBusAway key (requested 2026-12-24).
@@ -20,6 +20,7 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 - 144: battery. The canvas is redrawn only as often as needed (`frameRate` at the end of `index.html`: every frame after a touch or while the map moves or builds, 8-30 a second while something moves, once a second when still). **Anything new that animates on the canvas must be counted there or call `wake()`.**
 - 145-146: a detailed ferry marker drawn from a photo of the MV Wenatchee was tried and rejected (too fussy, like a photo squeezed small), then removed. Keep marker art simple.
 - 147-150: Seattle has its own splash picture, favicon, Home Screen icon and name, swapped in by a script at the top of the body when the hash is `#seattle`. The icon car is the Link car's front end with windows in place of doors and no dark joint (map trains keep both). Boston's icon car has the same footprint (body top and bottom, wheel line, right edge).
+- 151: Reset swoops to the starting view (`fitHome(true)`), like favorites and locate; layers and brightness still change at once.
 - No MBTA "T" or Sound Transit logo anywhere (trademarks; Marco asked, was advised against).
 
 ### Older history

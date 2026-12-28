@@ -464,7 +464,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=150,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=151,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -610,14 +610,15 @@ function initMap(){
   // Clear the panel either from below (narrow screens) or from beside it (wide ones), whichever allows the closer zoom.
   // "Beside" is skipped when there's no room for it: a negative space there made Leaflet answer with the closest zoom.
   const track=L.latLngBounds(patterns.flatMap(p=>p.pts.map(([x,y])=>unproj(x,y)))); // the subway itself (rail isn't loaded yet), without b's margin
-  const fitHome=()=>{
+  const fitHome=fly=>{ // fly: swoop there rather than jump
     refit(); // measure the screen as it is now: after a rotation the remembered size can be out of date
-    if(S.home){map.setView([S.home.lat,S.home.lon],S.home.z,{animate:false});return} // a city may name its own view
+    if(S.home){const h=S.home;if(fly)swoopTo(h.lat,h.lon,h.z);else map.setView([h.lat,h.lon],h.z,{animate:false});return} // a city may name its own view
     const r=document.querySelector('header .title').getBoundingClientRect();
     const side=parseFloat(document.documentElement.style.getPropertyValue('--side'))||60;
     const pads=[[side+2,r.bottom+8],[r.right+8,10]].filter(tl=>tl[0]<innerWidth-120).map(tl=>({tl,z:map.getBoundsZoom(track,false,L.point(tl[0]+12,tl[1]+20))}));
     const p=pads[1]&&pads[1].z>pads[0].z?pads[1]:pads[0];
-    map.fitBounds(track,{paddingTopLeft:p.tl,paddingBottomRight:[12,20],animate:false});
+    const frame={paddingTopLeft:p.tl,paddingBottomRight:[12,20],animate:false};
+    if(fly)swoopBounds(track,frame);else map.fitBounds(track,frame);
   };
   fitHome();
   const button=(box,title,svg,go)=>{
@@ -660,7 +661,7 @@ function initMap(){
     get:()=>strength,set:setStrength,step:.07}));
   control(()=>{const bar=L.DomUtil.create('div','leaflet-bar reset');
     button(bar,'Reset to the starting view',icon('M18.76 10.19A7 7 0 1 1 16.95 7.05M12.83 7.89L16.95 7.05L15.69 3.04','0 -0.98 24 24'), // clockwise, 30° gap, arrowhead at 1:30; viewBox centres the drawn ink
-      ()=>{closeFind();closeFavs();Object.assign(on,startLayers());applyLayers();fitHome();setStrength(DEFAULT_STRENGTH);brightness.mark()});
+      ()=>{closeFind();closeFavs();Object.assign(on,startLayers());applyLayers();fitHome(true);setStrength(DEFAULT_STRENGTH);brightness.mark()});
     return bar});
   map.on('click',tapMap);map.on('moveend',()=>wantBuses());
   map.on('move zoom moveend zoomend resize',()=>wake(300)); // flights and glides, which no touch announces
