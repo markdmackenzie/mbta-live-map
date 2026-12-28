@@ -116,6 +116,18 @@ a{color:#3a8bfd}
 .track i{position:absolute;left:11px;width:18px;height:14px;margin-top:-7px;border-radius:4px;background:#fff;border:1px solid #8a8f96;box-shadow:0 1px 3px #0002;top:calc(7px + (1 - var(--v,0)) * (100% - 14px))}
 .noslide .track{display:none} /* set by fitStack() when the screen is too short for the sliders */
 .leaflet-top.leaflet-left.two{display:grid;grid-template-columns:auto auto;align-items:start} /* and, shorter still, two columns */
+/* Two columns of four equal buttons, each column one unbroken stack of the same height: search, favorites, locate and
+   reset; then plus, minus, darker and lighter, with a line only between the two pairs. The rows below add up to both. */
+.two{grid-template-rows:81px 40px 41px;padding-top:8px}
+.leaflet-top.leaflet-left.two .leaflet-control{margin-top:0}
+.two>:nth-child(1){grid-area:1/1/span 2} .two>:nth-child(4){grid-area:3/1}
+.two>:nth-child(2){grid-area:1/2} .two>:nth-child(3){grid-area:2/2/span 2}
+.two .leaflet-control a{box-sizing:border-box;height:40px}
+.leaflet-touch .two .leaflet-control:nth-child(-n+2),.two .leaflet-control:nth-child(-n+2){border-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.leaflet-touch .two .leaflet-control:nth-child(n+3),.two .leaflet-control:nth-child(n+3){border-top:0;border-top-left-radius:0;border-top-right-radius:0}
+.two .leaflet-control:nth-child(1) a:last-child{border-bottom:1px solid #ccc;border-radius:0}
+.two .leaflet-control:nth-child(4) a{border-top-left-radius:0;border-top-right-radius:0}
+.two>:nth-child(3) a:first-child{box-shadow:inset 0 1px #ccc}
 @media(max-width:599px){#trip{left:var(--side,60px);right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
 #trip.board #tripStops{max-height:min(46vh,330px)}
 #trip #tripStops:has(li.ends){max-height:min(46vh,360px)} /* four Green Line branches fit without scrolling */
@@ -412,7 +424,7 @@ function simplify(pts,tol){ // Douglas-Peucker
 // adapter. To add a city: add its file and one line here. The address picks the city; no hash is Boston.
 const CITIES=[
   {id:'mbta',name:'Boston',hash:'',file:'boston',title:'Boston Transit Tracker'},
-  {id:'sea',name:'Seattle',hash:'seattle',file:'seattle',title:'Seattle Service Map'}
+  {id:'sea',name:'Seattle',hash:'seattle',file:'seattle',title:'Seattle Transit Tracker'}
 ];
 const SYSTEMS={}; // adapters that have arrived
 function registerCity(c){SYSTEMS[c.id]=c}
@@ -436,7 +448,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=142,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=143,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
