@@ -138,6 +138,7 @@ a{color:#3a8bfd}
 .star[aria-pressed=true]{color:#ff5a6e}
 .star svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;fill:none}
 .star[aria-pressed=true] svg{fill:currentColor}
+#trip li.ends{display:block;line-height:1.35;padding:2px 0 4px 10px}
 #trip li.favrow{align-items:center;line-height:36px}
 #trip li.favrow .star{margin:0}
 #favs{position:fixed;left:var(--side,60px);top:var(--hdr,76px);width:min(340px,calc(100vw - var(--side,60px) - 12px));padding:8px 10px;z-index:1100}
@@ -434,7 +435,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=135,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=136,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1322,12 +1323,13 @@ function busLineAt(pt){
   if(!focus||lookOf(focus.route)!==BUS)return false;
   return (focus.pats||[focus.pat]).some(p=>p&&pxToPath(p,pt)<14);
 }
-function selectBusLine(){ // same line, now with every bus on the route at full strength and no panel
-  if(focus.pats)return;
+function selectBusLine(pt){ // same line, now with every bus on the route at full strength
+  const tap=tapPoint(focus.pats||[focus.pat].filter(Boolean),pt);
+  if(focus.pats){focus.tap=tap;renderLine();return}
   const {route,pat,stopIds,pids,busStops}=focus;
   closeTrip();
-  const f=focus={route,pats:[pat],routes:new Set([route]),stopIds,pids,busStops};
-  loadBusRoute(route).then(r=>{if(f===focus)Object.assign(f,{pats:r.pats,pids:r.pids,busStops:r.stops})}).catch(()=>{}); // both directions
+  const f=focus={route,pats:[pat],routes:new Set([route]),stopIds,pids,busStops,tap};
+  loadBusRoute(route).then(r=>{if(f!==focus)return;Object.assign(f,{pats:r.pats,pids:r.pids,busStops:r.stops});if(!$('trip').hidden)renderLine()}).catch(()=>{}); // both directions
   renderLine();
 }
 const redBranch=ids=>{const n=ids.map(i=>stopInfo[i]?.name);return n.includes('Braintree')?'Braintree':n.includes('Ashmont')?'Ashmont':null};
@@ -1342,6 +1344,7 @@ function onLine(v){
 function selectLine(hit,pt){
   const ll=map.containerPointToLatLng(pt),[x,y]=proj(ll.lat,ll.lng),q=at(hit,nearest(hit,x,y).s);
   focusOn(patterns.filter(p=>p.fam===hit.fam&&nearest(p,q.x,q.y).d<60),hit.route);
+  focus.tap=[q.x,q.y];
 }
 function focusOn(pats,route){
   closeTrip();
@@ -1382,7 +1385,7 @@ function tapMap(e){
   const bd=busStopAt(pt);if(bd){openBoard(bd);return}
   const sd=stationAt(pt);if(sd){pickStation(sd);return}
   if(board){closeBoard();return} // first tap away closes the list, the line stays
-  if(busLineAt(pt)){selectBusLine();return} // it's drawn on top, so it wins over lines underneath
+  if(busLineAt(pt)){selectBusLine(pt);return} // it's drawn on top, so it wins over lines underneath
   const line=lineAt(pt);
   if(line){selectLine(line,pt);renderLine()}else closeTrip();
 }
@@ -1427,14 +1430,45 @@ function toggleFav(key){
   if(!$('favs').hidden){endDrag();renderFavs()} // the list shows it at once
 }
 $('trip').addEventListener('click',e=>{const b=e.target.closest('.star');if(b)toggleFav(b.dataset.fav)});
+// Where a route runs, as pairs of end stops: one pair for each branch or variation. Both directions count once, and a
+// short turn (both ends along a longer run) doesn't count.
+function lineVariants(pats){
+  const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<500,out=[];
+  for(const p of [...pats].sort((a,b)=>b.len-a.len||a.dir-b.dir)){
+    if(!p.stopIds?.length)continue;
+    const a=p.pts[0],b=p.pts[p.pts.length-1],first=p.stopIds[0],last=p.stopIds[p.stopIds.length-1];
+    const same=out.find(v=>(near(a,v.a)&&near(b,v.b))||(near(a,v.b)&&near(b,v.a)));
+    if(same){same.pats.push(p);if(p.dir===0&&same.dir!==0)Object.assign(same,{a,b,first,last,dir:0});continue}
+    const short=out.find(v=>v.pats.some(q=>p.len<q.len-300&&nearest(q,...a).d<150&&nearest(q,...b).d<150));
+    if(!short)out.push({a,b,first,last,dir:p.dir,len:p.len,pats:[p]});
+  }
+  const name=id=>stopInfo[id]?.name||'';
+  // alphabetical by far end, so Ashmont comes before Braintree
+  return out.map(v=>({from:name(v.first),to:name(v.last),pats:v.pats})).filter(v=>v.from&&v.to).sort((x,y)=>x.to.localeCompare(y.to));
+}
+// the point on the drawn track under a tap, to tell which branch was meant
+function tapPoint(pats,pt){
+  const ll=map.containerPointToLatLng(pt),[x,y]=proj(ll.lat,ll.lng);
+  let best=null;for(const p of pats){const r=nearest(p,x,y);if(!best||r.d<best.d)best={p,...r}}
+  if(!best)return null;const q=at(best.p,best.s);return [q.x,q.y];
+}
 function renderLine(){ // a line is picked out, with no car or stop chosen
   const f=focus;if(!f||f.vid||board)return;
   const routes=[...f.routes].sort(),fam=lookOf(routes[0])||BUS,el=$('trip');
   el.hidden=false;el.classList.remove('board');el.style.setProperty('--c',colorOf(fam));
   $('tripFrom').textContent='';$('tripEnd').innerHTML='';$('tripNote').textContent='';
-  if(routes.length===1){$('tripTitle').textContent=routeFav(routes[0]).name;$('tripStops').innerHTML='';setStar(routeFav(routes[0]));return}
+  // the variations of a route; after a tap, only those that run where the tap was
+  const variants=r=>{
+    const all=lineVariants(lookOf(r)===BUS?(f.pats||[f.pat]).filter(Boolean):patterns.filter(p=>p.route===r));
+    const here=f.tap?all.filter(v=>v.pats.some(p=>nearest(p,...f.tap).d<60)):all;
+    return here.length?here:all;
+  };
+  // a tap where the Red Line's branches run together brings in the Mattapan Line, which carries on from Ashmont
+  if(f.tap&&routes.includes('Red')&&variants('Red').length>1&&patterns.some(p=>p.route==='Mattapan'&&shown.has(p.fam.id)))routes.push('Mattapan');
+  const ends=r=>variants(r).map(v=>'<li class="ends">'+esc(v.from===v.to?v.from+' loop':v.from+' to '+v.to)+'</li>').join('');
+  if(routes.length===1){$('tripTitle').textContent=routeFav(routes[0]).name;$('tripStops').innerHTML=ends(routes[0]);setStar(routeFav(routes[0]));return}
   $('tripTitle').textContent=fam===BUS?'Bus routes':famName(fam.id);setStar(null);
-  $('tripStops').innerHTML=routes.map(r=>{const e=routeFav(r);offered[e.key]=e;return '<li class="favrow"><span>'+esc(e.name)+'</span><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'}).join('');
+  $('tripStops').innerHTML=routes.map(r=>{const e=routeFav(r);offered[e.key]=e;return '<li class="favrow"><span>'+esc(e.name)+'</span><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'+ends(r)}).join('');
   $('tripStops').querySelectorAll('.star').forEach(paintStar);
 }
 function markFavBtn(open){favBtn?.classList.toggle('on',open);favBtn?.setAttribute('aria-expanded',open)}
@@ -1821,7 +1855,7 @@ function loadBusRoute(route){
       const d=x.attributes.direction_id;if(x.attributes.typicality!==min[d])continue;
       const trip=inc['trip:'+x.relationships.representative_trip.data.id];if(!trip)continue;
       const sh=inc['shape:'+trip.relationships.shape?.data?.id];if(!sh)continue;
-      pats.push(makePattern(route,d,decode(sh.attributes.polyline)));
+      pats.push(Object.assign(makePattern(route,d,decode(sh.attributes.polyline)),{stopIds:(trip.relationships.stops?.data||[]).map(s=>s.id)}));
       for(const {id} of trip.relationships.stops?.data||[]){
         const so=inc['stop:'+id];if(!so||so.attributes.latitude==null)continue;
         const A=so.attributes,pid=so.relationships?.parent_station?.data?.id||id,w=merc(A.latitude,A.longitude);
