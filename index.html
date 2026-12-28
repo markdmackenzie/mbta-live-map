@@ -135,7 +135,7 @@ a{color:#3a8bfd}
 .th>div:first-child{flex:1;min-width:0}
 .star{border:0;background:transparent;color:#8a8f96;width:40px;height:36px;margin:-4px 0 0;padding:0;cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center}
 .star[hidden]{display:none}
-.star[aria-pressed=true]{color:#E0A100}
+.star[aria-pressed=true]{color:#ff5a6e}
 .star svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;fill:none}
 .star[aria-pressed=true] svg{fill:currentColor}
 #trip li.favrow{align-items:center;line-height:36px}
@@ -146,16 +146,24 @@ a{color:#3a8bfd}
 #favsClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:40px;cursor:pointer}
 #favList{max-height:50vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #favList>p{margin:6px 0 8px;font-size:14px;line-height:1.45;color:var(--mute)}
-#favList h3{margin:8px 0 0;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-#favList .row{display:flex;align-items:stretch;border-top:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
-#favList .go{display:flex;flex:1;min-width:0;gap:10px;align-items:center;border:0;background:transparent;font:14px/1.3 "Inter Tight",system-ui,sans-serif;color:var(--ink);text-align:left;padding:8px 2px;min-height:44px;cursor:pointer}
-#favList i{flex:none;display:flex;gap:2px;min-width:2em;justify-content:center}
-#favList i u{width:6px;height:16px;border-radius:2px;background:var(--c)}
-#favList .acts{display:none;flex:none}
-#favList .row.open .acts{display:flex}
-#favList .acts button{border:0;border-left:1px solid var(--line);background:#eef0ee;min-width:40px;padding:0 8px;font:600 13px "Inter Tight",system-ui,sans-serif;color:var(--ink);cursor:pointer}
-#favList .acts button:disabled{opacity:.3}
-#favList .acts button[data-a=del]{background:#B3261E;color:#fff}
+#favList h3{margin:0;padding-top:8px;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.favRows .row{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+#favList .row{transition:margin .18s ease,height .18s ease}
+.favRows .go{display:flex;flex:1;min-width:0;gap:10px;align-items:center;border:0;background:transparent;font:14px/1.3 "Inter Tight",system-ui,sans-serif;color:var(--ink);text-align:left;padding:8px 2px;min-height:44px;cursor:pointer}
+.favRows i{flex:none;display:flex;gap:2px;min-width:2em;justify-content:center}
+.favRows i u{width:6px;height:16px;border-radius:2px;background:var(--c)}
+.favRows .grip,.favRows .del{display:none}
+.favRows.edit .row{touch-action:none;cursor:grab}
+.favRows.edit .go{cursor:inherit}
+.favRows.edit .grip{display:block;flex:none;width:14px;height:10px;margin-left:2px;opacity:.55;background:linear-gradient(var(--ink),var(--ink)) 0 0/100% 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 50%/100% 1.5px no-repeat,linear-gradient(var(--ink),var(--ink)) 0 100%/100% 1.5px no-repeat}
+.favRows.edit .del{display:block;position:relative;flex:none;width:26px;height:26px;padding:0;margin-right:2px;border:0;border-radius:50%;background:#e5484d;cursor:pointer}
+.favRows .del::before{content:'';position:absolute;left:7px;right:7px;top:12px;height:2px;border-radius:1px;background:#fff}
+.favRows .del::after{content:'';position:absolute;inset:-8px}
+#favList .row.lifted{visibility:hidden}
+.favGhost{position:fixed;z-index:1200;pointer-events:none;opacity:.45}
+.favGhost .row{background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:0 2px}
+#favsDone{display:none;margin-left:auto;margin-right:4px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font:600 13px "Inter Tight",system-ui,sans-serif;padding:6px 10px;cursor:pointer}
+#favs.editing #favsDone{display:block}
 .fh{display:flex;gap:4px;align-items:center}
 #findQ{flex:1;font:16px "Inter Tight",system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text} /* 16px stops iPhone zooming in */
 #findClose{border:0;background:transparent;color:var(--mute);font:300 28px/1 "Inter Tight",system-ui,sans-serif;width:40px;height:40px;cursor:pointer}
@@ -259,8 +267,8 @@ const splashLeft=new Promise(done=>{
   <ul id="findList"></ul>
 </section>
 <section class="box" id="favs" aria-label="Favorites" hidden>
-  <div class="th"><h2>Favorites</h2><button type="button" id="favsClose" aria-label="Close favorites">&times;</button></div>
-  <div id="favList"></div>
+  <div class="th"><h2>Favorites</h2><button type="button" id="favsDone">Done</button><button type="button" id="favsClose" aria-label="Close favorites">&times;</button></div>
+  <div id="favList" class="favRows"></div>
 </section>
 <div class="box" id="toast" role="status" hidden></div>
 <div class="box" id="msg" style="display:none"></div>
@@ -415,7 +423,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=122,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=123,BUILT='December 27, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1362,7 +1370,7 @@ function pickStation(s){
 
 /* ================= line panel and favorites ================= */
 // Favorites are stations and routes, kept per city on this device only. Newest first; the person can reorder.
-const STAR='M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z';
+const STAR='M12 20.7 3.15 12.15A5.25 5.25 0 0 1 10.8 4.95L12 6.15l1.2-1.2a5.25 5.25 0 0 1 7.65 7.2z'; // the favorites heart, Sky Clock's shape
 const favKey=()=>'favs_'+START.id;
 const favs=()=>{try{const a=JSON.parse(store.get(favKey())||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
 const saveFavs=a=>store.set(favKey(),JSON.stringify(a));
@@ -1404,54 +1412,130 @@ function renderLine(){ // a line is picked out, with no car or stop chosen
   $('tripStops').innerHTML=routes.map(r=>{const e=routeFav(r);offered[e.key]=e;return '<li class="favrow"><span>'+esc(e.name)+'</span><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'}).join('');
   $('tripStops').querySelectorAll('.star').forEach(paintStar);
 }
-const closeFavs=()=>{$('favs').hidden=true};
+const closeFavs=()=>{$('favs').hidden=true;endDrag();setFavEdit(false)};
 function openFavs(){
   if(!$('favs').hidden){closeFavs();return}
   closeFind();
   $('favs').style.top=findBtn.getBoundingClientRect().top+'px';$('favs').hidden=false;renderFavs();
 }
-function renderFavs(openKey){
+function setFavEdit(v){$('favList').classList.toggle('edit',v);$('favs').classList.toggle('editing',v)}
+function renderFavs(){
   const a=favs();
-  if(!a.length){$('favList').innerHTML='<p>Tap a station, line or vehicle, then tap the star to add it here.</p>';return}
+  if(!a.length){setFavEdit(false);$('favList').innerHTML='<p>Tap a station, line or vehicle, then tap the heart to add it here.</p>';return}
   $('favList').innerHTML=[['station','Stations'],['route','Routes']].map(([t,title])=>{
     const g=a.filter(x=>x.t===t);if(!g.length)return '';
-    return '<h3>'+title+'</h3>'+g.map((x,i)=>'<div class="row'+(x.key===openKey?' open':'')+'" data-k="'+esc(x.key)+'"><button type="button" class="go"><i>'+x.colors.map(c=>'<u style="--c:'+esc(c)+'"></u>').join('')+'</i><span>'+esc(x.name+(x.t==='station'&&x.bus?' (bus '+x.num+')':''))+'</span></button><span class="acts">'+
-      '<button type="button" data-a="up" aria-label="Move up"'+(i?'':' disabled')+'>&uarr;</button><button type="button" data-a="down" aria-label="Move down"'+(i<g.length-1?'':' disabled')+'>&darr;</button><button type="button" data-a="del">Delete</button></span></div>').join('');
+    return '<h3>'+title+'</h3>'+g.map(x=>{const name=esc(x.name+(x.t==='station'&&x.bus?' (bus '+x.num+')':''));
+      return '<div class="row" data-k="'+esc(x.key)+'" data-g="'+t+'"><span class="grip" aria-hidden="true"></span><button type="button" class="go"><i>'+x.colors.map(c=>'<u style="--c:'+esc(c)+'"></u>').join('')+'</i><span>'+name+'</span></button><button type="button" class="del" aria-label="Remove '+name+'"></button></div>'}).join('');
   }).join('');
 }
-function editFav(key,act){
-  const a=favs(),i=a.findIndex(x=>x.key===key);if(i<0)return;
-  if(act==='del')a.splice(i,1);
-  else{ // swap with the neighbour in the same group
-    const step=act==='up'?-1:1;let j=i+step;while(a[j]&&a[j].t!==a[i].t)j+=step;
-    if(a[j])[a[i],a[j]]=[a[j],a[i]];
-  }
-  saveFavs(a);renderFavs(act==='del'?null:key);
+function deleteFav(key){
+  saveFavs(favs().filter(x=>x.key!==key));renderFavs();
   $('trip').querySelectorAll('.star[data-fav]').forEach(paintStar);
 }
-// swipe left, long press or right-click on a row shows its move and delete buttons
+function moveFav(key,group,at){ // put it at position "at" (counted before it is lifted out) within its group
+  const a=favs(),g=a.filter(x=>x.t===group),from=g.findIndex(x=>x.key===key);if(from<0)return;
+  const [item]=g.splice(from,1);g.splice(at>from?at-1:at,0,item);
+  let n=0;saveFavs(a.map(x=>x.t===group?g[n++]:x));
+}
+// Editing, as in Sky Clock: long press, swipe left or right-click shows the grips and delete buttons.
+// Dragging lifts a ghost of the row and leaves its place empty; a gap opens wherever it can be dropped.
+let press=null,drag=null,swallow=false;
+const dropPress=()=>{if(press)clearTimeout(press.timer);press=null};
+function lift(p){
+  dropPress();
+  const list=$('favList'),row=p.row,r=row.getBoundingClientRect(),top=list.getBoundingClientRect().top;
+  const group=row.dataset.g,rows=[...list.querySelectorAll('.row[data-g="'+group+'"]')];
+  const tops=rows.map(x=>x.getBoundingClientRect().top-top+list.scrollTop);
+  tops.push(tops[tops.length-1]+rows[rows.length-1].offsetHeight); // the boundaries between rows, as the list lies now
+  const ghost=document.createElement('div');ghost.className='favRows edit favGhost';ghost.appendChild(row.cloneNode(true));
+  ghost.style.width=r.width+'px';ghost.style.left=r.left+'px';ghost.style.top=r.top+'px';document.body.appendChild(ghost);
+  row.classList.add('lifted');
+  drag={id:p.id,row,rows,tops,group,from:rows.indexOf(row),at:null,ghost,h:r.height,left:r.left,dx:p.x-r.left,dy:p.y-r.top,x:p.x,y:p.y,raf:0};
+  try{list.setPointerCapture(p.id)}catch(_){}
+  drag.raf=requestAnimationFrame(autoScroll);
+}
+function openGap(at){
+  const d=drag;d.at=at;
+  d.rows.forEach((row,i)=>{row.style.marginTop=at===i?d.h+'px':'';row.style.marginBottom=at===d.rows.length&&i===at-1?d.h+'px':''});
+}
+function aim(){
+  const d=drag,list=$('favList'),box=$('favs').getBoundingClientRect();
+  d.ghost.style.left=(d.x-d.dx)+'px';d.ghost.style.top=(d.y-d.dy)+'px';
+  const y=d.y-d.dy+d.h/2-list.getBoundingClientRect().top+list.scrollTop,n=d.rows.length;
+  let at=null;
+  if(d.x>box.left-30&&d.x<box.right+30){
+    const inside=(i,slack)=>{const b=d.tops[i],open=d.at===i;
+      return y>=b-d.h*(i===0?1:.45)-slack&&y<=b+d.h*(open?(i===n?2:1.1):(i===n?1:.45))+slack};
+    // the two boundaries touching the empty place would leave the order as it is
+    const legal=i=>i!==d.from&&i!==d.from+1;
+    if(d.at!==null&&inside(d.at,4))at=d.at;
+    else for(let i=0;i<=n;i++)if(legal(i)&&inside(i,0)){at=i;break}
+  }
+  if(at!==d.at)openGap(at);
+}
+function autoScroll(){
+  if(!drag)return;
+  const list=$('favList'),r=list.getBoundingClientRect(),old=list.scrollTop;
+  if(list.scrollHeight>list.clientHeight+1){
+    if(drag.y<r.top+28)list.scrollTop-=6;else if(drag.y>r.bottom-28)list.scrollTop+=6;
+    if(list.scrollTop!==old)aim();
+  }
+  drag.raf=requestAnimationFrame(autoScroll);
+}
+function release(cancelled){ // glide into the gap, or back to the empty place
+  const d=drag;if(!d||d.done)return;d.done=true;cancelAnimationFrame(d.raf);
+  const list=$('favList'),at=cancelled?null:d.at,top=list.getBoundingClientRect().top-list.scrollTop;
+  let y=d.tops[d.from];
+  if(at!==null){
+    y=d.tops[at]-(at>d.from?d.h:0);
+    d.row.style.overflow='hidden';d.row.style.height='0px';d.row.style.borderTopWidth='0';
+  }else openGap(null);
+  d.ghost.style.transition='left .18s ease,top .18s ease,opacity .18s ease';
+  d.ghost.style.left=d.left+'px';d.ghost.style.top=(top+y)+'px';d.ghost.style.opacity='.9';
+  d.timer=setTimeout(()=>{
+    const key=d.row.dataset.k,scroll=list.scrollTop;
+    endDrag();
+    if(at!==null){moveFav(key,d.group,at);renderFavs();list.scrollTop=scroll}
+  },200);
+}
+function endDrag(){
+  dropPress();
+  const d=drag;if(!d)return;drag=null;
+  cancelAnimationFrame(d.raf);clearTimeout(d.timer);d.ghost.remove();
+  d.row.classList.remove('lifted');d.rows.forEach(r=>{r.style.marginTop=r.style.marginBottom=r.style.height=r.style.overflow=r.style.borderTopWidth=''});
+}
 {
-  const list=$('favList');let press=null,swallow=false;
-  const reveal=row=>{list.querySelectorAll('.row.open').forEach(r=>r!==row&&r.classList.remove('open'));row.classList.add('open')};
-  const drop=()=>{if(press)clearTimeout(press.timer);press=null};
+  const list=$('favList');
   list.addEventListener('pointerdown',e=>{
-    swallow=false;drop();const row=e.target.closest('.row');if(!row||e.target.closest('.acts')||e.button)return;
-    press={row,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{reveal(row);swallow=true;press=null},500)};
+    swallow=false;dropPress();
+    const row=e.target.closest('.row');if(!row||e.button||drag||e.target.closest('.del'))return;
+    const p=press={row,id:e.pointerId,x:e.clientX,y:e.clientY};
+    const editing=list.classList.contains('edit');
+    p.timer=setTimeout(()=>{ // nothing is redrawn here: redrawing under a finger would end the touch
+      if(!editing){setFavEdit(true);swallow=true;navigator.vibrate?.(10)}
+      lift(p);
+    },editing?150:450);
   });
   list.addEventListener('pointermove',e=>{
-    if(!press)return;const dx=e.clientX-press.x,dy=e.clientY-press.y;
-    if(dx<-40&&Math.abs(dy)<30){reveal(press.row);swallow=true;drop()}else if(Math.hypot(dx,dy)>12)clearTimeout(press.timer);
+    if(drag){if(e.pointerId===drag.id&&!drag.done){drag.x=e.clientX;drag.y=e.clientY;aim()}return}
+    if(!press||e.pointerId!==press.id)return;
+    const dx=e.clientX-press.x,dy=e.clientY-press.y;
+    if(list.classList.contains('edit')){if(Math.hypot(dx,dy)>4){lift(press);drag.x=e.clientX;drag.y=e.clientY;aim()}return}
+    if(dx<-50&&Math.abs(dy)<30){dropPress();setFavEdit(true);swallow=true}else if(Math.hypot(dx,dy)>8)clearTimeout(press.timer);
   });
-  list.addEventListener('pointerup',drop);list.addEventListener('pointercancel',drop);
-  list.addEventListener('contextmenu',e=>{const row=e.target.closest('.row');if(row){e.preventDefault();drop();reveal(row)}});
+  const up=cancelled=>e=>{if(drag){if(e.pointerId===drag.id)release(cancelled)}else dropPress()};
+  list.addEventListener('pointerup',up(false));list.addEventListener('pointercancel',up(true));
+  list.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+  list.addEventListener('contextmenu',e=>{if(e.target.closest('.row')){e.preventDefault();if(!drag){dropPress();setFavEdit(true)}}});
   list.addEventListener('click',e=>{
     const row=e.target.closest('.row');if(!row)return;
-    const act=e.target.closest('[data-a]');if(act){editFav(row.dataset.k,act.dataset.a);return}
+    if(e.target.closest('.del')){deleteFav(row.dataset.k);return}
     if(swallow){swallow=false;return} // the click that ends a swipe or long press
-    if(row.classList.contains('open')){row.classList.remove('open');return}
+    if(list.classList.contains('edit'))return;
     const x=favs().find(f=>f.key===row.dataset.k);if(x){closeFavs();openFav(x)}
   });
 }
+$('favsDone').onclick=()=>{endDrag();setFavEdit(false)};
 $('favsClose').onclick=closeFavs;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFavs()});
 async function openFav(x){ // move the map there and open its panel
