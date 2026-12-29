@@ -159,6 +159,7 @@ a{color:#3a8bfd}
 #trip li button.rt::after{content:'\203A';display:inline-block;margin-left:8px;color:var(--mute)}
 #trip li button.rt[aria-expanded=true]::after{transform:rotate(90deg)}
 #trip li.stop button{line-height:32px}
+#trip li.favrow~li.stop,#trip li.favrow~li.dirh{padding-left:10px} /* under a route's name, its stops sit in as far as its end stops do */
 #favs{position:fixed;left:var(--side,60px);top:var(--hdr,76px);width:min(340px,calc(100vw - var(--side,60px) - 12px));padding:8px 10px;z-index:1100}
 #favs[hidden]{display:none}
 #favs h2{font-size:16px;margin:8px 0 2px}
@@ -485,7 +486,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=153,BUILT='December 28, 2026'; // shown in About; change both together
+const BUILD=154,BUILT='December 28, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
