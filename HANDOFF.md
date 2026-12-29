@@ -7,21 +7,23 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
 - **Branch for current work:** `preview`. Read this file there; the copy on `main` may be older.
 
-## Where things stand (2026-12-27, end of day)
+## Where things stand (2026-12-28, night Pacific)
 
-- **Live: Build 152**, published 2026-12-27. Nothing unpublished.
-- **Next:** nothing requested. Marco is continuing in a new chat; wait for his change request.
-- **Not yet confirmed by Marco on his devices:** whether Build 144's redraw limit fixes the iPad battery drain (it drained even while plugged in; also suggested lower brightness and a 20 W+ charger); the new Home Screen icons (iOS keeps the old picture until the icon is deleted and re-added); whether `#seattle` Add to Home Screen gives the train icon, "SEA Transit", and opens to Seattle; the two-column controls in landscape.
-- **Waiting on Marco:** how the Seattle buses, the flight (map tiles on a long hop) and the ferry line colour look on his phone; a personal OneBusAway key (requested 2026-12-24).
+- **Live: Build 154**, published 2026-12-28. `preview` has nothing unpublished.
+- **Next:** nothing requested.
+- **Confirmed by Marco on 2026-12-28:** the checks that were open (splash jump, Reset swoop, iPad battery, Home Screen icons, `#seattle` tile, landscape controls, Seattle buses, map tiles on long flights, ferry line colour) and Build 154.
+- **Waiting on:** a personal OneBusAway key (requested 2026-12-24, up to 20 days).
 
 ### Recent builds
 
+- 153-154: the line panel lists every stop (`stopSections`, `renderLine`, `tapLineRow`): shared stops once, branches under small headings, one direction. Tapping a stop flies there and opens its board; × returns to the list at the same place (`board.list`). Where several lines share track each shows its end stops and opens to its stops, indented under its name (154); Red starts open when Mattapan is listed with it.
 - 143: two-column controls on short screens: left search, favorites, locate, reset; right plus, minus, darker, lighter; eight 40px buttons, both stacks the same height. "Seattle Transit Tracker".
 - 144: battery. The canvas is redrawn only as often as needed (`frameRate` at the end of `index.html`: every frame after a touch or while the map moves or builds, 8-30 a second while something moves, once a second when still). **Anything new that animates on the canvas must be counted there or call `wake()`.**
 - 145-146: a detailed ferry marker drawn from a photo of the MV Wenatchee was tried and rejected (too fussy, like a photo squeezed small), then removed. Keep marker art simple.
 - 147-150: Seattle has its own splash picture, favicon, Home Screen icon and name, swapped in by a script at the top of the body when the hash is `#seattle`. The icon car is the Link car's front end with windows in place of doors and no dark joint (map trains keep both). Boston's icon car has the same footprint (body top and bottom, wheel line, right edge).
 - 151: Reset swoops to the starting view (`fitHome(true)`), like favorites and locate; layers and brightness still change at once.
-- 152: the splash card stays hidden until its font and the screen size settle (800 ms at most), then is pinned, so it can't jump after it appears.
+- 152: the splash card stays hidden until its font and the screen size settle (800 ms at most), then is pinned, so it can't jump after it appears. The cause was inferred: a shortened test screen moved the old card up the same way, but the jump was never seen on a real device. See `splashLeft`.
+- **Sky Clock** (`markdmackenzie/skyclock`, Marco's other app) is where the splash design came from; it had the same jump and got the same fix (its 10.12). A splash bug here probably exists there too. It has its own chats and `HANDOFF.md`: touch it only if he asks, and fetch first.
 - No MBTA "T" or Sound Transit logo anywhere (trademarks; Marco asked, was advised against).
 
 ### Older history
@@ -68,7 +70,7 @@ Marco wants nothing else in the repo: no extra version folders.
 - **Never use his computer** (including its built-in browser, or anything else on it) without his explicit permission, in any chat. Use the cloud browser for live checks.
 - **Loading messages (all of them, and in all his projects):** nothing for 2 s; once shown, at least 1 s. Use `waitMsg` in `index.html` (the bus/ferry spinner has its own equivalent, `loadNote`).
 - Take change requests as given; keep changes targeted to what he asked. Don't add features or UI he hasn't asked for.
-- **Review first:** push changes to the `preview` branch and give him the link. **Publish only when he says so.**
+- **Review first:** push changes to the `preview` branch (some chats start restricted to a branch of their own: then push there, give the link, and bring `preview` up to date when publishing) and give him the link. **Publish only when he says so.**
 - **Build number and date:** `const BUILD=…,BUILT='…'` in `index.html`, shown in the About panel. Bump both and `version.json` on every build and tell Marco the number.
 - He tests on **iPhone Safari / home-screen app**, an iPad, and Windows/Chrome, and reports precise discrepancies, often with screenshots. Replies are often read on a phone: keep them short.
 - Direct, technically concrete explanations. **No Macromedia Director/Lingo analogies.**

@@ -131,6 +131,7 @@ a{color:#3a8bfd}
 @media(max-width:599px){#trip{left:var(--side,60px);right:8px;width:auto;padding-left:11px;padding-right:11px}} /* phones: everything right of the control stack */
 #trip.board #tripStops{max-height:min(46vh,330px)}
 #trip #tripStops:has(li.ends){max-height:min(46vh,360px)} /* four Green Line branches fit without scrolling */
+#trip #tripStops:has(li.stop){max-height:min(40vh,360px)}
 #trip.board #tripEnd{display:none}
 #trip li.dirh{display:block;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;line-height:18px;border-bottom:1px solid var(--line);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #trip li.dirh:first-child{margin-top:0}
@@ -154,6 +155,11 @@ a{color:#3a8bfd}
 #trip li.ends{display:block;line-height:1.35;padding:2px 0 4px 10px}
 #trip li.favrow{align-items:center;line-height:36px}
 #trip li.favrow .star{margin:0}
+#trip li button.rt,#trip li.stop button{flex:1;min-width:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trip li button.rt::after{content:'\203A';display:inline-block;margin-left:8px;color:var(--mute)}
+#trip li button.rt[aria-expanded=true]::after{transform:rotate(90deg)}
+#trip li.stop button{line-height:32px}
+#trip li.favrow~li.stop,#trip li.favrow~li.dirh{padding-left:10px} /* under a route's name, its stops sit in as far as its end stops do */
 #favs{position:fixed;left:var(--side,60px);top:var(--hdr,76px);width:min(340px,calc(100vw - var(--side,60px) - 12px));padding:8px 10px;z-index:1100}
 #favs[hidden]{display:none}
 #favs h2{font-size:16px;margin:8px 0 2px}
@@ -480,7 +486,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=152,BUILT='December 27, 2026'; // shown in About; change both together
+const BUILD=154,BUILT='December 28, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -1441,9 +1447,10 @@ function tapMap(e){
   const bd=busStopAt(pt);if(bd){openBoard(bd);return}
   const sd=stationAt(pt);if(sd){pickStation(sd);return}
   if(board){closeBoard();return} // first tap away closes the list, the line stays
-  if(busLineAt(pt)){selectBusLine(pt);return} // it's drawn on top, so it wins over lines underneath
+  const clear=()=>{const f=focus;uncover(pt.x,pt.y,()=>focus===f&&!board)}; // the list of stops is tall enough to cover what was tapped
+  if(busLineAt(pt)){selectBusLine(pt);clear();return} // it's drawn on top, so it wins over lines underneath
   const line=lineAt(pt);
-  if(line){selectLine(line,pt);renderLine()}else closeTrip();
+  if(line){selectLine(line,pt);renderLine();clear()}else closeTrip();
 }
 // a station on the line already isolated keeps that isolation; any other isolates the lines that stop there
 function pickStation(s){
@@ -1486,6 +1493,7 @@ function toggleFav(key){
   if(!$('favs').hidden){endDrag();renderFavs()} // the list shows it at once
 }
 $('trip').addEventListener('click',e=>{const b=e.target.closest('.star');if(b)toggleFav(b.dataset.fav)});
+$('tripStops').addEventListener('click',tapLineRow);
 // Where a route runs, as pairs of end stops: one pair for each branch or variation. Both directions count once, and a
 // short turn (both ends along a longer run) doesn't count.
 function lineVariants(pats){
@@ -1508,30 +1516,84 @@ function tapPoint(pats,pt){
   let best=null;for(const p of pats){const r=nearest(p,x,y);if(!best||r.d<best.d)best={p,...r}}
   if(!best)return null;const q=at(best.p,best.s);return [q.x,q.y];
 }
+// The stops of a line's variations as one list: what they share once, and each branch under its own small heading.
+function stopSections(vars){
+  const seqs=vars.map(v=>{
+    const ids=v.pats.reduce((a,p)=>p.stopIds.length>a.length?p.stopIds:a,[]);
+    return ids.map(id=>({id,name:stopInfo[id]?.name||''})).filter((x,i,a)=>x.name&&x.name!==a[i-1]?.name);
+  }).filter(q=>q.length);
+  if(!seqs.length)return [];
+  // all read the same way as the first
+  const ref=new Map(seqs[0].map((x,i)=>[x.name,i]));
+  for(const q of seqs.slice(1)){
+    const at=q.map(x=>ref.get(x.name)).filter(i=>i!=null);
+    let up=0;for(let i=1;i<at.length;i++)up+=Math.sign(at[i]-at[i-1]);
+    if(up<0)q.reverse();
+  }
+  if(seqs.length===1)return [{stops:seqs[0]}];
+  const min=Math.min(...seqs.map(q=>q.length)),same=get=>seqs.every(q=>get(q)===get(seqs[0]));
+  let pre=0,suf=0;
+  while(pre<min&&same(q=>q[pre].name))pre++;
+  while(suf<min-pre&&same(q=>q[q.length-1-suf].name))suf++;
+  const out=pre?[{stops:seqs[0].slice(0,pre)}]:[];
+  for(const q of seqs){
+    const mid=q.slice(pre,q.length-suf);if(!mid.length)continue;
+    const first=mid[0].name,last=mid[mid.length-1].name;
+    out.push({head:pre&&!suf?'To '+last:suf&&!pre?'From '+first:pre?'Via '+first:q[0].name+' to '+q[q.length-1].name,stops:mid});
+  }
+  if(suf)out.push({head:'All branches',stops:seqs[0].slice(-suf)});
+  return out;
+}
 function renderLine(){ // a line is picked out, with no car or stop chosen
   const f=focus;if(!f||f.vid||board)return;
-  const routes=[...f.routes].sort(),fam=lookOf(routes[0])||BUS,el=$('trip');
+  const routes=[...f.routes].sort(),fam=lookOf(routes[0])||BUS,el=$('trip'),list=$('tripStops'),keep=listFor===f?list.scrollTop:f.scroll||0;
   el.hidden=false;el.classList.remove('board');el.style.setProperty('--c',colorOf(fam));
   $('tripFrom').textContent='';$('tripEnd').innerHTML='';$('tripNote').textContent='';
-  // the variations of a route; after a tap, only those that run where the tap was
+  // the variations of a route, going one way; after a tap, only those that run where the tap was
   const variants=r=>{
-    const all=lineVariants(lookOf(r)===BUS?(f.pats||[f.pat]).filter(Boolean):patterns.filter(p=>p.route===r));
+    const pats=lookOf(r)===BUS?(f.pats||[f.pat]).filter(Boolean):patterns.filter(p=>p.route===r),oneWay=pats.filter(p=>p.dir===0&&p.stopIds?.length);
+    const all=lineVariants(oneWay.length?oneWay:pats);
     const here=f.tap?all.filter(v=>v.pats.some(p=>nearest(p,...f.tap).d<60)):all;
     return here.length?here:all;
   };
   // a tap where the Red Line's branches run together brings in the Mattapan Line, which carries on from Ashmont
-  if(f.tap&&routes.includes('Red')&&variants('Red').length>1&&patterns.some(p=>p.route==='Mattapan'&&shown.has(p.fam.id)))routes.push('Mattapan');
-  const ends=r=>{
-    let list=variants(r);
-    // a bus with one path goes by the city's short names for its ends ("Oak Square"), not its street-corner stop names
-    const d=lookOf(r)===BUS&&list.length===1&&routeMeta[r]?.direction_destinations;
-    if(d&&d[0]&&d[1]&&d[0]!==d[1])list=[{from:d[0],to:d[1]}];
-    return list.map(v=>'<li class="ends">'+esc(v.from===v.to?v.from+' loop':v.from+' to '+v.to)+'</li>').join('');
-  };
-  if(routes.length===1){$('tripTitle').textContent=routeFav(routes[0]).name;$('tripStops').innerHTML=ends(routes[0]);setStar(routeFav(routes[0]));return}
-  $('tripTitle').textContent=fam===BUS?'Bus routes':famName(fam.id);setStar(null);
-  $('tripStops').innerHTML=routes.map(r=>{const e=routeFav(r);offered[e.key]=e;return '<li class="favrow"><span>'+esc(e.name)+'</span><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'+ends(r)}).join('');
-  $('tripStops').querySelectorAll('.star').forEach(paintStar);
+  let carriesOn=false;
+  if(f.tap&&routes.includes('Red')&&variants('Red').length>1&&patterns.some(p=>p.route==='Mattapan'&&shown.has(p.fam.id))){carriesOn=true;if(!routes.includes('Mattapan'))routes.push('Mattapan')}
+  // where a panel lists several lines each shows its end stops, and opens to its stops when tapped (the Red Line starts open)
+  f.open||=new Set(carriesOn?['Red']:[]);
+  const stops=r=>stopSections(variants(r)).map(c=>(c.head?'<li class="dirh">'+esc(c.head)+'</li>':'')+
+    c.stops.map(x=>'<li class="stop"><button type="button" data-stop="'+esc(x.id)+'" data-route="'+esc(r)+'">'+esc(x.name)+'</button></li>').join('')).join('');
+  const ends=r=>variants(r).map(v=>'<li class="ends">'+esc(v.from===v.to?v.from+' loop':v.from+' to '+v.to)+'</li>').join('');
+  if(routes.length===1){
+    $('tripTitle').textContent=routeFav(routes[0]).name;list.innerHTML=stops(routes[0]);setStar(routeFav(routes[0]));
+  }else{
+    $('tripTitle').textContent=fam===BUS?'Bus routes':famName(fam.id);setStar(null);
+    list.innerHTML=routes.map(r=>{const e=routeFav(r),open=f.open.has(r);offered[e.key]=e;
+      return '<li class="favrow"><button type="button" class="rt" data-open="'+esc(r)+'" aria-expanded="'+open+'">'+esc(e.name)+'</button><button type="button" class="star" data-fav="'+esc(e.key)+'"></button></li>'+(open?stops(r):ends(r))}).join('');
+    list.querySelectorAll('.star').forEach(paintStar);
+  }
+  list.scrollTop=keep;listFor=f;
+}
+let listFor=null; // whose line list is in the panel, so redrawing it keeps its place
+// A row of the line panel: a route opens or closes its stops; a stop flies there and opens its arrivals.
+function tapLineRow(e){
+  const b=e.target.closest('button[data-open],button[data-stop]'),f=focus;if(!b||!f||f.vid||board)return;
+  if(b.dataset.open){const r=b.dataset.open;if(!f.open.delete(r))f.open.add(r);renderLine();return}
+  const id=b.dataset.stop,pid=stopInfo[id]?.pid||id,route=b.dataset.route,has=s=>s.ids.includes(pid)||s.ids.includes(id);
+  let stop=null,z=15;
+  if(lookOf(route)===BUS){
+    const g=f.busStops?.find(has);if(g)stop={name:g.name,ids:g.ids,w:g.ws[0],bus:true};
+  }else{
+    const s=stations.find(o=>has(o)&&stationOn(o))||stations.find(has);
+    if(s){stop={name:s.name,ids:s.ids,w:s.w};if(isExtra(famOf[route]?.id))z=14}
+  }
+  if(!stop)return;
+  if(!f.routes.has(route)){ // the Mattapan Line, listed with the Red Line: picking one of its stops lights it up too
+    const more=patterns.filter(p=>p.route===route);
+    f.routes.add(route);(f.pats||=[]).push(...more);for(const i of pidsOf(more.flatMap(p=>p.stopIds)))f.pids.add(i);
+  }
+  f.scroll=$('tripStops').scrollTop;listFor=null;
+  swoopToStop(stop.w,z);openBoard(stop);
 }
 function markFavBtn(open){favBtn?.classList.toggle('on',open);favBtn?.setAttribute('aria-expanded',open)}
 const closeFavs=()=>{$('favs').hidden=true;markFavBtn(false);endDrag();setFavEdit(false)};
@@ -1775,6 +1837,8 @@ const heads={}; // trip id -> headsign
 const keepHeads=r=>{for(const o of r.included||[])if(o.type==='trip')heads[o.id]=o.attributes.headsign};
 const tripOf=d=>d.relationships.trip?.data?.id,routeOf=d=>d.relationships.route?.data?.id;
 function openBoard(stop){
+  // opened over a line's list of stops: closing it goes back there
+  const fromList=board?board.list:!focus.vid&&!$('trip').hidden;
   dropBoard();
   const f=focus,bus=lookOf(f.route)===BUS;
   let routes=f.routes?[...f.routes]:[f.route],branches=f.branches;
@@ -1783,15 +1847,15 @@ function openBoard(stop){
     const here=routes.filter(r=>railStops[r]?stop.ids.some(i=>railStops[r].has(i)):patterns.some(p=>p.route===r&&p.stopIds.some(i=>stop.ids.includes(stopInfo[i]?.pid||i))));
     if(here.length)routes=here;
   }
-  const b=board={bus:!!stop.bus,name:stop.name,ids:stop.ids,w:stop.w,routes,branches,sched:null,rows:null,failed:false};
+  const b=board={list:fromList,bus:!!stop.bus,name:stop.name,ids:stop.ids,w:stop.w,routes,branches,sched:null,rows:null,failed:false};
   $('tripStops').scrollTop=0;
   b.timer=setInterval(()=>{if(!document.hidden)loadBoard(b)},15000);
   renderBoard();loadBoard(b);
 }
 function dropBoard(){if(!board)return;clearInterval(board.timer);board=null;$('trip').classList.remove('board')}
 function closeBoard(){ // back to whatever was underneath: the trip panel, or just the isolated line
-  if(!board)return;dropBoard();
-  if(focus?.vid)renderTrip();else $('trip').hidden=true;
+  if(!board)return;const was=board;dropBoard();
+  if(focus?.vid)renderTrip();else if(was.list&&focus)renderLine();else $('trip').hidden=true;
 }
 async function loadBoard(b){
   try{
