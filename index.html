@@ -486,7 +486,7 @@ function loadCity(){ // tagged with the build, so an older cached city file is n
     js.onload=()=>SYSTEMS[START.id]?done():bad();js.onerror=bad;document.head.appendChild(js);
   });
 }
-const BUILD=155,BUILT='December 29, 2026'; // shown in About; change both together
+const BUILD=156,BUILT='December 29, 2026'; // shown in About; change both together
 
 // Every loading message (Marco's rule): nothing for 2 s, and once up at least 1 s, so it never flashes. Call on each
 // redraw with whether the content is still awaited; true while the message belongs on screen. When it is false and the
@@ -860,7 +860,6 @@ function busMarker(fam,l,st){ // same 8 steps as the trains, about 10% shorter, 
   if(l<=1)g=Dp(L,h,st?SL:DK,DK,1.5)+(st?litSlot(-L*.06,L*.34,h*.46):'');
   else if(l<=3){
     g=Dp(L,h,SL,DK,1.3);
-    if(!st&&l===3)g+=`<rect x="${-L/2+L*.1}" y="${-h*.22}" width="${L*.62}" height="${h*.32}" fill="#D3D6D9"/>`;
     g+=`<rect x="${-L/2+L*.47}" y="${-h/2}" width="${Math.max(1,L*.07)}" height="${h}" fill="${J}"/><circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="#FFF4C2"/>`;
     if(st)g+=litSlot(-L*.22,L*.24,h*.46); // behind the joint
     else g=`<g transform="skewX(-12)">${g}</g>`;
@@ -904,7 +903,6 @@ function markerSVG(fam,l,st){
   if(l<=1)g=D(L,h,st?C:DK,DK,1.5)+(st?litSlot(-L*.06,L*.34,h*.46):''); // same dark outline moving or stopped, so both look the same size
   else if(l<=3){
     g=D(L,h,C,DK,1.3);
-    if(!st&&l===3)g+=`<rect x="${-L/2+L*.12}" y="${-h*.2}" width="${L*.6}" height="${h*.32}" fill="${SIL}"/>`;
     g+=`<circle cx="${L/2-h*.28}" cy="${h*.12}" r="${Math.max(.7,h*.11)}" fill="#FFF4C2"/>`;
     if(st)g+=litSlot(-L*.06,L*.34,h*.46);
     else g=`<g transform="skewX(-12)">${g}</g>`;
