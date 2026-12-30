@@ -7,15 +7,16 @@ Live transit map with animated vehicles: Boston (subway, bus, Commuter Rail, fer
 - **Repo:** `markdmackenzie/mbta-live-map`, GitHub Pages serves `main` from the root. Pushing to `main` publishes (allow ~1 min).
 - **Branch for current work:** `preview`. Read this file there; the copy on `main` may be older.
 
-## Where things stand (2026-12-28, night Pacific)
+## Where things stand (2026-12-29 Pacific)
 
-- **Live: Build 154**, published 2026-12-28. `preview` has nothing unpublished.
-- **Next:** nothing requested.
+- **Live: Build 156**, published 2026-12-29. `preview` has nothing unpublished.
+- **Next:** nothing requested. Route planning was discussed on 2026-12-28 and Marco decided it doesn't belong in this app.
 - **Confirmed by Marco on 2026-12-28:** the checks that were open (splash jump, Reset swoop, iPad battery, Home Screen icons, `#seattle` tile, landscape controls, Seattle buses, map tiles on long flights, ferry line colour) and Build 154.
 - **Waiting on:** a personal OneBusAway key (requested 2026-12-24, up to 20 days).
 
 ### Recent builds
 
+- 155-156: at zoom steps 1-4 a stopped vehicle keeps its line colour, with a small lit slot for the open doors (`litSlot`), so the doors' yellow no longer hides which line it is; moving cars are solid at all four steps (156 removed the step 4 stripe).
 - 153-154: the line panel lists every stop (`stopSections`, `renderLine`, `tapLineRow`): shared stops once, branches under small headings, one direction. Tapping a stop flies there and opens its board; × returns to the list at the same place (`board.list`). Where several lines share track each shows its end stops and opens to its stops, indented under its name (154); Red starts open when Mattapan is listed with it.
 - 143: two-column controls on short screens: left search, favorites, locate, reset; right plus, minus, darker, lighter; eight 40px buttons, both stacks the same height. "Seattle Transit Tracker".
 - 144: battery. The canvas is redrawn only as often as needed (`frameRate` at the end of `index.html`: every frame after a touch or while the map moves or builds, 8-30 a second while something moves, once a second when still). **Anything new that animates on the canvas must be counted there or call `wake()`.**
